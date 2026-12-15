@@ -196,6 +196,7 @@ und legt alles in ein GitHub-Release. Zum Schluss füllt er den Update-Kanal (Br
 
 | Problem | Lösung |
 |---|---|
+| App schließt sich ohne Meldung | Behoben in App 0.4.1 (Lesen vom seriellen Port). Tritt es noch auf: beim nächsten Start nennt die App den Pfad zu `port_studio.log` (Linux `~/.local/share/de.dien8schicht.port_studio/`) – die Datei mitschicken |
 | „Kein Gerät gefunden“ | Datenkabel prüfen; Linux: USB-Rechte (`sudo ./install.sh` oder Gruppe `dialout`); *Gerät wecken* einschalten |
 | Verbindet nicht, Konsole gefunden | Firmware zu alt oder ohne Flipper-Schnittstelle → *Komplett flashen* |
 | „Gerät beschäftigt (App offen?)“ | Auf dem T-Embed die laufende App beenden (Zurück) |

@@ -74,29 +74,58 @@ class TcpChannel implements ByteChannel {
   }
 }
 
+/// Serieller Port über libserialport.
+///
+/// Gelesen wird bewusst NICHT mit `SerialPortReader`: Der liest in einem eigenen Isolate über den rohen
+/// Zeiger auf den Port. `close()` beendet dieses Isolate nur asynchron (und gar nicht, wenn es noch startet),
+/// der Port wird aber sofort freigegeben – das Isolate greift dann auf freigegebenen Speicher zu und die App
+/// stürzt ohne Meldung ab (Segfault). Passiert bei jedem Öffnen/Schließen eines Ports, z. B. beim Wecken,
+/// Verbinden, Trennen und Flashen. Stattdessen fragt ein Timer im Haupt-Isolate nicht-blockierend ab;
+/// vor dem Freigeben wird er synchron gestoppt, damit kann nichts mehr auf den Port zugreifen.
 class SerialChannel implements ByteChannel {
   @override
   final String name;
   final SerialPort _port;
-  late final SerialPortReader _reader;
+  Timer? _poll;
   final _ctrl = StreamController<Uint8List>.broadcast();
-  StreamSubscription<Uint8List>? _sub;
   bool _open = true;
+  bool _disposed = false;
   bool _dtr, _rts;
   final int _baud;
 
+  static const _pollInterval = Duration(milliseconds: 2);
+  static const _maxPerTick = 256 * 1024;
+
   SerialChannel._(this.name, this._port, this._baud, this._dtr, this._rts) {
-    _reader = SerialPortReader(_port, timeout: 50);
-    _sub = _reader.stream.listen(_ctrl.add, onError: (Object e) {
-      _open = false;
-      if (!_ctrl.isClosed) {
-        _ctrl.addError(ChannelException('$e'));
-        _ctrl.close();
+    _poll = Timer.periodic(_pollInterval, (_) => _readAvailable());
+  }
+
+  void _readAvailable() {
+    if (!_open || _disposed) return;
+    try {
+      var total = 0;
+      while (total < _maxPerTick) {
+        final n = _port.bytesAvailable;
+        if (n < 0) throw ChannelException('$name: Gerät getrennt');
+        if (n == 0) break;
+        final data = _port.read(n); // nicht blockierend
+        if (data.isEmpty) break;
+        total += data.length;
+        if (!_ctrl.isClosed) _ctrl.add(data);
       }
-    }, onDone: () {
-      _open = false;
-      if (!_ctrl.isClosed) _ctrl.close();
-    });
+    } catch (e) {
+      _fail(e is ChannelException ? e : ChannelException('$name: $e'));
+    }
+  }
+
+  void _fail(ChannelException e) {
+    _open = false;
+    _poll?.cancel();
+    _poll = null;
+    if (!_ctrl.isClosed) {
+      _ctrl.addError(e);
+      _ctrl.close();
+    }
   }
 
   static SerialChannel open(String path, {int baud = 115200, bool? dtr, bool? rts}) {
@@ -113,6 +142,7 @@ class SerialChannel implements ByteChannel {
   }
 
   void _apply() {
+    if (_disposed) return;
     final c = SerialPortConfig()
       ..baudRate = _baud
       ..bits = 8
@@ -154,12 +184,18 @@ class SerialChannel implements ByteChannel {
   @override
   Future<void> close() async {
     _open = false;
-    await _sub?.cancel();
-    _reader.close();
-    try {
-      _port.close();
-    } catch (_) {}
-    _port.dispose();
+    // Erst den Lese-Timer stoppen (synchron), dann den Port freigeben – nie umgekehrt.
+    _poll?.cancel();
+    _poll = null;
+    if (!_disposed) {
+      _disposed = true;
+      try {
+        _port.close();
+      } catch (_) {}
+      try {
+        _port.dispose();
+      } catch (_) {}
+    }
     if (!_ctrl.isClosed) await _ctrl.close();
   }
 }

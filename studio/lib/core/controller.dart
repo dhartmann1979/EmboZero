@@ -73,6 +73,10 @@ class AppController extends ChangeNotifier {
   Timer? _releaseTimer;
 
   Timer? _poll;
+  // Protokolldatei (überlebt einen Absturz) und Marker für „App läuft“: Fehlt beim Start das saubere Ende,
+  // meldet die App den letzten unerwarteten Abbruch und wo das Protokoll liegt.
+  File? logFile;
+  File? _runMarker;
   DateTime _lastFrame = DateTime.fromMillisecondsSinceEpoch(0);
   bool _restartingStream = false;
 
@@ -85,6 +89,7 @@ class AppController extends ChangeNotifier {
 
   Future<void> init() async {
     await settings.load();
+    await _openLog();
     _poll = Timer.periodic(const Duration(seconds: 2), (_) => _tick());
     Future<void>.delayed(const Duration(milliseconds: 300), _tick);
     unawaited(loadReleases());
@@ -113,7 +118,55 @@ class AppController extends ChangeNotifier {
     log.add(LogLine(t));
     if (log.length > 2000) log.removeRange(0, 500);
     debugPrint(t);
+    _writeLog(t);
   }
+
+  void _writeLog(String t) {
+    final f = logFile;
+    if (f == null) return;
+    try {
+      f.writeAsStringSync('${DateTime.now().toIso8601String()} $t\n', mode: FileMode.append, flush: true);
+    } catch (_) {}
+  }
+
+  Future<void> _openLog() async {
+    try {
+      final dir = await getApplicationSupportDirectory();
+      await dir.create(recursive: true);
+      final f = File(p.join(dir.path, 'port_studio.log'));
+      // Klein halten: über 1 MB → alte Datei als .1 behalten, neu beginnen.
+      if (f.existsSync() && f.lengthSync() > 1024 * 1024) {
+        f.renameSync(p.join(dir.path, 'port_studio.log.1'));
+      }
+      logFile = f;
+      final marker = File(p.join(dir.path, 'running'));
+      final crashed = marker.existsSync();
+      marker.writeAsStringSync('$pid $appVersion ${DateTime.now().toIso8601String()}');
+      _runMarker = marker;
+      info('Port Studio $appVersion gestartet (${Platform.operatingSystem}), Protokoll: ${f.path}');
+      if (crashed) {
+        Future<void>.delayed(const Duration(seconds: 1), () {
+          say(
+            'Port Studio wurde beim letzten Mal unerwartet beendet. Das Protokoll liegt unter ${f.path} – '
+            'bitte bei einem Fehlerbericht mitschicken.',
+            error: true,
+          );
+        });
+      }
+    } catch (e) {
+      debugPrint('Protokolldatei: $e');
+    }
+  }
+
+  /// Sauberes Ende (Fenster geschlossen, App-Update): Marker entfernen.
+  void markCleanExit() {
+    try {
+      _runMarker?.deleteSync();
+    } catch (_) {}
+  }
+
+  /// Unbehandelte Fehler ins Protokoll statt still zu verschwinden.
+  void logError(Object e, StackTrace? s) => info('Unbehandelter Fehler: $e${s == null ? '' : '\n$s'}');
 
   void say(String t, {bool error = false}) {
     log.add(LogLine(t, error: error));
@@ -530,6 +583,7 @@ class AppController extends ChangeNotifier {
     info('Update auf ${u.version} vorbereitet – App startet neu.');
     await disconnect('App-Update');
     await Future<void>.delayed(const Duration(milliseconds: 300));
+    markCleanExit();
     exit(0);
   }
 
