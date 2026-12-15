@@ -146,6 +146,10 @@ Rettung nach einem fehlgeschlagenen Update.
   Komplett flashen*). Die App schickt ein verbundenes Gerät selbst in den Download-Modus. Reagiert es nicht:
   **BOOT halten, USB einstecken, loslassen** – dann erscheint *Gerät am USB erkannt*.
 - Nach dem Neustart verbindet sich die App wieder und gleicht die SD-Karte ab.
+- **Reset in den Flash-Modus** schaltet den T-Embed ohne BOOT-Taste in den Download-Modus: ein verbundenes Gerät per
+  Neustart-Befehl, sonst über die USB-Konsole mit der Reset-Sequenz von esptool (DTR/RTS). Die App wartet, bis der
+  ROM-Bootloader antwortet, und verbindet sich solange nicht automatisch. **Normal starten** verlässt den
+  Flash-Modus wieder ohne zu flashen.
 
 ## Automatische Updates
 

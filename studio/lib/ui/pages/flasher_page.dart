@@ -79,6 +79,8 @@ class _FlasherPageState extends State<FlasherPage> {
 
     final (N8Tone tone, String state) = d != null
         ? (N8Tone.ok, 'Verbunden – Firmware $installed')
+        : c.flashModeHold && console.isNotEmpty
+        ? (N8Tone.info, 'Im Flash-Modus (${console.first.path}) – bereit zum Flashen')
         : console.isNotEmpty
         ? (N8Tone.info, 'Gerät am USB erkannt (${console.first.path}) – bereit zum Flashen')
         : bridge.isNotEmpty
@@ -133,6 +135,13 @@ class _FlasherPageState extends State<FlasherPage> {
                   onPressed: r != null && !busy ? () => _flash(r) : null,
                 ),
                 N8Button(
+                  'Reset in den Flash-Modus',
+                  icon: Icons.restart_alt,
+                  onPressed: !busy && (d != null || console.isNotEmpty) && !c.flashModeHold ? c.resetToFlashMode : null,
+                ),
+                if (c.flashModeHold)
+                  N8Button('Normal starten', icon: Icons.play_arrow, onPressed: busy ? null : c.resetToFirmware),
+                N8Button(
                   'Releases neu laden',
                   icon: Icons.refresh,
                   onPressed: c.loadingReleases || busy ? null : c.loadReleases,
@@ -153,8 +162,8 @@ class _FlasherPageState extends State<FlasherPage> {
               ),
               const SizedBox(height: 6),
               const Hint(
-                '2. Startet das Gerät nicht oder reagiert es nicht: BOOT-Taste halten, USB einstecken, loslassen. '
-                'Oben erscheint dann „Gerät am USB erkannt“.',
+                '2. Reagiert das Gerät nicht: „Reset in den Flash-Modus“ schaltet es ohne BOOT-Taste per USB um. '
+                'Klappt auch das nicht: BOOT-Taste halten, USB einstecken, loslassen.',
                 icon: Icons.looks_two_outlined,
               ),
               const SizedBox(height: 6),

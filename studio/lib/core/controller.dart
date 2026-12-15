@@ -42,6 +42,7 @@ class AppController extends ChangeNotifier {
   bool connecting = false;
   String connectStatus = '';
   bool holdConnection = false; // z. B. während des Flashens
+  bool flashModeHold = false; // Gerät absichtlich im Flash-Modus: nicht automatisch verbinden
   Map<String, String> power = {};
   (int, int)? sdSpace;
 
@@ -228,7 +229,8 @@ class AppController extends ChangeNotifier {
   // ── Verbindung ────────────────────────────────────────────────────
   void _tick() {
     _streamWatchdog();
-    if (device != null || connecting || holdConnection || !settings.autoconnect) return;
+    if (flashModeHold && job == null && findConsole() == null) flashModeHold = false; // abgesteckt
+    if (device != null || connecting || holdConnection || flashModeHold || !settings.autoconnect) return;
     if (settings.manualPort.isNotEmpty || findPorts().isNotEmpty) connect(quiet: true);
   }
 
@@ -615,6 +617,94 @@ class AppController extends ChangeNotifier {
     return ok == true;
   }
 
+  /// T-Embed ohne BOOT-Taste in den Flash-(Download-)Modus schicken.
+  /// Verbunden: per RPC-Neustart (DFU). Sonst über die USB-Konsole mit der Reset-Sequenz von esptool (DTR/RTS).
+  Future<bool> resetToFlashMode() async {
+    holdConnection = true;
+    final dev = device;
+    if (dev != null) {
+      dev.rpc.onClosed = null;
+      device = null;
+      streaming = false;
+      frame.value = null;
+      notifyListeners();
+    }
+    final ok = await run('Reset in den Flash-Modus', (j) async {
+      if (dev != null) {
+        status(j, 'Gerät startet in den Flash-Modus …');
+        dev.reboot('dfu');
+        await dev.rpc.close(sendStop: false);
+      } else {
+        final console = findConsole();
+        if (console == null) {
+          throw const FlashError('Kein T-Embed am USB gefunden. Gerät anschließen und erneut versuchen.');
+        }
+        status(j, 'Reset über ${console.path} …');
+        final ch = await ByteChannel.open(console.path, dtr: false, rts: false);
+        final f = EspRomFlasher(ch);
+        try {
+          await f.resetIntoBootloader();
+        } on ChannelException {
+          // Port meldet sich beim Reset neu an – erwartet.
+        } finally {
+          await f.dispose();
+          await ch.close();
+        }
+      }
+      // Warten, bis der Download-Port da ist und der ROM-Bootloader antwortet.
+      final end = DateTime.now().add(const Duration(seconds: 20));
+      await Future<void>.delayed(const Duration(milliseconds: 800));
+      while (DateTime.now().isBefore(end)) {
+        final c = findConsole();
+        if (c != null) {
+          await Future<void>.delayed(const Duration(milliseconds: 500));
+          final ch = await ByteChannel.open(c.path, dtr: false, rts: false);
+          final f = EspRomFlasher(ch);
+          try {
+            await f.connect(allowReset: false);
+            info('T-Embed im Flash-Modus an ${c.path}');
+            return true;
+          } catch (_) {
+            // noch nicht bereit
+          } finally {
+            await f.dispose();
+            await ch.close();
+          }
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+      }
+      throw const FlashError(
+        'Der Bootloader antwortet nicht. BOOT-Taste halten, USB einstecken, loslassen – oder erneut versuchen.',
+      );
+    });
+    notifyListeners();
+    holdConnection = false;
+    flashModeHold = ok == true;
+    if (ok == true) say('T-Embed ist im Flash-Modus. Jetzt flashen – oder „Normal starten“.');
+    return ok == true;
+  }
+
+  /// Aus dem Flash-Modus normal starten (Reset über RTS, wie am Ende des Flashens).
+  Future<bool> resetToFirmware() async {
+    final ok = await run('Normal starten', (j) async {
+      final console = findConsole();
+      if (console == null) throw const FlashError('Kein T-Embed im Flash-Modus gefunden.');
+      final ch = await ByteChannel.open(console.path, dtr: false, rts: false);
+      final f = EspRomFlasher(ch);
+      try {
+        await f.hardReset();
+      } finally {
+        await f.dispose();
+        await ch.close();
+      }
+      return true;
+    });
+    flashModeHold = false;
+    notifyListeners();
+    if (ok == true) say('T-Embed startet neu – die App verbindet sich gleich wieder.');
+    return ok == true;
+  }
+
   /// Neuestes Release mit allen Dateien für den Komplett-Flash (Bootloader, Partitionen, Firmware).
   Release? get latestFlashable => releases.where((r) => r.canFullFlash).firstOrNull;
 
@@ -630,6 +720,7 @@ class AppController extends ChangeNotifier {
   /// Komplett-Flash (Bootloader + Partitionen + Firmware) über den ROM-Bootloader.
   Future<bool> fullFlash(Future<(Uint8List, Uint8List, Uint8List)> Function(Job j) load) async {
     holdConnection = true;
+    flashModeHold = false;
     final dev = device;
     if (dev != null) {
       dev.rpc.onClosed = null;
