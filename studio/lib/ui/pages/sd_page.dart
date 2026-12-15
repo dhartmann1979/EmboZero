@@ -24,10 +24,19 @@ class _SdPageState extends State<SdPage> {
 
   Future<void> _check() async {
     final b = c.bundle!;
-    final r = await c.deviceJob(
-      'SD-Karte prüfen',
-      (d, j) => planSync(d, b, verifyMd5: md5, status: (s) => c.status(j, s), cancelled: () => j.cancelled),
-    );
+    final r = await c.deviceJob('SD-Karte prüfen', (d, j) async {
+      // Wie das WLAN-Update des Geräts: mit dem Manifest der Karte bleiben eigene Änderungen erhalten.
+      final (ver, manifest) = await readCardState(d);
+      c.cardVersion = ver;
+      return planSync(
+        d,
+        b,
+        verifyMd5: md5,
+        cardManifest: md5 ? null : manifest,
+        status: (s) => c.status(j, s),
+        cancelled: () => j.cancelled,
+      );
+    });
     if (r != null && mounted) {
       setState(() {
         plan = r;
@@ -85,6 +94,9 @@ class _SdPageState extends State<SdPage> {
                 KV('Quelle', b.label),
                 KV('Dateien', '${b.files.length} · ${fmtSize(b.totalSize)}'),
                 KV('Apps', '${c.catalog.length}'),
+                if (b.version.isNotEmpty) KV('Version', b.version),
+                if (connected)
+                  KV('Stand der Karte', c.cardVersion.isEmpty ? 'unbekannt (noch nicht geprüft)' : c.cardVersion),
               ],
               const SizedBox(height: 12),
               Buttons([
@@ -123,8 +135,10 @@ class _SdPageState extends State<SdPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 N8Switch(
-                  label: 'Inhalt per MD5 vergleichen',
-                  help: 'Gründlicher, aber langsamer. Ohne MD5 zählt nur die Dateigröße.',
+                  label: 'Jede Datei per MD5 vergleichen',
+                  help:
+                      'Gründlich, aber langsam: findet auch auf der Karte veränderte Dateien und setzt sie zurück. '
+                      'Ohne zählt der Stand des letzten Abgleichs (files.txt auf der Karte), sonst die Dateigröße.',
                   value: md5,
                   onChanged: (v) => setState(() => md5 = v),
                 ),
@@ -142,7 +156,11 @@ class _SdPageState extends State<SdPage> {
                 if (pl != null) ...[
                   const SizedBox(height: 12),
                   if (pl.isEmpty)
-                    const Hint('Die Karte ist auf dem Stand des Inhalts.', icon: Icons.check_circle_outline, tone: N8Tone.ok)
+                    const Hint(
+                      'Die Karte ist auf dem Stand des Inhalts.',
+                      icon: Icons.check_circle_outline,
+                      tone: N8Tone.ok,
+                    )
                   else
                     ConstrainedBox(
                       constraints: const BoxConstraints(maxHeight: 360),
@@ -173,7 +191,8 @@ class _SdPageState extends State<SdPage> {
                 ],
                 const SizedBox(height: 10),
                 const Hint(
-                  'Es wird nur hinzugefügt und überschrieben, nie gelöscht. Eigene Dateien auf der Karte bleiben erhalten.',
+                  'Es wird nur hinzugefügt und überschrieben, nie gelöscht. Eigene Dateien auf der Karte bleiben erhalten. '
+                  'Mit „SD-Karte und Apps automatisch aktuell halten“ (Einstellungen) läuft der Abgleich beim Verbinden von selbst.',
                 ),
               ],
             ),
@@ -185,7 +204,8 @@ class _SdPageState extends State<SdPage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (c.sdSpace != null) KV('Belegt', '${fmtSize(c.sdSpace!.$1 - c.sdSpace!.$2)} von ${fmtSize(c.sdSpace!.$1)}'),
+                if (c.sdSpace != null)
+                  KV('Belegt', '${fmtSize(c.sdSpace!.$1 - c.sdSpace!.$2)} von ${fmtSize(c.sdSpace!.$1)}'),
                 const SizedBox(height: 8),
                 Buttons([N8Button('Ganze SD-Karte sichern', icon: Icons.save_alt, onPressed: _backup)]),
               ],

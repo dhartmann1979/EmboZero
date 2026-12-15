@@ -1,3 +1,4 @@
+#include <wifi_update_check.h>
 #include <gui.h>
 #include <view_dispatcher.h>
 #include <menu.h>
@@ -451,9 +452,16 @@ static void loader_menu_build_submenu(LoaderMenuApp* app) {
             app);
         /* "Update Firmware" direkt nach "About" einfügen (vor "Bluetooth"). */
         if(strcmp(FLIPPER_EXTSETTINGS_APPS[i].path, "about") == 0) {
+            /* Hat der WiFi-Service eine neuere Firmware gefunden (automatische
+             * Pruefung nach dem WLAN-Connect), steht die Version im Eintrag. */
+            char label[48] = "Update Firmware";
+            char ver[24];
+            if(wifi_update_check_available(ver, sizeof(ver))) {
+                snprintf(label, sizeof(label), "Update -> %s", ver);
+            }
             submenu_add_item(
                 app->settings_menu,
-                "Update Firmware",
+                label,
                 0,
                 loader_menu_update_fw_callback,
                 app);

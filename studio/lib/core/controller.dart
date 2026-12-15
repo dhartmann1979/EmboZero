@@ -1,8 +1,12 @@
 // Zentrale Steuerung: Verbindung, Aufträge mit Fortschritt, Releases, SD-Inhalt, Apps.
 
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../content/sd_content.dart';
 import '../device/channel.dart';
@@ -13,6 +17,8 @@ import '../firmware/esp_flasher.dart';
 import '../firmware/image.dart';
 import '../firmware/releases.dart';
 import '../theme/n8_theme.dart';
+import '../version.dart';
+import 'self_update.dart';
 import 'settings.dart';
 
 class Job {
@@ -54,28 +60,43 @@ class AppController extends ChangeNotifier {
   Source? _source;
 
   SdBundle? bundle;
+  String bundleRelease = ''; // Release-Version, aus der [bundle] stammt (leer = ZIP/Ordner)
   List<AppInfo> catalog = [];
   List<AppInfo> installed = [];
   bool appsLoading = false;
+
+  // Automatische Updates
+  AppUpdate? appUpdate;
+  String cardVersion = ''; // /ext/version.txt des verbundenen Geräts
+  Device? _autoSyncedFor;
+  Timer? _releaseTimer;
 
   Timer? _poll;
   DateTime _lastFrame = DateTime.fromMillisecondsSinceEpoch(0);
   bool _restartingStream = false;
 
-  N8Look get look => N8Look(presetByKey(settings.preset),
-      n8Fonts.firstWhere((f) => f.key == settings.font, orElse: () => n8Fonts.first),
-      scale: settings.scale, effects: settings.effects);
+  N8Look get look => N8Look(
+    presetByKey(settings.preset),
+    n8Fonts.firstWhere((f) => f.key == settings.font, orElse: () => n8Fonts.first),
+    scale: settings.scale,
+    effects: settings.effects,
+  );
 
   Future<void> init() async {
     await settings.load();
     _poll = Timer.periodic(const Duration(seconds: 2), (_) => _tick());
     Future<void>.delayed(const Duration(milliseconds: 300), _tick);
     unawaited(loadReleases());
+    // Läuft die App lange, alle 6 Stunden nach neuen Releases sehen (GitHub erlaubt 60 Abfragen/Stunde).
+    _releaseTimer = Timer.periodic(const Duration(hours: 6), (_) {
+      if (job == null) unawaited(loadReleases(keepSelection: true));
+    });
   }
 
   @override
   void dispose() {
     _poll?.cancel();
+    _releaseTimer?.cancel();
     device?.close();
     super.dispose();
   }
@@ -166,10 +187,13 @@ class AppController extends ChangeNotifier {
     try {
       rpc = settings.manualPort.isNotEmpty
           ? await openRpc(settings.manualPort)
-          : await connectDevice(wake: settings.wake, status: (s) {
-              connectStatus = s;
-              notifyListeners();
-            });
+          : await connectDevice(
+              wake: settings.wake,
+              status: (s) {
+                connectStatus = s;
+                notifyListeners();
+              },
+            );
       final dev = Device(rpc);
       await dev.deviceInfo();
       rpc.onClosed = (reason) => _lost(dev, reason);
@@ -186,6 +210,13 @@ class AppController extends ChangeNotifier {
       if (settings.autostream) unawaited(startStream());
       unawaited(refreshStatus());
       unawaited(refreshInstalled());
+      final r = release;
+      if (settings.firmwareNotice && r != null && isNewer(r.version, dev.firmwareVersion)) {
+        say(
+          'Neue Firmware ${r.version} verfügbar (installiert: ${dev.firmwareVersion}) – Firmware → Update installieren.',
+        );
+      }
+      unawaited(autoSync());
     } catch (e) {
       // Halb aufgebaute Verbindung schließen. Sonst blieb der Port offen, der nächste Versuch öffnete ihn
       // ein zweites Mal und beide Leser teilten sich die Bytes – danach kam weder Antwort noch Bild an.
@@ -202,6 +233,7 @@ class AppController extends ChangeNotifier {
   void _lost(Device dev, String reason) {
     if (device != dev) return;
     device = null;
+    cardVersion = '';
     streaming = false;
     frame.value = null;
     sdSpace = null;
@@ -224,18 +256,23 @@ class AppController extends ChangeNotifier {
     await dev.close();
   }
 
-  Future<void> refreshStatus() => run('Status', (j) async {
-        final d = device;
-        if (d == null) return;
-        try {
-          sdSpace = await d.storageInfo('/ext');
-        } catch (_) {
-          sdSpace = null;
-        }
-        try {
-          power = await d.powerInfo();
-        } catch (_) {}
-      }, quiet: true, showError: false);
+  Future<void> refreshStatus() => run(
+    'Status',
+    (j) async {
+      final d = device;
+      if (d == null) return;
+      try {
+        sdSpace = await d.storageInfo('/ext');
+      } catch (_) {
+        sdSpace = null;
+      }
+      try {
+        power = await d.powerInfo();
+      } catch (_) {}
+    },
+    quiet: true,
+    showError: false,
+  );
 
   /// Gerät-Auftrag: bricht mit Meldung ab, wenn nichts verbunden ist.
   Future<T?> deviceJob<T>(String title, Future<T> Function(Device d, Job j) fn, {bool quiet = false}) {
@@ -276,11 +313,15 @@ class AppController extends ChangeNotifier {
     if (DateTime.now().difference(_lastFrame) < const Duration(seconds: 6)) return;
     _restartingStream = true;
     _lastFrame = DateTime.now();
-    run('Live-Bild', (j) async {
-      final d = device;
-      if (d != null && streaming) await d.screenStart(_onFrame);
-    }, quiet: true, showError: false)
-        .whenComplete(() => _restartingStream = false);
+    run(
+      'Live-Bild',
+      (j) async {
+        final d = device;
+        if (d != null && streaming) await d.screenStart(_onFrame);
+      },
+      quiet: true,
+      showError: false,
+    ).whenComplete(() => _restartingStream = false);
   }
 
   Future<void> stopStream() async {
@@ -294,18 +335,28 @@ class AppController extends ChangeNotifier {
       deviceJob('Taste', (d, j) => d.sendInput(key, long: long), quiet: true);
 
   // ── Releases / SD-Inhalt ──────────────────────────────────────────
-  Future<void> loadReleases() async {
+  Future<void> loadReleases({bool keepSelection = false}) async {
     loadingReleases = true;
     releasesError = '';
     notifyListeners();
     try {
       _source = Source.parse(settings.source);
       final all = await _source!.releases();
+      final selected = release?.version;
+      final newest = releases.firstOrNull?.version;
       releases = all.where((r) => settings.prerelease || !r.prerelease).toList();
-      release = releases.firstOrNull;
-      if (release != null && settings.autoCatalog && bundle == null && release!.has(fSdcard)) {
+      // Eigene Auswahl behalten – außer es ist inzwischen ein neueres Release erschienen.
+      final keep = keepSelection && releases.firstOrNull?.version == newest;
+      release = (keep ? releases.where((r) => r.version == selected).firstOrNull : null) ?? releases.firstOrNull;
+      // Katalog laden bzw. auf das neueste Release nachziehen (nicht, wenn eine eigene ZIP geladen ist).
+      final r = release;
+      if (r != null &&
+          settings.autoCatalog &&
+          r.has(fSdcard) &&
+          (bundle == null || (bundleRelease.isNotEmpty && bundleRelease != r.version))) {
         unawaited(loadBundle());
       }
+      unawaited(checkAppUpdate());
     } catch (e) {
       releases = [];
       release = null;
@@ -324,20 +375,26 @@ class AppController extends ChangeNotifier {
 
   Future<Uint8List> fetch(String name, Job j, {Release? from}) {
     final r = from ?? release ?? (throw const SourceError('Kein Release geladen'));
-    return (_source ?? Source.parse(settings.source))
-        .fetch(r, name, progress: (d, t) => progress(j, d, t, 'Lade $name …'));
+    return (_source ?? Source.parse(settings.source)).fetch(
+      r,
+      name,
+      progress: (d, t) => progress(j, d, t, 'Lade $name …'),
+    );
   }
 
   /// SD-Inhalt laden: aus dem Release (path == null), einer .zip oder einem Ordner.
   Future<void> loadBundle([String? path]) async {
+    var from = '';
     final b = await run('SD-Inhalt laden', (j) async {
       if (path != null) return SdBundle.load(path);
       final r = release ?? (throw const SourceError('Kein Release geladen – Quelle in den Einstellungen prüfen'));
       if (!r.has(fSdcard)) throw SourceError('Release ${r.version} enthält keine sdcard.zip');
+      from = r.version;
       return SdBundle.fromZip(await fetch(fSdcard, j), 'sdcard.zip (${r.version})');
     });
     if (b == null) return;
     bundle = b;
+    bundleRelease = from;
     appsLoading = true;
     notifyListeners();
     await Future<void>.delayed(Duration.zero);
@@ -345,6 +402,118 @@ class AppController extends ChangeNotifier {
     appsLoading = false;
     info('App-Katalog: ${catalog.length} Apps aus ${b.label}');
     notifyListeners();
+    unawaited(autoSync());
+  }
+
+  // ── Automatische Updates ───────────────────────────────────────────
+  /// SD-Karte inkl. Apps auf den Stand des Releases bringen – einmal pro Verbindung, nur mit dem
+  /// SD-Inhalt eines Releases und nur, wenn die Firmware nicht älter ist als dieses Release (neue Apps
+  /// brauchen die passende Firmware-API). Arbeitet wie das WLAN-Update des Geräts (files.txt-Delta).
+  Future<void> autoSync({bool force = false}) async {
+    final dev = device, b = bundle;
+    if (dev == null || b == null || bundleRelease.isEmpty) return;
+    if (!force && (!settings.autoSync || _autoSyncedFor == dev)) return;
+    if (isNewer(bundleRelease, dev.firmwareVersion)) {
+      info('SD-Abgleich wartet: Firmware ${dev.firmwareVersion} ist älter als das Release $bundleRelease.');
+      return;
+    }
+    _autoSyncedFor = dev;
+    final n = await deviceJob('SD-Karte aktualisieren', (d, j) async {
+      status(j, 'Lese Stand der Karte …');
+      final (ver, manifest) = await readCardState(d);
+      cardVersion = ver;
+      if (!force && ver == b.version && ver.isNotEmpty) {
+        info('SD-Karte ist auf dem Stand $ver.');
+        return 0;
+      }
+      final plan = await planSync(
+        d,
+        b,
+        cardManifest: manifest,
+        status: (s) => status(j, s),
+        cancelled: () => j.cancelled,
+      );
+      if (j.cancelled) return 0;
+      final count = await applySync(
+        d,
+        b,
+        plan,
+        progress: (a, t, path) => progress(j, a, t, path),
+        cancelled: () => j.cancelled,
+      );
+      if (!j.cancelled) cardVersion = b.version;
+      return count;
+    });
+    if (n != null && n > 0) {
+      say('SD-Karte aktualisiert: $n Datei(en) aus Release $bundleRelease.');
+      await refreshInstalled();
+      await refreshStatus();
+    } else {
+      notifyListeners();
+    }
+  }
+
+  /// Nach einer neueren Version von ESP32 Port Studio sehen (nur bei GitHub-Quellen).
+  Future<void> checkAppUpdate() async {
+    final src = _source;
+    if (!settings.appUpdates || src is! GitHubSource) return;
+    try {
+      final u = await findAppUpdate(releases, (r) async => String.fromCharCodes(await src.fetch(r, fStudioVersion)));
+      appUpdate = (u != null && u.version != settings.skippedAppVersion) ? u : null;
+      if (appUpdate != null) info('Port Studio ${appUpdate!.version} verfügbar (installiert: $appVersion).');
+      notifyListeners();
+    } catch (e) {
+      info('App-Update-Prüfung: $e');
+    }
+  }
+
+  Future<void> skipAppUpdate() async {
+    final u = appUpdate;
+    if (u == null) return;
+    settings.skippedAppVersion = u.version;
+    appUpdate = null;
+    await saveSettings();
+  }
+
+  String releasePage(Release r) {
+    final src = _source;
+    final repo = src is GitHubSource ? src.repo : appRepo;
+    return 'https://github.com/$repo/releases/tag/v${r.version}';
+  }
+
+  /// Lädt das App-Paket, prüft es, ersetzt die Programmdateien über ein Hilfsskript und startet neu.
+  Future<void> installAppUpdate() async {
+    final u = appUpdate;
+    if (u == null) return;
+    final target = installTarget();
+    if (!canWrite(p.dirname(target)) || !canWrite(target)) {
+      say(
+        'Keine Schreibrechte für $target – bitte das neue Paket von der Release-Seite installieren '
+        '(Linux: sudo ./install.sh).',
+        error: true,
+      );
+      await launchUrl(Uri.parse(releasePage(u.release)));
+      return;
+    }
+    final ok = await run('Port Studio ${u.version}', (j) async {
+      final data = await fetch(u.asset, j, from: u.release);
+      status(j, 'Entpacke …');
+      final work = await Directory(p.join((await getTemporaryDirectory()).path, 'port-studio-update-${u.version}'))
+          .create(recursive: true);
+      final archive = File(p.join(work.path, u.asset));
+      await archive.writeAsBytes(data);
+      final out = p.join(work.path, 'neu');
+      await extractPackage(archive.path, out);
+      final root = packageRoot(out);
+      final (cmd, args) = await writeUpdater(newRoot: root, target: target, pid: pid, workDir: work.path);
+      await Process.start(cmd, args, mode: ProcessStartMode.detached);
+      return true;
+    });
+    if (ok != true) return;
+    info('Update auf ${u.version} vorbereitet – App startet neu.');
+    await disconnect('App-Update');
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    exit(0);
   }
 
   /// [md5]: Prüfsummen vom Gerät rechnen lassen (genau, aber bei vielen Apps langsam). Ohne wird über die
@@ -361,7 +530,9 @@ class AppController extends ChangeNotifier {
   Future<bool> otaUpdate(Uint8List image) async {
     final ok = await deviceJob('Firmware-Update', (d, j) async {
       final img = checkFirmware(image);
-      if (!d.hasOta) throw const ImageError('Das Gerät hat noch das alte Partitionslayout – bitte einmal „Komplett flashen“.');
+      if (!d.hasOta) {
+        throw const ImageError('Das Gerät hat noch das alte Partitionslayout – bitte einmal „Komplett flashen“.');
+      }
       status(j, 'Lade Firmware ${img.version} auf die SD-Karte …');
       await d.startOtaUpdate(image, progress: (a, b) => progress(j, a, b, 'Upload furi_esp32.bin'));
       return true;
@@ -410,7 +581,12 @@ class AppController extends ChangeNotifier {
       final ch = await ByteChannel.open(console.path, dtr: false, rts: false);
       final f = EspRomFlasher(ch, status: (s) => status(j, s));
       try {
-        await f.flash(plan, flashSize: flashSizeFromHeader(boot), progress: (a, b) => progress(j, a, b), allowReset: true);
+        await f.flash(
+          plan,
+          flashSize: flashSizeFromHeader(boot),
+          progress: (a, b) => progress(j, a, b),
+          allowReset: true,
+        );
       } finally {
         await f.dispose();
         await ch.close();

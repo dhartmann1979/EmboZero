@@ -5,23 +5,24 @@
 #include <storage/storage.h>
 #include <toolbox/fw_version.h>
 #include <string.h>
+#include <strings.h>
 #include <stdlib.h>
 
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 #include <esp_http_client.h>
+#include <esp_crt_bundle.h>
+#include <mbedtls/sha256.h>
 #include <fw_ota/fw_ota.h>
 
+#include <fw_ota/fw_update_source.h>
+
 #define FW_UPDATE_TAG "WlanFwUpdate"
-// OTA-Update-URL: per default der Autor (sor3nt), ueberschreibbar ueber
-// BOARD_FW_OTA_URL in board_*.h (z.B. eigene GitHub-Pages). Erwartet
-// version.txt und furi_esp32.bin unter <base>/latest/.
-#ifndef BOARD_FW_OTA_URL
-#define BOARD_FW_OTA_URL "https://sor3nt.github.io/release/t-embed"
-#endif
-#define FW_BASE_URL BOARD_FW_OTA_URL "/latest"
+// OTA-Quelle: Update-Branch der Fork-Releases (siehe fw_ota/fw_update_source.h).
+#define FW_BASE_URL FW_UPDATE_BASE_URL
 #define FW_VERSION_URL FW_BASE_URL "/version.txt"
 #define FW_BIN_URL FW_BASE_URL "/furi_esp32.bin"
+#define FW_SHA_URL FW_BASE_URL "/furi_esp32.bin.sha256"
 // FW-Marker (/ext/.fw_version) und Staging-Pfad (/ext/update/furi_esp32.bin)
 // kommen aus fw_ota.h — derselbe Ort, den auch der RPC-/qT-Embed-Updater nutzt.
 // Autoritativ fuer "FW aktuell?" ist FURI_ESP32_VERSION (toolbox/fw_version.h),
@@ -41,6 +42,8 @@ struct WlanFwUpdate {
     volatile uint32_t bytes_done;
     volatile uint32_t bytes_total;
     char remote_version[32];
+    char remote_sha[65]; // SHA-256 (hex) aus furi_esp32.bin.sha256, leer = unbekannt
+    volatile bool sha_mismatch;
     char err[64];
 };
 
@@ -69,13 +72,14 @@ static void fw_http_cfg(esp_http_client_config_t* cfg, const char* url) {
     cfg->url = url;
     cfg->timeout_ms = 40000;
     cfg->transport_type = HTTP_TRANSPORT_OVER_SSL;
-    // SSL-Verifikation deaktiviert (kein CA gesetzt; benötigt
-    // CONFIG_ESP_TLS_INSECURE / SKIP_SERVER_CERT_VERIFY, wie beim SD-Update).
-    cfg->skip_cert_common_name_check = true;
-    cfg->crt_bundle_attach = NULL;
+    // Server-Zertifikat gegen das ESP-IDF-Zertifikats-Bundle pruefen
+    // (raw.githubusercontent.com). Ohne Pruefung koennte jeder im WLAN eine fremde Firmware
+    // unterschieben.
+    cfg->skip_cert_common_name_check = false;
+    cfg->crt_bundle_attach = esp_crt_bundle_attach;
     cfg->use_global_ca_store = false;
     cfg->buffer_size = FW_CHUNK;
-    cfg->buffer_size_tx = 1024;
+    cfg->buffer_size_tx = 2048;
     cfg->keep_alive_enable = true;
 }
 
@@ -107,6 +111,25 @@ static bool fw_http_get_text(const char* url, char* out, size_t out_sz) {
     esp_http_client_close(client);
     esp_http_client_cleanup(client);
     return ok;
+}
+
+static bool fw_is_sha_hex(const char* s) {
+    // "sha256sum"-Format erlaubt: "<hex>  furi_esp32.bin" → nur die ersten 64 Zeichen zaehlen.
+    for(int i = 0; i < 64; i++) {
+        char c = s[i];
+        bool hex = (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F');
+        if(!hex) return false;
+    }
+    return s[64] == '\0' || s[64] == ' ' || s[64] == '\t';
+}
+
+static void fw_sha_hex(const uint8_t digest[32], char out[65]) {
+    static const char* hx = "0123456789abcdef";
+    for(int i = 0; i < 32; i++) {
+        out[i * 2] = hx[digest[i] >> 4];
+        out[i * 2 + 1] = hx[digest[i] & 0xF];
+    }
+    out[64] = '\0';
 }
 
 // ---------------------------------------------------------------------------
@@ -144,6 +167,18 @@ static void fw_check_task(void* arg) {
     strncpy(u->remote_version, remote, sizeof(u->remote_version) - 1);
     u->remote_version[sizeof(u->remote_version) - 1] = '\0';
 
+    // Pruefsumme des Images (optional: aeltere Spiegel haben keine).
+    char sha[80] = {0};
+    u->remote_sha[0] = '\0';
+    if(fw_http_get_text(FW_SHA_URL, sha, sizeof(sha))) {
+        fw_trim(sha);
+        if(fw_is_sha_hex(sha)) {
+            memcpy(u->remote_sha, sha, 64);
+            u->remote_sha[64] = '\0';
+        }
+    }
+    if(!u->remote_sha[0]) FURI_LOG_W(FW_UPDATE_TAG, "no furi_esp32.bin.sha256 – relying on TLS + image check");
+
     // Autoritativ ist die einkompilierte Version der laufenden Firmware — die
     // stimmt nach jedem OTA automatisch und ueberlebt einen SD-Kartentausch.
     // Der Marker auf der SD ist nur Fallback: er faengt den Update-Loop ab,
@@ -176,6 +211,9 @@ static bool fw_download_attempt(WlanFwUpdate* u, const char* url, const char* de
     File* f = NULL;
     uint8_t* chunk = NULL;
     bool ok = false;
+    mbedtls_sha256_context sha;
+    mbedtls_sha256_init(&sha);
+    mbedtls_sha256_starts(&sha, 0);
 
     do {
         if(esp_http_client_open(client, 0) != ESP_OK) break;
@@ -207,6 +245,7 @@ static bool fw_download_attempt(WlanFwUpdate* u, const char* url, const char* de
                 ok = false;
                 break;
             }
+            mbedtls_sha256_update(&sha, chunk, (size_t)r);
             written += (uint32_t)r;
             u->bytes_done = written;
             if(u->bytes_total) {
@@ -218,7 +257,21 @@ static bool fw_download_attempt(WlanFwUpdate* u, const char* url, const char* de
             }
         }
         if(u->cancel) ok = false;
+        if(ok && u->bytes_total && written != u->bytes_total) ok = false; // abgeschnitten
     } while(0);
+
+    if(ok && u->remote_sha[0]) {
+        uint8_t digest[32];
+        char got[65];
+        mbedtls_sha256_finish(&sha, digest);
+        fw_sha_hex(digest, got);
+        if(strncasecmp(got, u->remote_sha, 64) != 0) {
+            FURI_LOG_E(FW_UPDATE_TAG, "sha256 mismatch: %s != %s", got, u->remote_sha);
+            ok = false;
+            u->sha_mismatch = true;
+        }
+    }
+    mbedtls_sha256_free(&sha);
 
     if(chunk) free(chunk);
     if(f) {
@@ -240,6 +293,7 @@ static void fw_download_task(void* arg) {
     u->speed_kbps = 0;
 
     bool ok = false;
+    u->sha_mismatch = false;
     for(int attempt = 0; attempt < FW_MAX_RETRY && !u->cancel; attempt++) {
         if(attempt > 0) {
             FURI_LOG_W(FW_UPDATE_TAG, "download retry %d/%d", attempt, FW_MAX_RETRY - 1);
@@ -252,13 +306,20 @@ static void fw_download_task(void* arg) {
         if(u->cancel) break;
     }
 
+    if(!ok) {
+        // Unvollstaendiges/falsches Image nicht liegen lassen: der RPC-Updater
+        // oder ein spaeteres "Install" koennte es sonst flashen.
+        Storage* storage = furi_record_open(RECORD_STORAGE);
+        storage_simply_remove(storage, FW_LOCAL_BIN);
+        furi_record_close(RECORD_STORAGE);
+    }
     if(ok) {
         u->percent = 100;
         u->phase = FwUpdateDownloaded;
     } else if(u->cancel && u->phase != FwUpdateError) {
         u->phase = FwUpdateIdle;
     } else if(u->phase != FwUpdateError) {
-        fw_fail(u, "download failed");
+        fw_fail(u, u->sha_mismatch ? "checksum mismatch" : "download failed");
     }
     fw_finish(u);
 }
@@ -317,6 +378,8 @@ WlanFwUpdate* wlan_fw_update_alloc(void) {
     u->bytes_done = 0;
     u->bytes_total = 0;
     u->remote_version[0] = '\0';
+    u->remote_sha[0] = '\0';
+    u->sha_mismatch = false;
     u->err[0] = '\0';
     return u;
 }

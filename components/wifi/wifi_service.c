@@ -2,6 +2,7 @@
 #include "wifi_settings.h"
 #include "wlan_hal.h"
 #include "wlan_passwords.h"
+#include "wifi_update_check.h"
 
 #include <furi.h>
 #include <api_lock.h>
@@ -98,6 +99,8 @@ static void wifi_icon_timer_cb(void* context) {
         wifi->icon_connected = connected;
         if(wifi->icon_enabled) view_port_update(wifi->statusbar_vp);
     }
+    /* Einmal pro Start nach neuer Firmware sehen (startet einen eigenen Task). */
+    wifi_update_check_poll(connected);
 }
 
 /* ---- interne Helfer (laufen alle im Service-Task) ---- */

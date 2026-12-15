@@ -1,0 +1,88 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
+import 'package:port_studio/core/self_update.dart';
+import 'package:port_studio/firmware/releases.dart';
+
+Release rel(String v, {bool app = true, bool versionFile = true}) => Release(
+  v,
+  assets: {
+    'furi_esp32.bin': 'x',
+    if (app) 'PortStudio-linux-x86_64.tar.gz': 'x',
+    if (app) 'PortStudio-windows-x86_64.zip': 'x',
+    if (versionFile) fStudioVersion: v,
+  },
+);
+
+void main() {
+  test('App-Update: neuestes Release mit Paket entscheidet', () async {
+    // Asset-URL dient hier als App-Version
+    Future<String> read(Release r) async => {'2.0.0-dh4': '0.4.0', '2.0.0-dh3': '0.3.0'}[r.version] ?? '';
+    final list = [rel('2.0.0-dh5', app: false), rel('2.0.0-dh4'), rel('2.0.0-dh3')];
+    final u = await findAppUpdate(list, read, current: '0.3.0', os: 'linux');
+    expect(u!.version, '0.4.0');
+    expect(u.release.version, '2.0.0-dh4');
+    expect(u.asset, 'PortStudio-linux-x86_64.tar.gz');
+    expect(await findAppUpdate(list, read, current: '0.4.0', os: 'linux'), isNull);
+    expect(await findAppUpdate(list, read, current: '0.5.0', os: 'linux'), isNull);
+    expect(await findAppUpdate([rel('1', versionFile: false)], read, current: '0.1.0', os: 'linux'), isNull);
+    expect(await findAppUpdate(list, read, current: '0.3.0', os: 'macos'), isNull); // kein macOS-Paket
+  });
+
+  test('Installationsziel je System', () {
+    expect(installTarget('/opt/port-studio/port_studio', 'linux'), '/opt/port-studio');
+    expect(
+      installTarget('/Applications/ESP32 Port Studio.app/Contents/MacOS/port_studio', 'macos'),
+      '/Applications/ESP32 Port Studio.app',
+    );
+  });
+
+  test('Linux: Paket entpacken, Dateien ersetzen, Einstellungen/Symbole bleiben', () async {
+    if (!Platform.isLinux) return;
+    final tmp = await Directory.systemTemp.createTemp('ps-update');
+    // "installierte" alte Version
+    final target = Directory(p.join(tmp.path, 'install'))..createSync();
+    File(p.join(target.path, 'port_studio')).writeAsStringSync('alt');
+    Directory(p.join(target.path, 'lib')).createSync();
+    File(p.join(target.path, 'lib', 'alt.so')).writeAsStringSync('alt');
+    Directory(p.join(target.path, 'data')).createSync();
+    Directory(p.join(target.path, 'icons')).createSync(); // von install.sh – muss bleiben
+    // neues Paket wie im Release (Oberordner PortStudio-linux-x86_64)
+    final pkg = Directory(p.join(tmp.path, 'pkg', 'PortStudio-linux-x86_64'))..createSync(recursive: true);
+    File(p.join(pkg.path, 'port_studio')).writeAsStringSync('neu');
+    Directory(p.join(pkg.path, 'lib')).createSync();
+    File(p.join(pkg.path, 'lib', 'neu.so')).writeAsStringSync('neu');
+    Directory(p.join(pkg.path, 'data', 'flutter_assets')).createSync(recursive: true);
+    File(p.join(pkg.path, 'install.sh')).writeAsStringSync('#');
+    final work = Directory(p.join(tmp.path, 'work'))..createSync();
+    final archive = p.join(work.path, 'PortStudio-linux-x86_64.tar.gz');
+    expect(
+      (await Process.run('tar', ['-czf', archive, '-C', p.dirname(pkg.path), 'PortStudio-linux-x86_64'])).exitCode,
+      0,
+    );
+
+    await extractPackage(archive, p.join(work.path, 'neu'), os: 'linux');
+    final root = packageRoot(p.join(work.path, 'neu'), os: 'linux');
+    expect(p.basename(root), 'PortStudio-linux-x86_64');
+    // PID eines beendeten Prozesses → Skript läuft sofort los
+    final dead = await Process.start('true', []);
+    await dead.exitCode;
+    final (cmd, args) = await writeUpdater(
+      newRoot: root,
+      target: target.path,
+      pid: dead.pid,
+      workDir: work.path,
+      relaunch: false,
+      os: 'linux',
+    );
+    final r = await Process.run(cmd, args);
+    expect(r.exitCode, 0, reason: '${r.stdout}${r.stderr}');
+    expect(File(p.join(target.path, 'port_studio')).readAsStringSync(), 'neu');
+    expect(File(p.join(target.path, 'lib', 'neu.so')).existsSync(), isTrue);
+    expect(File(p.join(target.path, 'lib', 'alt.so')).existsSync(), isFalse);
+    expect(Directory(p.join(target.path, 'icons')).existsSync(), isTrue);
+    expect(work.existsSync(), isFalse); // räumt hinter sich auf
+    await tmp.delete(recursive: true);
+  });
+}

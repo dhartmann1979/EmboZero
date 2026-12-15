@@ -1,8 +1,11 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart' as crypto;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:port_studio/content/sd_content.dart';
 import 'package:port_studio/device/device.dart';
 import 'package:port_studio/device/ports.dart';
 import 'package:port_studio/device/rpc.dart';
@@ -115,6 +118,42 @@ void main() {
       expect(rows.length, 64);
       expect(rows[0][5] && rows[63][5], isTrue);
       await dev.sendInput('ok');
+    });
+
+    test('SD-Abgleich wie das WLAN-Update: Delta über files.txt, Stand zuletzt', () async {
+      String sha(List<int> d) => crypto.sha256.convert(d).toString();
+      SdBundle bundle(Map<String, List<int>> files, String version) {
+        final all = {...files, 'version.txt': utf8.encode(version)};
+        final manifest = [for (final e in all.entries) '${sha(e.value)} ${e.value.length} ${e.key}'].join('\n');
+        all['files.txt'] = utf8.encode('$manifest\n');
+        return SdBundle([for (final e in all.entries) BundleFile(e.key, e.value.length, () => Uint8List.fromList(e.value))], 't');
+      }
+
+      final v1 = bundle({'apps/Games/a.fap': [1, 1], 'conf/user.txt': [5]}, '1.0');
+      // Erstabgleich ohne Manifest: alles neu, Stand zum Schluss geschrieben
+      var (ver, man) = await readCardState(dev);
+      expect(ver, isEmpty);
+      var plan = await planSync(dev, v1, cardManifest: man);
+      expect(plan.map((i) => i.path), ['apps/Games/a.fap', 'conf/user.txt']);
+      await applySync(dev, v1, plan);
+      (ver, man) = await readCardState(dev);
+      expect(ver, '1.0');
+      expect(man.length, 3);
+
+      // Benutzer ändert seine Datei auf der Karte; Release 1.1 ändert nur die App
+      await dev.write('/ext/conf/user.txt', [9, 9, 9]);
+      final v2 = bundle({'apps/Games/a.fap': [2, 2, 2], 'conf/user.txt': [5], 'apps/Tools/b.fap': [7]}, '1.1');
+      plan = await planSync(dev, v2, cardManifest: man);
+      expect(plan.map((i) => '${i.reason}:${i.path}'), ['geändert:apps/Games/a.fap', 'neu:apps/Tools/b.fap']);
+
+      // Abbruch: Stand der Karte bleibt beim alten Release
+      await applySync(dev, v2, plan, cancelled: () => true);
+      expect((await readCardState(dev)).$1, '1.0');
+      await applySync(dev, v2, plan);
+      expect((await readCardState(dev)).$1, '1.1');
+      expect(await dev.read('/ext/conf/user.txt'), [9, 9, 9]); // eigene Änderung bleibt
+      expect(await dev.read('/ext/apps/Games/a.fap'), [2, 2, 2]);
+      expect(await planSync(dev, v2, cardManifest: (await readCardState(dev)).$2), isEmpty);
     });
 
     test('OTA-Update', () async {

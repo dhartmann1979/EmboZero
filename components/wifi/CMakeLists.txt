@@ -9,6 +9,7 @@ idf_component_register(
         "wlan_passwords.c"
         "wifi_settings.c"
         "wifi_service.c"
+        "wifi_update_check.c"
         "wifite/core.c"
         "wifite/pixie.c"
         "wifite/radio.c"
@@ -31,4 +32,6 @@ idf_component_register(
         mbedtls
         wpa_supplicant
         notification
+        esp_http_client
+        fw_ota
 )

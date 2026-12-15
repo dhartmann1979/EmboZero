@@ -67,7 +67,9 @@ class _SettingsPageState extends State<SettingsPage> {
                   onChanged: (v) => s.source = v.trim(),
                 ),
                 const SizedBox(height: 8),
-                Buttons([N8Button('Übernehmen', icon: Icons.check, small: true, onPressed: () => _set(() {}, reload: true))]),
+                Buttons([
+                  N8Button('Übernehmen', icon: Icons.check, small: true, onPressed: () => _set(() {}, reload: true)),
+                ]),
               ],
               const SizedBox(height: 8),
               N8Switch(
@@ -85,12 +87,69 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
         ),
         Panel(
+          'Automatische Updates',
+          icon: Icons.update,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              N8Switch(
+                label: 'App selbst aktualisieren',
+                help:
+                    'Sieht beim Start und alle 6 Stunden in den Releases nach einer neuen Version von $appName '
+                    'und bietet sie mit einem Klick an.',
+                value: s.appUpdates,
+                onChanged: (v) => _set(() {
+                  s.appUpdates = v;
+                  s.skippedAppVersion = '';
+                  if (v) c.checkAppUpdate();
+                }),
+              ),
+              N8Switch(
+                label: 'Auf neue Firmware hinweisen',
+                help: 'Beim Verbinden mit dem T-Embed, wenn das neueste Release eine neuere Firmware hat.',
+                value: s.firmwareNotice,
+                onChanged: (v) => _set(() => s.firmwareNotice = v),
+              ),
+              N8Switch(
+                label: 'SD-Karte und Apps automatisch aktuell halten',
+                help:
+                    'Gleicht beim Verbinden die SD-Karte mit dem Release ab – nur neue und im Release geänderte '
+                    'Dateien, eigene Änderungen und Dateien bleiben erhalten. Läuft erst, wenn die Firmware zum Release passt.',
+                value: s.autoSync,
+                onChanged: (v) => _set(() => s.autoSync = v),
+              ),
+              const SizedBox(height: 8),
+              Buttons([
+                N8Button(
+                  'Jetzt nach Updates sehen',
+                  icon: Icons.refresh,
+                  small: true,
+                  onPressed: () async {
+                    s.skippedAppVersion = '';
+                    await c.saveSettings();
+                    await c.loadReleases();
+                    c.say(
+                      c.appUpdate != null
+                          ? '$appName ${c.appUpdate!.version} verfügbar.'
+                          : '$appName ist aktuell ($appVersion).',
+                    );
+                  },
+                ),
+              ]),
+            ],
+          ),
+        ),
+        Panel(
           'Verbindung',
           icon: Icons.usb,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              N8Switch(label: 'Automatisch verbinden', value: s.autoconnect, onChanged: (v) => _set(() => s.autoconnect = v)),
+              N8Switch(
+                label: 'Automatisch verbinden',
+                value: s.autoconnect,
+                onChanged: (v) => _set(() => s.autoconnect = v),
+              ),
               N8Switch(
                 label: 'Gerät wecken',
                 help: 'Schickt „qflipper“ an die Konsole, damit der T-Embed die Flipper-Schnittstelle einschaltet.',

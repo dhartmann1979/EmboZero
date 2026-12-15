@@ -41,3 +41,4 @@ releases/*.zip
 
 # Claude Code local state (settings, memory, locks) - not project source
 .claude/
+sdcard_apps_report.md

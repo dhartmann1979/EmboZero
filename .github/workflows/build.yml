@@ -98,6 +98,17 @@ jobs:
           source ~/esp/esp-idf/export.sh
           bash ./build.sh --board ${{ matrix.board.script_key }} --build-only
 
+      # Prüft, dass die SD-Apps gegen die Firmware bauen und alle Symbole finden
+      # (dasselbe macht der Release-Workflow, bevor er sdcard.zip packt).
+      - name: SD-Apps gegen die Firmware bauen (Prüfung)
+        if: matrix.board.name == 'lilygo_t_embed_cc1101'
+        run: |
+          source ~/esp/esp-idf/export.sh
+          python -m pip install --quiet pillow pyelftools
+          bash tools/rebuild_sd_apps.sh ${{ matrix.board.build_dir }}
+          cat sdcard_apps_report.md >> "$GITHUB_STEP_SUMMARY"
+          git checkout -- sdcard
+
       - name: Package artifacts
         run: |
           BOARD="${{ matrix.board.name }}"

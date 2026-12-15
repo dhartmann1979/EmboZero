@@ -29,7 +29,20 @@ class AppRow {
 
 List<AppRow> mergeApps(List<AppInfo> catalog, List<AppInfo> installed) {
   final dev = {for (final a in installed) a.path: a};
-  final out = [for (final c in catalog) AppRow(c, dev.remove(c.path))];
+  final rows = [for (final c in catalog) AppRow(c, dev.remove(c.path))];
+  // Auf der Karte in einen anderen Ordner verschobene App (gleiche appid) trotzdem zuordnen, statt sie
+  // einmal als „nicht installiert“ und einmal als „nur auf dem Gerät“ zu zeigen.
+  final byId = <String, AppInfo>{};
+  for (final d in dev.values) {
+    byId.putIfAbsent(d.appid, () => d);
+  }
+  final out = [
+    for (final r in rows)
+      if (r.dev == null && byId.containsKey(r.cat!.appid))
+        AppRow(r.cat, dev.remove(byId.remove(r.cat!.appid)!.path))
+      else
+        r,
+  ];
   out.addAll(dev.values.map((d) => AppRow(null, d)));
   return out;
 }
@@ -58,7 +71,7 @@ class _AppsPageState extends State<AppsPage> {
         await installApp(
           d,
           b.files[a.path]!.data(),
-          a.path,
+          r.dev?.path ?? a.path, // verschobene App dort aktualisieren, wo sie liegt
           extra: b.assetsFor(a.appid),
           progress: rows.length == 1 ? (x, y) => c.progress(j, x, y) : null,
         );
@@ -70,16 +83,17 @@ class _AppsPageState extends State<AppsPage> {
   }
 
   Future<void> _remove(AppRow r) async {
+    final path = r.dev?.path ?? r.path;
     if (!await confirm(
       context,
       '${r.any.name} entfernen?',
-      'Die App wird von der SD-Karte gelöscht (${r.path}).',
+      'Die App wird von der SD-Karte gelöscht ($path).',
       ok: 'Entfernen',
       danger: true,
     )) {
       return;
     }
-    await c.deviceJob('App entfernen', (d, j) => uninstallApp(d, r.path));
+    await c.deviceJob('App entfernen', (d, j) => uninstallApp(d, path));
     await c.refreshInstalled();
   }
 
@@ -316,7 +330,7 @@ class _AppsPageState extends State<AppsPage> {
             icon: Icon(Icons.more_vert, size: 18, color: l.textDim),
             onSelected: (x) => switch (x) {
               'inst' => _install([r]),
-              'run' => c.deviceJob('App starten', (d, j) => d.appStart(pp.join(sdRoot, r.path))),
+              'run' => c.deviceJob('App starten', (d, j) => d.appStart(pp.join(sdRoot, r.dev?.path ?? r.path))),
               'del' => _remove(r),
               _ => null,
             },

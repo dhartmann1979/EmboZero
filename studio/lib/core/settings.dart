@@ -18,6 +18,11 @@ class AppSettings {
   String font = 'plex';
   double scale = 1.0;
   bool effects = true;
+  // Automatische Updates
+  bool appUpdates = true; // nach neuer Port-Studio-Version sehen
+  bool firmwareNotice = true; // beim Verbinden auf neue Firmware hinweisen
+  bool autoSync = true; // SD-Karte inkl. Apps beim Verbinden auf den Stand des Releases bringen
+  String skippedAppVersion = '';
 
   Future<void> load() async {
     _p = await SharedPreferences.getInstance();
@@ -32,6 +37,10 @@ class AppSettings {
     font = _p.getString('font') ?? font;
     scale = _p.getDouble('scale') ?? scale;
     effects = _p.getBool('effects') ?? effects;
+    appUpdates = _p.getBool('appUpdates') ?? appUpdates;
+    firmwareNotice = _p.getBool('firmwareNotice') ?? firmwareNotice;
+    autoSync = _p.getBool('autoSync') ?? autoSync;
+    skippedAppVersion = _p.getString('skippedAppVersion') ?? skippedAppVersion;
   }
 
   Future<void> save() async {
@@ -46,5 +55,9 @@ class AppSettings {
     await _p.setString('font', font);
     await _p.setDouble('scale', scale);
     await _p.setBool('effects', effects);
+    await _p.setBool('appUpdates', appUpdates);
+    await _p.setBool('firmwareNotice', firmwareNotice);
+    await _p.setBool('autoSync', autoSync);
+    await _p.setString('skippedAppVersion', skippedAppVersion);
   }
 }

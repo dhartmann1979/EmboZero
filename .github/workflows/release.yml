@@ -21,6 +21,10 @@ on:
         description: "Als Vorab-Release markieren"
         type: boolean
         default: true
+      rebuild_apps:
+        description: "SD-Apps gegen die neue Firmware neu bauen"
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -118,6 +122,15 @@ jobs:
           source ~/esp/esp-idf/export.sh
           bash ./build.sh --board "$SCRIPT_KEY" --build-only
 
+      # Apps immer passend zur Firmware: FAPs aus applications_user neu bauen und
+      # die vorgebauten Dateien in sdcard/apps ersetzen (mit Symbolprüfung).
+      - name: SD-Apps neu bauen
+        if: github.event_name != 'workflow_dispatch' || inputs.rebuild_apps
+        run: |
+          source ~/esp/esp-idf/export.sh
+          python -m pip install --quiet pillow pyelftools
+          bash tools/rebuild_sd_apps.sh "$BUILD_DIR"
+
       - name: Release-Dateien zusammenstellen
         env:
           VERSION: ${{ needs.meta.outputs.version }}
@@ -129,6 +142,8 @@ jobs:
           cp "$BUILD_DIR/partition_table/partition-table.bin"  "$OUT/partition-table.bin"
           [ -f "$BUILD_DIR/flash_project_args" ] && cp "$BUILD_DIR/flash_project_args" "$OUT/flash_args.txt"
           printf '%s' "$VERSION" > "$OUT/version.txt"
+          # Prüfsumme für das WLAN-Update der Firmware (wird auf dem Gerät geprüft)
+          (cd "$OUT" && sha256sum furi_esp32.bin | cut -d' ' -f1 > furi_esp32.bin.sha256)
 
           # Image-Version muss zum Release passen (ESP32 Port Studio prüft das)
           python3 - "$OUT/furi_esp32.bin" "$VERSION" <<'PY'
@@ -156,12 +171,21 @@ jobs:
           chmod +x pkg/flash_linux.sh
           (cd pkg && zip -qr "../$OUT/firmware-${BOARD}-${VERSION}.zip" .)
           ls -lh "$OUT"
+          mkdir -p notes_extra
+          [ -f sdcard_apps_report.md ] && cp sdcard_apps_report.md notes_extra/ || true
 
       - uses: actions/upload-artifact@v7
         with:
           name: release-firmware
           path: release_out/
           retention-days: 7
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: notes-extra
+          path: notes_extra/
+          retention-days: 7
+          if-no-files-found: ignore
 
   app:
     needs: meta
@@ -230,12 +254,23 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          sparse-checkout: docs/releases
+          sparse-checkout: |
+            docs/releases
+            studio/pubspec.yaml
       - uses: actions/download-artifact@v7
         with:
           pattern: release-*
           path: dist
           merge-multiple: true
+      - uses: actions/download-artifact@v7
+        continue-on-error: true
+        with:
+          name: notes-extra
+          path: notes_extra
+      - name: App-Version für das Selbstupdate von ESP32 Port Studio
+        run: |
+          sed -n 's/^version:[ ]*\([^+ ]*\).*/\1/p' studio/pubspec.yaml | head -1 | tr -d '\n' > dist/PortStudio-version.txt
+          echo "Port Studio $(cat dist/PortStudio-version.txt)"
       - name: GitHub-Release anlegen
         env:
           GH_TOKEN: ${{ github.token }}
@@ -255,12 +290,20 @@ jobs:
           - \`furi_esp32.bin\`, \`bootloader.bin\`, \`partition-table.bin\` – Images (0x10000 / 0x0 / 0x8000)
           - \`sdcard.zip\` – Inhalt der SD-Karte inkl. Apps (in der App: *SD-Karte* bzw. *Apps*)
           - \`firmware-${BOARD}-${VERSION}.zip\` – Images + Flash-Skripte für esptool
+          - \`furi_esp32.bin.sha256\`, \`PortStudio-version.txt\` – für die automatischen Updates
+
+          **Automatische Updates:** ESP32 Port Studio meldet neue App-, Firmware- und SD-Versionen selbst.
+          Auf dem Gerät: WLAN verbinden, dann *Settings → Update Firmware* (Firmware + SD-Karte aus diesem Release).
           EOF
           sed -i 's/^          //' notes.md
           # Änderungen dieser Version (falls vorhanden) anhängen
           if [ -f "docs/releases/${VERSION}.md" ]; then
             printf '\n' >> notes.md
             cat "docs/releases/${VERSION}.md" >> notes.md
+          fi
+          if [ -f notes_extra/sdcard_apps_report.md ]; then
+            printf '\n' >> notes.md
+            cat notes_extra/sdcard_apps_report.md >> notes.md
           fi
           FLAGS=""
           [ "$PRE" = "true" ] && FLAGS="--prerelease"
@@ -270,3 +313,46 @@ jobs:
             gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
               --title "Firmware ${VERSION}" --notes-file notes.md $FLAGS
           fi
+
+  # Update-Kanal für das WLAN-Update auf dem Gerät: Branch "update" mit genau einem
+  # Commit, ausgeliefert über https://raw.githubusercontent.com/<repo>/update/t-embed/latest/
+  # (siehe components/fw_ota/fw_update_source.h). Enthält version.txt, furi_esp32.bin(.sha256),
+  # files.txt und den entpackten SD-Inhalt.
+  update-channel:
+    needs: [meta, publish]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: release-firmware
+          path: fw
+      - name: Branch "update" neu befüllen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          D=site/t-embed/latest
+          mkdir -p "$D"
+          unzip -q fw/sdcard.zip -d "$D"
+          cp fw/furi_esp32.bin fw/furi_esp32.bin.sha256 fw/version.txt fw/files.txt "$D/"
+          cp fw/bootloader.bin fw/partition-table.bin "$D/"
+          # Kontrolle: Manifest und Dateien passen zusammen
+          (cd "$D" && awk '{print $1"  "substr($0, index($0,$3))}' files.txt | sha256sum -c --quiet)
+          test "$(cat "$D/version.txt")" = "$VERSION"
+          cat > site/README.md <<EOF
+          # Update-Kanal (automatisch erzeugt)
+
+          Spiegel des Releases v${VERSION} für das WLAN-Update des T-Embed
+          (Settings → Update Firmware). Nicht von Hand ändern – wird bei jedem
+          Release von .github/workflows/release.yml ersetzt.
+          EOF
+          sed -i 's/^          //' site/README.md
+          cd site
+          git init -q -b update
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Update-Kanal: v${VERSION}"
+          git push -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:update
+          echo "Update-Kanal: https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/update/t-embed/latest/version.txt"

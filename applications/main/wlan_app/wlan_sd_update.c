@@ -8,11 +8,15 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 #include <esp_http_client.h>
+#include <esp_crt_bundle.h>
 #include <esp_heap_caps.h>
 
+#include <fw_ota/fw_update_source.h>
+
 #define SD_UPDATE_TAG "WlanSdUpdate"
-// sdcard/-Ordner wird unter dieser Basis gespiegelt veröffentlicht.
-#define SD_UPDATE_BASE_URL "https://sor3nt.github.io/release/t-embed/latest"
+// sdcard/-Ordner wird unter dieser Basis gespiegelt veröffentlicht
+// (Update-Branch der Fork-Releases, siehe fw_ota/fw_update_source.h).
+#define SD_UPDATE_BASE_URL FW_UPDATE_BASE_URL
 #define SD_UPDATE_VERSION_URL SD_UPDATE_BASE_URL "/version.txt"
 #define SD_UPDATE_FILES_URL SD_UPDATE_BASE_URL "/files.txt"
 #define SD_UPDATE_LOCAL_VERSION "/ext/version.txt"
@@ -74,13 +78,12 @@ static void sd_update_http_cfg(esp_http_client_config_t* cfg, const char* url) {
     cfg->url = url;
     cfg->timeout_ms = 40000;
     cfg->transport_type = HTTP_TRANSPORT_OVER_SSL;
-    // SSL-Verifikation deaktiviert (kein CA gesetzt; benötigt
-    // CONFIG_ESP_TLS_INSECURE / SKIP_SERVER_CERT_VERIFY).
-    cfg->skip_cert_common_name_check = true;
-    cfg->crt_bundle_attach = NULL;
+    // Server-Zertifikat gegen das ESP-IDF-Zertifikats-Bundle pruefen.
+    cfg->skip_cert_common_name_check = false;
+    cfg->crt_bundle_attach = esp_crt_bundle_attach;
     cfg->use_global_ca_store = false;
     cfg->buffer_size = SD_UPDATE_CHUNK;
-    cfg->buffer_size_tx = 1024;
+    cfg->buffer_size_tx = 2048;
     // Verbindung/TLS-Session über mehrere Dateien wiederverwenden, sonst
     // zahlt jede Datei einen kompletten TLS-Handshake (sehr langsam).
     cfg->keep_alive_enable = true;
@@ -467,6 +470,31 @@ static void sd_update_save_manifest(Storage* storage, const char* data, size_t l
     storage_file_free(f);
 }
 
+// Baut <BASE>/<rel> und kodiert dabei Zeichen ausserhalb von [A-Za-z0-9-._~/]
+// (z. B. Leerzeichen in "infrared/assets/ACs/Sharp/Sharp AH-A9UCD.ir").
+// Unkodiert scheitert esp_http_client am URL-Parser.
+static bool sd_update_build_url(const char* rel, char* out, size_t out_sz) {
+    static const char* hx = "0123456789ABCDEF";
+    int n = snprintf(out, out_sz, "%s/", SD_UPDATE_BASE_URL);
+    if(n < 0 || (size_t)n >= out_sz) return false;
+    size_t o = (size_t)n;
+    for(const unsigned char* p = (const unsigned char*)rel; *p; p++) {
+        unsigned char c = *p;
+        bool plain = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ||
+                     c == '-' || c == '.' || c == '_' || c == '~' || c == '/';
+        if(o + (plain ? 1 : 3) >= out_sz) return false;
+        if(plain) {
+            out[o++] = (char)c;
+        } else {
+            out[o++] = '%';
+            out[o++] = hx[c >> 4];
+            out[o++] = hx[c & 0xF];
+        }
+    }
+    out[o] = '\0';
+    return true;
+}
+
 // Delta-Sync: vergleicht das (frische) Remote-Manifest mit dem zuletzt
 // gespeicherten lokalen /ext/files.txt; lädt nur neue/geänderte Dateien.
 static bool sd_update_sync(WlanSdUpdate* u, const char* manifest, size_t mlen) {
@@ -535,8 +563,8 @@ static bool sd_update_sync(WlanSdUpdate* u, const char* manifest, size_t mlen) {
         sd_update_set_file(u, rel);
         u->speed_kbps = 0;
 
-        char url[400];
-        snprintf(url, sizeof(url), "%s/%s", SD_UPDATE_BASE_URL, rel);
+        char url[600];
+        if(!sd_update_build_url(rel, url, sizeof(url))) continue;
         FURI_LOG_I(SD_UPDATE_TAG, "fetch %s", rel);
         bool not_found = false;
         if(!sd_update_download_file(u, client, storage, url, dest, &not_found)) {

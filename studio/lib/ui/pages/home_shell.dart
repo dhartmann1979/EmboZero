@@ -70,7 +70,12 @@ class _HomeShellState extends State<HomeShell> {
           ? const StripItem(N8Tone.ok, 'Verbunden')
           : c.connecting
           ? StripItem(N8Tone.warn, c.connectStatus.isEmpty ? 'Verbinde …' : c.connectStatus)
-          : StripItem(N8Tone.idle, 'Nicht verbunden', value: c.connectStatus.isEmpty ? null : c.connectStatus, long: true),
+          : StripItem(
+              N8Tone.idle,
+              'Nicht verbunden',
+              value: c.connectStatus.isEmpty ? null : c.connectStatus,
+              long: true,
+            ),
       if (d != null) StripItem(N8Tone.plain, 'Firmware', value: d.firmwareVersion),
       if (d != null && d.board.isNotEmpty)
         StripItem(N8Tone.plain, 'Board', value: d.board.replaceFirst('lilygo_', ''), long: true),
@@ -119,7 +124,10 @@ class _HomeShellState extends State<HomeShell> {
                               gradient: l.titleGradient,
                             ),
                             if (!compact)
-                              Text('Flipper-Zero-Port für den T-Embed', style: TextStyle(color: l.textDim, fontSize: 11.5)),
+                              Text(
+                                'Flipper-Zero-Port für den T-Embed',
+                                style: TextStyle(color: l.textDim, fontSize: 11.5),
+                              ),
                           ],
                         ),
                       ),
@@ -141,6 +149,8 @@ class _HomeShellState extends State<HomeShell> {
                   stripRight: stripRight,
                 ),
               ),
+              if (c.appUpdate != null || fwNew)
+                _UpdateBanner(c, fwNew: fwNew, onFirmware: () => setState(() => page = 'firmware')),
               Expanded(
                 child: Center(
                   child: ConstrainedBox(
@@ -151,6 +161,79 @@ class _HomeShellState extends State<HomeShell> {
               ),
               if (job != null) _JobBar(c, job),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Hinweis auf neue Versionen: App-Selbstupdate und Firmware des verbundenen Geräts.
+class _UpdateBanner extends StatelessWidget {
+  final AppController c;
+  final bool fwNew;
+  final VoidCallback onFirmware;
+  const _UpdateBanner(this.c, {required this.fwNew, required this.onFirmware});
+
+  @override
+  Widget build(BuildContext context) {
+    final l = N8Scope.of(context);
+    final u = c.appUpdate;
+    Widget row(IconData icon, String text, List<Widget> actions) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        children: [
+          Icon(icon, size: 18, color: l.accent),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(color: l.text, fontSize: 13, fontWeight: FontWeight.w600),
+            ),
+          ),
+          ...actions,
+        ],
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 10, 18, 0),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1280),
+          child: Glass(
+            padding: const EdgeInsets.fromLTRB(14, 8, 10, 8),
+            radius: 16,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (u != null)
+                  row(Icons.auto_awesome, '$appName ${u.version} ist da (installiert: $appVersion).', [
+                    N8Button('Später', small: true, onPressed: c.skipAppUpdate),
+                    const SizedBox(width: 6),
+                    N8Button(
+                      'Jetzt aktualisieren',
+                      icon: Icons.system_update_alt,
+                      small: true,
+                      kind: N8BtnKind.primary,
+                      onPressed: c.job == null ? c.installAppUpdate : null,
+                    ),
+                  ]),
+                if (fwNew)
+                  row(
+                    Icons.memory,
+                    'Firmware ${c.release!.version} für den T-Embed verfügbar (installiert: ${c.device!.firmwareVersion}).',
+                    [
+                      N8Button(
+                        'Zur Firmware',
+                        icon: Icons.arrow_forward,
+                        small: true,
+                        kind: N8BtnKind.primary,
+                        onPressed: onFirmware,
+                      ),
+                    ],
+                  ),
+              ],
+            ),
           ),
         ),
       ),
@@ -213,7 +296,11 @@ class _JobBar extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 12),
-            N8Button(job.cancelled ? 'Bricht ab …' : 'Abbrechen', small: true, onPressed: job.cancelled ? null : c.cancelJob),
+            N8Button(
+              job.cancelled ? 'Bricht ab …' : 'Abbrechen',
+              small: true,
+              onPressed: job.cancelled ? null : c.cancelJob,
+            ),
           ],
         ),
       ),

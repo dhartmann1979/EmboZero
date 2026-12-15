@@ -88,4 +88,12 @@ void main() {
       'apps/M/m.fap': AppState.deviceOnly,
     });
   });
+
+  test('Verschobene App wird über die appid zugeordnet', () {
+    const cat = [AppInfo('apps/Games/snake.fap', 'Snake', size: 10)];
+    const dev = [AppInfo('apps/Meine/snake.fap', 'snake', size: 12)];
+    final r = mergeApps(cat, dev).single;
+    expect(r.state, AppState.update);
+    expect(r.dev!.path, 'apps/Meine/snake.fap');
+  });
 }
