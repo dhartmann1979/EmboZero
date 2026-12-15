@@ -660,19 +660,37 @@ class AppController extends ChangeNotifier {
       } else if (dev != null) {
         await dev.rpc.close(sendStop: false);
       }
-      status(j, 'Flashe über ${console!.path} …');
-      final ch = await ByteChannel.open(console.path, dtr: false, rts: false);
-      final f = EspRomFlasher(ch, status: (s) => status(j, s));
-      try {
-        await f.flash(
-          plan,
-          flashSize: flashSizeFromHeader(boot),
-          progress: (a, b) => progress(j, a, b),
-          allowReset: true,
-        );
-      } finally {
-        await f.dispose();
-        await ch.close();
+      // Der Reset in den Download-Modus kann den USB-Port neu anmelden lassen (alter Port weg, neuer kommt).
+      // Dann einmal auf den neuen Port warten und ohne weiteren Reset erneut verbinden.
+      for (var attempt = 0;; attempt++) {
+        status(j, 'Flashe über ${console!.path} …');
+        final ch = await ByteChannel.open(console.path, dtr: false, rts: false);
+        final f = EspRomFlasher(ch, status: (s) => status(j, s));
+        try {
+          await f.flash(
+            plan,
+            flashSize: flashSizeFromHeader(boot),
+            progress: (a, b) => progress(j, a, b),
+            allowReset: attempt == 0,
+          );
+          break;
+        } catch (e) {
+          final lost = !ch.isOpen || e is ChannelException || '$e'.contains('Verbindung verloren');
+          if (attempt > 0 || !lost) rethrow;
+          info('Port während des Resets verloren ($e) – warte auf den Download-Port …');
+        } finally {
+          await f.dispose();
+          await ch.close();
+        }
+        final end = DateTime.now().add(const Duration(seconds: 15));
+        await Future<void>.delayed(const Duration(milliseconds: 800));
+        while ((console = findConsole()) == null) {
+          if (DateTime.now().isAfter(end)) {
+            throw const FlashError('Download-Port nach dem Reset verschwunden. BOOT halten, einstecken, erneut flashen.');
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 300));
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 600));
       }
       info('Komplett-Flash fertig${fromDfu ? ' (über DFU-Neustart)' : ''}');
       return true;

@@ -42,14 +42,18 @@ class TcpChannel implements ByteChannel {
   bool _open = true;
 
   TcpChannel(this.name, this._s) {
-    _s.listen(_ctrl.add, onError: (Object e) {
-      _open = false;
-      _ctrl.addError(e);
-      _ctrl.close();
-    }, onDone: () {
-      _open = false;
-      _ctrl.close();
-    });
+    _s.listen(
+      _ctrl.add,
+      onError: (Object e) {
+        _open = false;
+        _ctrl.addError(e);
+        _ctrl.close();
+      },
+      onDone: () {
+        _open = false;
+        _ctrl.close();
+      },
+    );
   }
 
   @override
@@ -133,8 +137,10 @@ class SerialChannel implements ByteChannel {
     if (!port.openReadWrite()) {
       final err = SerialPort.lastError;
       port.dispose();
-      throw ChannelException('$path lässt sich nicht öffnen: ${err?.message ?? 'unbekannter Fehler'}'
-          '${Platform.isLinux ? ' (Rechte? Gruppe dialout bzw. udev-Regel)' : ''}');
+      throw ChannelException(
+        '$path lässt sich nicht öffnen: ${err?.message ?? 'unbekannter Fehler'}'
+        '${Platform.isLinux ? ' (Rechte? Gruppe dialout bzw. udev-Regel)' : ''}',
+      );
     }
     final ch = SerialChannel._(path, port, baud, dtr ?? true, rts ?? false);
     ch._apply();
@@ -168,7 +174,14 @@ class SerialChannel implements ByteChannel {
     final bytes = data is Uint8List ? data : Uint8List.fromList(data);
     var off = 0;
     while (off < bytes.length) {
-      final n = _port.write(Uint8List.sublistView(bytes, off), timeout: 3000);
+      int n;
+      try {
+        n = _port.write(Uint8List.sublistView(bytes, off), timeout: 3000);
+      } catch (e) {
+        final err = ChannelException('$name: $e');
+        _fail(err);
+        throw err;
+      }
       if (n <= 0) throw ChannelException('Schreiben auf $name fehlgeschlagen');
       off += n;
     }
@@ -178,7 +191,14 @@ class SerialChannel implements ByteChannel {
   void setSignals({bool? dtr, bool? rts}) {
     _dtr = dtr ?? _dtr;
     _rts = rts ?? _rts;
-    _apply();
+    try {
+      _apply();
+    } catch (e) {
+      // Port weg (z. B. Reset meldet das USB-Gerät neu an): als Verbindungsabbruch melden.
+      final err = ChannelException('$name: $e');
+      _fail(err);
+      throw err;
+    }
   }
 
   @override
@@ -210,19 +230,23 @@ class ChannelBuffer {
   bool _done = false;
 
   ChannelBuffer(this.ch) {
-    _sub = ch.input.listen((d) {
-      _buf.add(d);
-      _wake?.complete();
-      _wake = null;
-    }, onError: (Object e) {
-      _error = e;
-      _wake?.complete();
-      _wake = null;
-    }, onDone: () {
-      _done = true;
-      _wake?.complete();
-      _wake = null;
-    });
+    _sub = ch.input.listen(
+      (d) {
+        _buf.add(d);
+        _wake?.complete();
+        _wake = null;
+      },
+      onError: (Object e) {
+        _error = e;
+        _wake?.complete();
+        _wake = null;
+      },
+      onDone: () {
+        _done = true;
+        _wake?.complete();
+        _wake = null;
+      },
+    );
   }
 
   Uint8List take() => _buf.takeBytes();
@@ -252,7 +276,9 @@ class ChannelBuffer {
       final left = end.difference(DateTime.now());
       if (left.isNegative) {
         final tail = String.fromCharCodes(data.length > 60 ? data.sublist(data.length - 60) : data);
-        throw TimeoutException('Gerät antwortet nicht (erwartet „${String.fromCharCodes(marker).trim()}“, bekam „$tail“)');
+        throw TimeoutException(
+          'Gerät antwortet nicht (erwartet „${String.fromCharCodes(marker).trim()}“, bekam „$tail“)',
+        );
       }
       await waitData(left);
     }

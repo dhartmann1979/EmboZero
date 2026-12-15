@@ -272,9 +272,13 @@ class EspRomFlasher {
     try {
       await command(Op.flashDeflEnd, _u32s([1]), timeout: const Duration(seconds: 2)); // im Loader bleiben
     } catch (_) {}
-    ch.setSignals(dtr: false, rts: true);
-    await _sleep(200);
-    ch.setSignals(rts: false);
+    // Der Reset lässt den USB-Port verschwinden; Fehler beim Setzen der Leitungen danach sind normal
+    // und dürfen einen erfolgreichen Flash nicht als Fehler melden.
+    try {
+      ch.setSignals(dtr: false, rts: true);
+      await _sleep(200);
+      ch.setSignals(rts: false);
+    } catch (_) {}
   }
 
   /// Kompletter Ablauf für [regions].
