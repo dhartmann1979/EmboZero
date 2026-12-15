@@ -149,8 +149,8 @@ class _HomeShellState extends State<HomeShell> {
                   stripRight: stripRight,
                 ),
               ),
-              if (c.appUpdate != null || fwNew)
-                _UpdateBanner(c, fwNew: fwNew, onFirmware: () => setState(() => page = 'firmware')),
+              if (c.appUpdate != null || (fwNew && page != 'firmware'))
+                _UpdateBanner(c, fwNew: fwNew && page != 'firmware', onFirmware: () => setState(() => page = 'firmware')),
               Expanded(
                 child: Center(
                   child: ConstrainedBox(

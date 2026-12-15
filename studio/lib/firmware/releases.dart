@@ -177,18 +177,24 @@ class DirectorySource extends Source {
   }
 }
 
+// „2.0.0-dh10“ → [2, 0, 0, 'dh', 10]: Buchstaben und Zahlen getrennt, damit dh10 nach dh9 kommt.
 List<Object> _versionKey(String v) => [
       for (final part in v.replaceFirst(RegExp('^v'), '').split(RegExp(r'[.\-+]')))
-        int.tryParse(part) ?? part,
+        for (final m in RegExp(r'\d+|[^\d]+').allMatches(part)) int.tryParse(m[0]!) ?? m[0]!,
     ];
+
+/// Vorabversions-Kennungen: 2.0.0-rc1 < 2.0.0. Andere Zusätze gelten als Nachfolger der Basisversion,
+/// z. B. die Fork-Builds 2.0.0-dh2 > 2.0.0 (Upstream).
+bool _isPreTag(Object part) =>
+    part is String && RegExp(r'^(alpha|beta|rc|pre|preview|dev|snapshot|a|b)\d*$', caseSensitive: false).hasMatch(part);
 
 /// true, wenn [candidate] neuer ist als [installed].
 bool isNewer(String candidate, String installed) {
   if (installed.isEmpty) return true;
   final a = _versionKey(candidate), b = _versionKey(installed);
   for (var i = 0; i < a.length || i < b.length; i++) {
-    if (i >= a.length) return false; // 2.0 < 2.0.1
-    if (i >= b.length) return a[i] is int; // 2.0.1 > 2.0, aber 2.0-rc < 2.0
+    if (i >= a.length) return _isPreTag(b[i]); // 2.0 < 2.0.1 und < 2.0-dh1, aber 2.0 > 2.0-rc1
+    if (i >= b.length) return !_isPreTag(a[i]); // 2.0.1 > 2.0, 2.0-dh1 > 2.0, aber 2.0-rc < 2.0
     final x = a[i], y = b[i];
     if (x == y) continue;
     if (x is int && y is int) return x > y;

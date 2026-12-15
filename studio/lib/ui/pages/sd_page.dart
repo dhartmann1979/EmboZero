@@ -1,5 +1,7 @@
 // SD-Karte: Inhalt aus Release, ZIP oder Ordner mit der Karte abgleichen, Sicherung anlegen.
 
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 
@@ -28,6 +30,7 @@ class _SdPageState extends State<SdPage> {
       // Wie das WLAN-Update des Geräts: mit dem Manifest der Karte bleiben eigene Änderungen erhalten.
       final (ver, manifest) = await readCardState(d);
       c.cardVersion = ver;
+      c.cardChecked = true;
       return planSync(
         d,
         b,
@@ -52,6 +55,7 @@ class _SdPageState extends State<SdPage> {
       (d, j) => applySync(d, b, pl, progress: (a, t, path) => c.progress(j, a, t, path), cancelled: () => j.cancelled),
     );
     if (n != null) {
+      unawaited(c.refreshCardVersion());
       c.say('$n Datei(en) auf die SD-Karte übertragen.');
       setState(() => plan = null);
       await c.refreshInstalled();
@@ -96,7 +100,14 @@ class _SdPageState extends State<SdPage> {
                 KV('Apps', '${c.catalog.length}'),
                 if (b.version.isNotEmpty) KV('Version', b.version),
                 if (connected)
-                  KV('Stand der Karte', c.cardVersion.isEmpty ? 'unbekannt (noch nicht geprüft)' : c.cardVersion),
+                  KV(
+                    'Stand der Karte',
+                    c.cardVersion.isNotEmpty
+                        ? (c.cardVersion == b.version ? '${c.cardVersion} (aktuell)' : c.cardVersion)
+                        : c.cardChecked
+                        ? 'noch nie abgeglichen'
+                        : '…',
+                  ),
               ],
               const SizedBox(height: 12),
               Buttons([

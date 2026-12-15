@@ -18,6 +18,8 @@ A port of the [Flipper Zero](https://flipperzero.one/) firmware to ESP32-based d
 [`studio/`](studio) contains **ESP32 Port Studio**, a desktop app for Windows, macOS and Linux: flash the firmware
 over USB (OTA or full flash via download mode), sync the SD card with the release content, install FAP apps,
 manage files and mirror the screen live. Releases of this repository ship firmware, `sdcard.zip` and the app.
+Everything updates itself from this fork's GitHub releases: the app (one-click self-update), the firmware
+(notice on connect, OTA) and the SD card including all apps (synced on connect, apps rebuilt for every release).
 German guides: [Schnellstart](studio/docs/ANLEITUNG.md) · [Handbuch](studio/docs/HANDBUCH.md). Logo and icon set: [`docs/brand`](docs/brand).
 
 ## Discord
@@ -64,6 +66,10 @@ Since **v2.0.0** the T-Embed can update itself — no PC toolchain or re-flashin
 
 - **Over WiFi (OTA):** *Settings → Update Firmware* checks the release server for a newer build,
   downloads and installs it in the background, then reboots. It also keeps your SD card files in sync.
+  In this fork the T-Embed pulls from the fork's own releases (update channel branch `update`, served by
+  `raw.githubusercontent.com`) over verified HTTPS, checks `furi_esp32.bin` against its SHA-256 and looks for a
+  new version by itself once per boot after WiFi connects (menu entry then reads *Update -> &lt;version&gt;*;
+  opt out with an empty `/ext/.no_update_check`).
 - **Over USB:** use the **[qT-Embed](https://github.com/Sor3nt/qT-Embed)** desktop companion (a
   qFlipper-style app for this port) to stream the display, manage SD files and flash firmware over
   USB — including a *Full flash* option (bootloader + partition table + firmware) to recover a device.

@@ -16,9 +16,12 @@ gebaut mit Flutter im Die-N8schicht-Design (Farbprofil „T-Embed“ in Bernstei
 | **Gerät** | Live-Bild des Displays, Steuerkreuz (auch per Tastatur, Umschalt = langer Druck), Bildschirmfoto, Geräte- und Akkuwerte, Uhrzeit setzen, Neustart |
 | **Dateien** | Explorer für SD-Karte (`/ext`) und internen Speicher (`/int`): hoch-/herunterladen (auch ganze Ordner), umbenennen, löschen, neuer Ordner, `.fap` direkt starten |
 | **Apps** | Katalog aus der `sdcard.zip` des Releases gegen die installierten Apps: *nicht installiert / installiert / Update verfügbar / nur auf dem Gerät*, mit Symbol, Kategorie und API-Version. Installieren, alle aktualisieren, entfernen, starten, eigene `.fap` mit Kategorie installieren |
-| **SD-Karte** | SD-Inhalt aus Release, ZIP oder Ordner mit der Karte abgleichen (Größe oder MD5), nur Fehlendes/Geändertes übertragen, ganze Karte sichern |
+| **SD-Karte** | SD-Inhalt aus Release, ZIP oder Ordner mit der Karte abgleichen – wie das WLAN-Update des Geräts über `files.txt` (eigene Änderungen bleiben) oder per MD5, nur Fehlendes/Geändertes übertragen, beim Verbinden auch automatisch; ganze Karte sichern |
 | **Firmware** | Installierte Version gegen die Releases, Release-Notizen, **OTA-Update** über die SD-Karte, **Komplett flashen** (Bootloader + Partitionen + Firmware) über den ROM-Download-Modus – ohne esptool oder Python |
-| **Einstellungen** | Firmware-Quelle (eigener Fork, Upstream auf GitHub, Upstream-Server, eigene URL oder lokaler Build-Ordner), Vorabversionen, automatisch verbinden, Aussehen, Protokoll |
+| **Einstellungen** | Firmware-Quelle (eigener Fork, Upstream auf GitHub, Upstream-Server, eigene URL oder lokaler Build-Ordner), Vorabversionen, **automatische Updates** (App-Selbstupdate, Firmware-Hinweis, SD/Apps aktuell halten), automatisch verbinden, Aussehen, Protokoll |
+
+**Selbstupdate:** Ist in den Releases eine neuere App (`PortStudio-version.txt`), zeigt die App oben *Jetzt
+aktualisieren*: Paket laden, SHA-256 prüfen, Programmdateien ersetzen, neu starten (`lib/core/self_update.dart`).
 
 Die App verbindet sich selbst: Sie weckt über die USB-Konsole die Flipper-Schnittstelle des Ports auf
 (`qflipper`) und spricht dann das Flipper-Protobuf-RPC. Für das Komplett-Flashen schickt sie das Gerät in den

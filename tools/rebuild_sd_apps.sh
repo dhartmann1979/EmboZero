@@ -33,6 +33,7 @@ fi
 
 ok=() kept=() skipped=()
 for dir in applications_user/*/; do
+  dir="${dir%/}" # ohne Schrägstrich am Ende, sonst findet buildFap.sh Quellen doppelt (//lib)
   name="$(basename "$dir")"
   fam="$dir/application.fam"
   [ -f "$fam" ] || continue

@@ -2,7 +2,8 @@
 
 ![T-Embed Flipper Zero](../../docs/brand/banner-1280.png)
 
-In fünf Schritten vom Download bis zur laufenden Firmware mit Apps.
+In fünf Schritten vom Download bis zur laufenden Firmware mit Apps. Danach hält sich alles selbst aktuell
+(Schritt 6).
 
 ## 1. App laden
 
@@ -36,12 +37,25 @@ Seite **Firmware**:
 
 ## 4. SD-Karte befüllen
 
-Seite **SD-Karte** → *Aus Release* → **Prüfen** → **Dateien übertragen**. Es kommt nur dazu, was fehlt oder sich
-geändert hat; eigene Dateien bleiben unangetastet. Vorher lohnt sich *Ganze SD-Karte sichern*.
+Passiert beim Verbinden von selbst, sobald die Firmware zum Release passt (Einstellung *SD-Karte und Apps automatisch
+aktuell halten*, ab Werk an). Von Hand: Seite **SD-Karte** → *Aus Release* → **Prüfen** → **Dateien übertragen**.
+Es kommt nur dazu, was fehlt oder sich im Release geändert hat; eigene Dateien und eigene Änderungen bleiben
+unangetastet. Vor dem ersten Abgleich lohnt sich *Ganze SD-Karte sichern*.
 
 ## 5. Apps installieren
 
 Seite **Apps**: Jede App zeigt ihren Stand. **Aktualisieren** bringt alle veralteten Apps auf den Stand des Releases,
 der Download-Knopf an einer Karte installiert einzeln. Eigene `.fap`-Dateien über *Eigene .fap installieren*.
+
+## 6. Automatisch aktuell bleiben
+
+- **App:** Gibt es eine neue Version von ESP32 Port Studio, erscheint oben ein Hinweis – **Jetzt aktualisieren**
+  lädt sie, ersetzt die Programmdateien und startet neu.
+- **Firmware:** Beim Verbinden meldet die App eine neuere Firmware (Hinweis oben, *Zur Firmware* → *Update
+  installieren*).
+- **SD-Karte und Apps:** gleichen sich beim Verbinden mit dem Release ab (siehe Schritt 4).
+- **Ohne PC, direkt am T-Embed:** WLAN verbinden. Die Firmware sieht dann einmal pro Start selbst nach; ist etwas
+  Neues da, blinkt die LED kurz und unter **Settings** steht **Update -> <Version>**. Ein Klick lädt Firmware und
+  SD-Inhalt aus dem neuesten Release (über HTTPS, Firmware mit SHA-256-Prüfung) und installiert sie.
 
 Mehr dazu im [Handbuch](HANDBUCH.md).

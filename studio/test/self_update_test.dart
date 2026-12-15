@@ -16,6 +16,19 @@ Release rel(String v, {bool app = true, bool versionFile = true}) => Release(
 );
 
 void main() {
+  test('Versionsvergleich: Fork-Builds, Vorabversionen, Zahlen', () {
+    expect(isNewer('2.0.0-dh2', '2.0.0'), isTrue);
+    expect(isNewer('2.0.0', '2.0.0-dh2'), isFalse);
+    expect(isNewer('2.0.0-dh3', '2.0.0-dh2'), isTrue);
+    expect(isNewer('2.0.0-dh10', '2.0.0-dh9'), isTrue);
+    expect(isNewer('2.0.0-dh.10', '2.0.0-dh.9'), isTrue);
+    expect(isNewer('2.0.0', '2.0.0-rc1'), isTrue);
+    expect(isNewer('2.0.0-rc1', '2.0.0'), isFalse);
+    expect(isNewer('2.0.1', '2.0.0-dh5'), isTrue);
+    expect(isNewer('0.3.0', '0.2.0'), isTrue);
+    expect(isNewer('0.2.0', '0.2.0'), isFalse);
+  });
+
   test('App-Update: neuestes Release mit Paket entscheidet', () async {
     // Asset-URL dient hier als App-Version
     Future<String> read(Release r) async => {'2.0.0-dh4': '0.4.0', '2.0.0-dh3': '0.3.0'}[r.version] ?? '';

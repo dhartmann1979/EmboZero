@@ -68,6 +68,7 @@ class AppController extends ChangeNotifier {
   // Automatische Updates
   AppUpdate? appUpdate;
   String cardVersion = ''; // /ext/version.txt des verbundenen Geräts
+  bool cardChecked = false; // cardVersion wurde gelesen (leer = noch nie abgeglichen)
   Device? _autoSyncedFor;
   Timer? _releaseTimer;
 
@@ -216,6 +217,7 @@ class AppController extends ChangeNotifier {
           'Neue Firmware ${r.version} verfügbar (installiert: ${dev.firmwareVersion}) – Firmware → Update installieren.',
         );
       }
+      unawaited(refreshCardVersion());
       unawaited(autoSync());
     } catch (e) {
       // Halb aufgebaute Verbindung schließen. Sonst blieb der Port offen, der nächste Versuch öffnete ihn
@@ -234,6 +236,7 @@ class AppController extends ChangeNotifier {
     if (device != dev) return;
     device = null;
     cardVersion = '';
+    cardChecked = false;
     streaming = false;
     frame.value = null;
     sdSpace = null;
@@ -422,6 +425,7 @@ class AppController extends ChangeNotifier {
       status(j, 'Lese Stand der Karte …');
       final (ver, manifest) = await readCardState(d);
       cardVersion = ver;
+      cardChecked = true;
       if (!force && ver == b.version && ver.isNotEmpty) {
         info('SD-Karte ist auf dem Stand $ver.');
         return 0;
@@ -441,7 +445,7 @@ class AppController extends ChangeNotifier {
         progress: (a, t, path) => progress(j, a, t, path),
         cancelled: () => j.cancelled,
       );
-      if (!j.cancelled) cardVersion = b.version;
+      if (!j.cancelled && b.version.isNotEmpty) cardVersion = b.version;
       return count;
     });
     if (n != null && n > 0) {
@@ -449,6 +453,16 @@ class AppController extends ChangeNotifier {
       await refreshInstalled();
       await refreshStatus();
     } else {
+      notifyListeners();
+    }
+  }
+
+  /// Liest den Stand der SD-Karte (/ext/version.txt) für die Anzeige.
+  Future<void> refreshCardVersion() async {
+    final v = await deviceJob('Stand der Karte', (d, j) async => (await readCardState(d)).$1, quiet: true);
+    if (v != null) {
+      cardVersion = v;
+      cardChecked = true;
       notifyListeners();
     }
   }
