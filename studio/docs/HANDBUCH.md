@@ -68,6 +68,9 @@ Vergleicht den **Katalog** (alle `.fap` aus der `sdcard.zip` des Releases) mit d
 - Die Apps im Release werden bei jedem Release gegen die neue Firmware gebaut (passende API, siehe
   [Releases](#releases-veröffentlichen)).
 
+**Neue App: RF Spektrum** (*Misc*) – Spektrum-Analyzer und Wasserfall für CC1101, nRF24 und den ESP32-Funkteil
+(ESP32-SDR nach ESP-SDR). Bedienung und Hinweise: [docs/RF_SPEKTRUM.md](../../docs/RF_SPEKTRUM.md).
+
 ## SD-Karte
 
 ![SD-Karte](screenshots/sd-karte.png)
