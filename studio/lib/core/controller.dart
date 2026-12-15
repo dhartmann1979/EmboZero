@@ -214,7 +214,10 @@ class AppController extends ChangeNotifier {
       final r = release;
       if (settings.firmwareNotice && r != null && isNewer(r.version, dev.firmwareVersion)) {
         say(
-          'Neue Firmware ${r.version} verfügbar (installiert: ${dev.firmwareVersion}) – Firmware → Update installieren.',
+          hasForkUpdateChannel(dev.firmwareVersion)
+              ? 'Neue Firmware ${r.version} verfügbar (installiert: ${dev.firmwareVersion}) – Firmware → Update installieren.'
+              : 'Firmware ${dev.firmwareVersion} holt WLAN-Updates noch vom Original-Projekt. '
+                    'Flasher → ${r.version} flashen stellt auf deinen Fork um.',
         );
       }
       unawaited(refreshCardVersion());
@@ -556,6 +559,18 @@ class AppController extends ChangeNotifier {
       say('Update gestartet – das Gerät flasht sich selbst und startet neu.');
     }
     return ok == true;
+  }
+
+  /// Neuestes Release mit allen Dateien für den Komplett-Flash (Bootloader, Partitionen, Firmware).
+  Release? get latestFlashable => releases.where((r) => r.canFullFlash).firstOrNull;
+
+  /// Komplett-Flash eines Releases aus der eingestellten Quelle (Standard: der Fork).
+  Future<bool> flashRelease(Release r) {
+    final src = Source.parse(settings.source);
+    return fullFlash((j) async {
+      Future<Uint8List> get(String n) => src.fetch(r, n, progress: (a, b) => progress(j, a, b, 'Lade $n …'));
+      return (await get(fBootloader), await get(fPartitions), await get(fFirmware));
+    });
   }
 
   /// Komplett-Flash (Bootloader + Partitionen + Firmware) über den ROM-Bootloader.

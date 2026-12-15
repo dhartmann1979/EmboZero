@@ -4,6 +4,7 @@
 #include <storage/storage.h>
 #include <string.h>
 #include <stdlib.h>
+#include <stdio.h>
 
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
@@ -119,20 +120,32 @@ static bool sd_update_http_get_text(const char* url, char* out, size_t out_sz) {
     return ok;
 }
 
+// Ursache des letzten gescheiterten Manifest-Abrufs (fuer die Anzeige).
+static char s_sd_http_why[40];
+
 // Lädt das (Text-)Manifest in einen malloc-Puffer. Caller frees.
 static char* sd_update_http_get_alloc(const char* url, size_t* out_len) {
+    s_sd_http_why[0] = '\0';
     esp_http_client_config_t cfg;
     sd_update_http_cfg(&cfg, url);
     esp_http_client_handle_t client = esp_http_client_init(&cfg);
-    if(!client) return NULL;
+    if(!client) {
+        snprintf(s_sd_http_why, sizeof(s_sd_http_why), "no memory");
+        return NULL;
+    }
 
     char* buf = NULL;
     size_t cap = 0, len = 0;
     bool ok = false;
 
-    if(esp_http_client_open(client, 0) == ESP_OK) {
+    esp_err_t open_err = esp_http_client_open(client, 0);
+    if(open_err != ESP_OK) {
+        snprintf(s_sd_http_why, sizeof(s_sd_http_why), "%s", esp_err_to_name(open_err));
+    } else {
         esp_http_client_fetch_headers(client);
-        if(esp_http_client_get_status_code(client) == 200) {
+        int status = esp_http_client_get_status_code(client);
+        if(status != 200) snprintf(s_sd_http_why, sizeof(s_sd_http_why), "HTTP %d", status);
+        if(status == 200) {
             ok = true;
             while(true) {
                 if(len + 1 >= cap) {
@@ -646,7 +659,10 @@ static void sd_update_task(void* arg) {
         if(u->cancel) {
             u->phase = WlanSdUpdateIdle;
         } else {
-            sd_update_fail(u, "files.txt fetch failed");
+            char msg[64];
+            snprintf(
+                msg, sizeof(msg), "files.txt: %s", s_sd_http_why[0] ? s_sd_http_why : "failed");
+            sd_update_fail(u, msg);
         }
         sd_update_finish(u);
         return;

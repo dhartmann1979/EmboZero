@@ -35,6 +35,10 @@ Seite **Firmware**:
   Bootloader, Partitionstabelle und Firmware. Klappt der automatische Wechsel in den Download-Modus nicht:
   **BOOT-Taste halten, USB einstecken, loslassen**, dann erneut *Komplett flashen*.
 
+**Umstieg auf den Fork:** Läuft auf dem T-Embed noch Upstream-Firmware oder ein Stand vor 2.0.0-dh3, holt das
+WLAN-Update am Gerät seine Dateien noch vom Original-Projekt. Dann einmal die Seite **Flasher** öffnen und auf
+*<Version> flashen* klicken. Danach kommen alle Updates aus dem Fork – per App und per WLAN.
+
 ## 4. SD-Karte befüllen
 
 Passiert beim Verbinden von selbst, sobald die Firmware zum Release passt (Einstellung *SD-Karte und Apps automatisch

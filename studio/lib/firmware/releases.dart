@@ -204,3 +204,11 @@ bool isNewer(String candidate, String installed) {
   }
   return false;
 }
+
+/// true, wenn die Firmware [v] Updates per WLAN schon aus dem Fork holt (eigener Update-Kanal ab 2.0.0-dh3).
+/// Upstream-Builds und ältere Fork-Builds fragen noch beim Original-Projekt nach – sie müssen einmal per USB
+/// auf den Fork-Stand gebracht werden.
+bool hasForkUpdateChannel(String v) {
+  final m = RegExp(r'-dh(\d+)').firstMatch(v);
+  return m != null && int.parse(m.group(1)!) >= 3;
+}

@@ -130,6 +130,23 @@ Firmware mindestens so neu ist wie das Release (neue Apps brauchen die passende 
 
 Downloads werden mit ihrer SHA-256-Prüfsumme aus dem Release geprüft und zwischengespeichert.
 
+## Flasher
+
+![Flasher](screenshots/flasher.png)
+
+Die Seite **Flasher** bringt den T-Embed per USB auf die neueste Firmware des Forks – ohne esptool, Python oder
+Web-Flasher. Sie ist der Umstiegsweg für Geräte mit Upstream-Firmware oder einem Fork-Stand vor 2.0.0-dh3 und die
+Rettung nach einem fehlgeschlagenen Update.
+
+- Oben steht, was am USB hängt: *Verbunden* (mit Firmware-Version), *Gerät am USB erkannt* (Konsole oder
+  Download-Modus) oder *Kein Gerät*. Die Liste aktualisiert sich alle 2 Sekunden selbst.
+- **WLAN-Update** zeigt, ob die installierte Firmware Updates schon aus dem Fork holt. Firmware vor 2.0.0-dh3 fragt
+  noch beim Original-Projekt nach; das Menü zeigt dann ein Abzeichen und der Hinweis oben führt hierher.
+- **<Version> flashen** schreibt Bootloader, Partitionstabelle und Firmware des neuesten Releases (wie *Firmware →
+  Komplett flashen*). Die App schickt ein verbundenes Gerät selbst in den Download-Modus. Reagiert es nicht:
+  **BOOT halten, USB einstecken, loslassen** – dann erscheint *Gerät am USB erkannt*.
+- Nach dem Neustart verbindet sich die App wieder und gleicht die SD-Karte ab.
+
 ## Automatische Updates
 
 Alles kommt aus den GitHub-Releases des Forks
@@ -191,7 +208,11 @@ und legt alles in ein GitHub-Release. Zum Schluss füllt er den Update-Kanal (Br
 | App-Update: „Keine Schreibrechte …“ | Systemweit installiert (`/opt/port-studio`): neues Paket laden und `sudo ./install.sh` ausführen |
 | SD-Abgleich startet nicht von selbst | Firmware ist älter als das Release – erst *Firmware → Update installieren*, beim nächsten Verbinden folgt die Karte |
 | WLAN-Update: „checksum mismatch“ | Download beschädigt oder während eines Releases geladen – *Update Firmware* erneut starten |
-| WLAN-Update: „version.txt fetch failed“ | WLAN ohne Internet, oder Uhrzeit/Zertifikat-Problem; per USB mit der App aktualisieren |
+| WLAN-Update schlägt mit Firmware vor 2.0.0-dh3 fehl | Diese Firmware fragt noch beim Original-Projekt nach → einmal *Flasher → flashen*, danach kommen Updates aus dem Fork |
+| WLAN-Update: „version.txt: HTTP 404“ | Update-Kanal leer oder falsches Board – Release-Lauf prüfen, per USB aktualisieren |
+| WLAN-Update: „version.txt: ESP_ERR_…“ / „download: ESP_ERR_…“ | Keine Verbindung zu GitHub: WLAN ohne Internet, Captive Portal oder Zertifikat abgelehnt. Anderes WLAN probieren oder per USB (*Flasher*) |
+| WLAN-Update: „download: connection lost“ / „incomplete“ | Verbindung abgerissen – erneut starten, näher an den Router |
+| „Update failed“ mit „ota_begin/ota_write/image invalid: …“ | Flashen in die zweite App-Partition gescheitert – per USB *Flasher → flashen* |
 | Meldung „Das Gerät ist vor dem letzten Start abgestürzt …“ | Die Firmware merkt sich den letzten Absturz (Art, Adresse, Task). Text aus dem Protokoll kopieren und melden – damit lässt sich die Ursache finden |
 
 Weitere Hilfe: Protokoll in den Einstellungen kopieren und im Repository als Issue melden.

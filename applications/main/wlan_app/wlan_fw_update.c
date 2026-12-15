@@ -7,6 +7,7 @@
 #include <string.h>
 #include <strings.h>
 #include <stdlib.h>
+#include <stdio.h>
 
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
@@ -44,6 +45,7 @@ struct WlanFwUpdate {
     char remote_version[32];
     char remote_sha[65]; // SHA-256 (hex) aus furi_esp32.bin.sha256, leer = unbekannt
     volatile bool sha_mismatch;
+    char dl_why[40]; // Ursache des letzten gescheiterten Download-Versuchs
     char err[64];
 };
 
@@ -84,16 +86,24 @@ static void fw_http_cfg(esp_http_client_config_t* cfg, const char* url) {
 }
 
 // Lädt eine kleine Text-Resource synchron in out (nul-terminiert).
-static bool fw_http_get_text(const char* url, char* out, size_t out_sz) {
+// why (optional): kurze Fehlerursache fuer die Anzeige ("HTTP 404",
+// "ESP_ERR_HTTP_CONNECT" …), damit ein Fehlschlag am Geraet erklaerbar ist.
+static bool fw_http_get_text(const char* url, char* out, size_t out_sz, char* why, size_t why_sz) {
+    if(why && why_sz) why[0] = '\0';
     esp_http_client_config_t cfg;
     fw_http_cfg(&cfg, url);
     esp_http_client_handle_t client = esp_http_client_init(&cfg);
-    if(!client) return false;
+    if(!client) {
+        if(why) snprintf(why, why_sz, "no memory");
+        return false;
+    }
 
     bool ok = false;
-    if(esp_http_client_open(client, 0) == ESP_OK) {
+    esp_err_t e = esp_http_client_open(client, 0);
+    if(e == ESP_OK) {
         esp_http_client_fetch_headers(client);
-        if(esp_http_client_get_status_code(client) == 200) {
+        int status = esp_http_client_get_status_code(client);
+        if(status == 200) {
             size_t len = 0;
             while(len + 1 < out_sz) {
                 int r = esp_http_client_read(client, out + len, out_sz - 1 - len);
@@ -106,8 +116,14 @@ static bool fw_http_get_text(const char* url, char* out, size_t out_sz) {
             }
             out[len] = '\0';
             ok = len > 0;
+            if(!ok && why) snprintf(why, why_sz, "empty response");
+        } else if(why) {
+            snprintf(why, why_sz, "HTTP %d", status);
         }
+    } else if(why) {
+        snprintf(why, why_sz, "%s", esp_err_to_name(e));
     }
+    if(!ok) FURI_LOG_E(FW_UPDATE_TAG, "GET %s failed: %s", url, why ? why : "?");
     esp_http_client_close(client);
     esp_http_client_cleanup(client);
     return ok;
@@ -154,11 +170,14 @@ static void fw_check_task(void* arg) {
         fw_finish(u);
         return;
     }
-    if(!fw_http_get_text(FW_VERSION_URL, remote, sizeof(remote))) {
+    char why[40];
+    if(!fw_http_get_text(FW_VERSION_URL, remote, sizeof(remote), why, sizeof(why))) {
         if(u->cancel) {
             u->phase = FwUpdateIdle;
         } else {
-            fw_fail(u, "version.txt fetch failed");
+            char msg[64];
+            snprintf(msg, sizeof(msg), "version.txt: %s", why);
+            fw_fail(u, msg);
         }
         fw_finish(u);
         return;
@@ -170,7 +189,7 @@ static void fw_check_task(void* arg) {
     // Pruefsumme des Images (optional: aeltere Spiegel haben keine).
     char sha[80] = {0};
     u->remote_sha[0] = '\0';
-    if(fw_http_get_text(FW_SHA_URL, sha, sizeof(sha))) {
+    if(fw_http_get_text(FW_SHA_URL, sha, sizeof(sha), NULL, 0)) {
         fw_trim(sha);
         if(fw_is_sha_hex(sha)) {
             memcpy(u->remote_sha, sha, 64);
@@ -215,18 +234,33 @@ static bool fw_download_attempt(WlanFwUpdate* u, const char* url, const char* de
     mbedtls_sha256_init(&sha);
     mbedtls_sha256_starts(&sha, 0);
 
+    u->dl_why[0] = '\0';
     do {
-        if(esp_http_client_open(client, 0) != ESP_OK) break;
+        esp_err_t e = esp_http_client_open(client, 0);
+        if(e != ESP_OK) {
+            snprintf(u->dl_why, sizeof(u->dl_why), "%s", esp_err_to_name(e));
+            break;
+        }
         int64_t total = esp_http_client_fetch_headers(client);
-        if(esp_http_client_get_status_code(client) != 200) break;
+        int status = esp_http_client_get_status_code(client);
+        if(status != 200) {
+            snprintf(u->dl_why, sizeof(u->dl_why), "HTTP %d", status);
+            break;
+        }
         u->bytes_total = (total > 0) ? (uint32_t)total : 0;
 
         fw_mkdirs(storage);
         f = storage_file_alloc(storage);
-        if(!storage_file_open(f, dest, FSAM_WRITE, FSOM_CREATE_ALWAYS)) break;
+        if(!storage_file_open(f, dest, FSAM_WRITE, FSOM_CREATE_ALWAYS)) {
+            snprintf(u->dl_why, sizeof(u->dl_why), "SD write error");
+            break;
+        }
 
         chunk = malloc(FW_CHUNK);
-        if(!chunk) break;
+        if(!chunk) {
+            snprintf(u->dl_why, sizeof(u->dl_why), "no memory");
+            break;
+        }
 
         ok = true;
         uint32_t written = 0;
@@ -235,14 +269,17 @@ static bool fw_download_attempt(WlanFwUpdate* u, const char* url, const char* de
             int r = esp_http_client_read(client, (char*)chunk, FW_CHUNK);
             if(r < 0) {
                 ok = false; // Timeout/Reset → Versuch gescheitert
+                snprintf(u->dl_why, sizeof(u->dl_why), "connection lost");
                 break;
             }
             if(r == 0) {
                 ok = esp_http_client_is_complete_data_received(client);
+                if(!ok) snprintf(u->dl_why, sizeof(u->dl_why), "incomplete");
                 break;
             }
             if(storage_file_write(f, chunk, (size_t)r) != (size_t)r) {
                 ok = false;
+                snprintf(u->dl_why, sizeof(u->dl_why), "SD write error");
                 break;
             }
             mbedtls_sha256_update(&sha, chunk, (size_t)r);
@@ -257,7 +294,10 @@ static bool fw_download_attempt(WlanFwUpdate* u, const char* url, const char* de
             }
         }
         if(u->cancel) ok = false;
-        if(ok && u->bytes_total && written != u->bytes_total) ok = false; // abgeschnitten
+        if(ok && u->bytes_total && written != u->bytes_total) {
+            ok = false; // abgeschnitten
+            snprintf(u->dl_why, sizeof(u->dl_why), "incomplete");
+        }
     } while(0);
 
     if(ok && u->remote_sha[0]) {
@@ -319,7 +359,13 @@ static void fw_download_task(void* arg) {
     } else if(u->cancel && u->phase != FwUpdateError) {
         u->phase = FwUpdateIdle;
     } else if(u->phase != FwUpdateError) {
-        fw_fail(u, u->sha_mismatch ? "checksum mismatch" : "download failed");
+        char msg[64];
+        snprintf(
+            msg,
+            sizeof(msg),
+            "download: %s",
+            u->sha_mismatch ? "checksum mismatch" : (u->dl_why[0] ? u->dl_why : "failed"));
+        fw_fail(u, msg);
     }
     fw_finish(u);
 }
@@ -380,6 +426,7 @@ WlanFwUpdate* wlan_fw_update_alloc(void) {
     u->remote_version[0] = '\0';
     u->remote_sha[0] = '\0';
     u->sha_mismatch = false;
+    u->dl_why[0] = '\0';
     u->err[0] = '\0';
     return u;
 }

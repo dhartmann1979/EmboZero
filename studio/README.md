@@ -18,6 +18,7 @@ gebaut mit Flutter im Die-N8schicht-Design (Farbprofil „T-Embed“ in Bernstei
 | **Apps** | Katalog aus der `sdcard.zip` des Releases gegen die installierten Apps: *nicht installiert / installiert / Update verfügbar / nur auf dem Gerät*, mit Symbol, Kategorie und API-Version. Installieren, alle aktualisieren, entfernen, starten, eigene `.fap` mit Kategorie installieren |
 | **SD-Karte** | SD-Inhalt aus Release, ZIP oder Ordner mit der Karte abgleichen – wie das WLAN-Update des Geräts über `files.txt` (eigene Änderungen bleiben) oder per MD5, nur Fehlendes/Geändertes übertragen, beim Verbinden auch automatisch; ganze Karte sichern |
 | **Firmware** | Installierte Version gegen die Releases, Release-Notizen, **OTA-Update** über die SD-Karte, **Komplett flashen** (Bootloader + Partitionen + Firmware) über den ROM-Download-Modus – ohne esptool oder Python |
+| **Flasher** | Ein-Klick-Umstieg auf die neueste Fork-Firmware per USB (Bootloader + Partitionen + Firmware), erkennt den Download-Modus selbst, zeigt ob das WLAN-Update schon aus dem Fork kommt |
 | **Einstellungen** | Firmware-Quelle (eigener Fork, Upstream auf GitHub, Upstream-Server, eigene URL oder lokaler Build-Ordner), Vorabversionen, **automatische Updates** (App-Selbstupdate, Firmware-Hinweis, SD/Apps aktuell halten), automatisch verbinden, Aussehen, Protokoll |
 
 **Selbstupdate:** Ist in den Releases eine neuere App (`PortStudio-version.txt`), zeigt die App oben *Jetzt

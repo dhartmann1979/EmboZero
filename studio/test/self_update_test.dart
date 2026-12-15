@@ -98,4 +98,12 @@ void main() {
     expect(work.existsSync(), isFalse); // räumt hinter sich auf
     await tmp.delete(recursive: true);
   });
+
+  test('Fork-Update-Kanal erst ab 2.0.0-dh3', () {
+    expect(hasForkUpdateChannel('2.0.0'), isFalse); // Upstream
+    expect(hasForkUpdateChannel('2.0.0-dh2'), isFalse);
+    expect(hasForkUpdateChannel('2.0.0-dh3'), isTrue);
+    expect(hasForkUpdateChannel('2.0.0-dh10'), isTrue);
+    expect(hasForkUpdateChannel(''), isFalse);
+  });
 }

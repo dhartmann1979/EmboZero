@@ -12,6 +12,7 @@ import 'apps_page.dart';
 import 'device_page.dart';
 import 'files_page.dart';
 import 'firmware_page.dart';
+import 'flasher_page.dart';
 import 'sd_page.dart';
 import 'settings_page.dart';
 
@@ -55,12 +56,15 @@ class _HomeShellState extends State<HomeShell> {
     final d = c.device;
     final updates = mergeApps(c.catalog, c.installed).where((r) => r.state == AppState.update).length;
     final fwNew = d != null && c.release != null && isNewer(c.release!.version, d.firmwareVersion);
+    // Firmware ohne Fork-Update-Kanal (Upstream oder vor dh3): WLAN-Updates kämen vom Original → Umstieg anbieten.
+    final oldFw = d != null && !hasForkUpdateChannel(d.firmwareVersion);
     final items = [
       const N8MenuItem('device', 'Gerät', Icons.developer_board),
       const N8MenuItem('files', 'Dateien', Icons.folder_outlined),
       N8MenuItem('apps', 'Apps', Icons.extension_outlined, badge: updates),
       const N8MenuItem('sd', 'SD-Karte', Icons.sd_card_outlined),
       N8MenuItem('firmware', 'Firmware', Icons.system_update_alt, badge: fwNew ? 1 : 0),
+      N8MenuItem('flasher', 'Flasher', Icons.bolt, badge: oldFw ? 1 : 0),
       const N8MenuItem('settings', 'Einstellungen', Icons.tune),
     ];
     final sd = c.sdSpace;
@@ -94,6 +98,7 @@ class _HomeShellState extends State<HomeShell> {
       'apps' => AppsPage(c),
       'sd' => SdPage(c),
       'firmware' => FirmwarePage(c),
+      'flasher' => FlasherPage(c),
       'settings' => SettingsPage(c),
       _ => DevicePage(c),
     };
@@ -149,8 +154,13 @@ class _HomeShellState extends State<HomeShell> {
                   stripRight: stripRight,
                 ),
               ),
-              if (c.appUpdate != null || (fwNew && page != 'firmware'))
-                _UpdateBanner(c, fwNew: fwNew && page != 'firmware', onFirmware: () => setState(() => page = 'firmware')),
+              if (c.appUpdate != null || (fwNew && page != 'firmware' && page != 'flasher'))
+                _UpdateBanner(
+                  c,
+                  fwNew: fwNew && page != 'firmware' && page != 'flasher',
+                  oldFw: oldFw,
+                  onFirmware: () => setState(() => page = oldFw ? 'flasher' : 'firmware'),
+                ),
               Expanded(
                 child: Center(
                   child: ConstrainedBox(
@@ -172,8 +182,9 @@ class _HomeShellState extends State<HomeShell> {
 class _UpdateBanner extends StatelessWidget {
   final AppController c;
   final bool fwNew;
+  final bool oldFw; // Firmware ohne Fork-Update-Kanal → Komplett-Flash über den Flasher
   final VoidCallback onFirmware;
-  const _UpdateBanner(this.c, {required this.fwNew, required this.onFirmware});
+  const _UpdateBanner(this.c, {required this.fwNew, required this.oldFw, required this.onFirmware});
 
   @override
   Widget build(BuildContext context) {
@@ -221,10 +232,13 @@ class _UpdateBanner extends StatelessWidget {
                 if (fwNew)
                   row(
                     Icons.memory,
-                    'Firmware ${c.release!.version} für den T-Embed verfügbar (installiert: ${c.device!.firmwareVersion}).',
+                    oldFw
+                        ? 'Firmware ${c.release!.version} verfügbar. Installiert ist ${c.device!.firmwareVersion}: '
+                              'einmal per USB flashen, danach kommen Updates aus deinem Fork.'
+                        : 'Firmware ${c.release!.version} für den T-Embed verfügbar (installiert: ${c.device!.firmwareVersion}).',
                     [
                       N8Button(
-                        'Zur Firmware',
+                        oldFw ? 'Zum Flasher' : 'Zur Firmware',
                         icon: Icons.arrow_forward,
                         small: true,
                         kind: N8BtnKind.primary,

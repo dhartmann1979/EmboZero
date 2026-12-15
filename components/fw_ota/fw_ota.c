@@ -6,6 +6,7 @@
 
 #include <string.h>
 #include <stdlib.h>
+#include <stdio.h>
 
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
@@ -40,6 +41,12 @@ static void fw_ota_set_err(char* err, size_t err_size, const char* msg) {
     if(!err || !err_size) return;
     strncpy(err, msg, err_size - 1);
     err[err_size - 1] = '\0';
+}
+
+/* Fehler mit ESP-IDF-Code, z. B. "ota_begin: ESP_ERR_OTA_PARTITION_CONFLICT". */
+static void fw_ota_set_err_e(char* err, size_t err_size, const char* what, esp_err_t e) {
+    if(!err || !err_size) return;
+    snprintf(err, err_size, "%s: %s", what, esp_err_to_name(e));
 }
 
 static void fw_ota_trim(char* s) {
@@ -180,7 +187,7 @@ bool fw_ota_flash_file(
         // esp_ota_begin loescht die Zielpartition (kann einige Sekunden dauern).
         esp_err_t e = esp_ota_begin(next, fi.size, &handle);
         if(e != ESP_OK) {
-            fw_ota_set_err(err, err_size, "esp_ota_begin failed");
+            fw_ota_set_err_e(err, err_size, "ota_begin", e);
             handle = 0;
             break;
         }
@@ -206,7 +213,7 @@ bool fw_ota_flash_file(
             }
             e = esp_ota_write(handle, chunk, r);
             if(e != ESP_OK) {
-                fw_ota_set_err(err, err_size, "esp_ota_write failed");
+                fw_ota_set_err_e(err, err_size, "ota_write", e);
                 ok = false;
                 break;
             }
@@ -223,12 +230,12 @@ bool fw_ota_flash_file(
         esp_err_t e = esp_ota_end(handle); // validiert das Image (Header, Chip, SHA)
         handle = 0;
         if(e != ESP_OK) {
-            fw_ota_set_err(err, err_size, "image validation failed");
+            fw_ota_set_err_e(err, err_size, "image invalid", e);
             ok = false;
         } else {
             e = esp_ota_set_boot_partition(next);
             if(e != ESP_OK) {
-                fw_ota_set_err(err, err_size, "set boot partition failed");
+                fw_ota_set_err_e(err, err_size, "set boot", e);
                 ok = false;
             }
         }
