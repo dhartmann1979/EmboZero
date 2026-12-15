@@ -250,6 +250,9 @@ jobs:
 
   publish:
     needs: [meta, firmware, app]
+    # Auch veröffentlichen, wenn ein App-Paket fehlt (z. B. macOS-Runner nicht verfügbar): Firmware und die
+    # übrigen Pakete sollen trotzdem raus. Das Selbstupdate überspringt Systeme ohne Paket.
+    if: ${{ !cancelled() && needs.meta.result == 'success' && needs.firmware.result == 'success' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
@@ -279,6 +282,9 @@ jobs:
           PRE: ${{ needs.meta.outputs.prerelease }}
         run: |
           ls -lh dist
+          for P in PortStudio-linux-x86_64.tar.gz PortStudio-windows-x86_64.zip PortStudio-macos.zip; do
+            [ -f "dist/$P" ] || echo "::warning::$P fehlt in diesem Release (Build nicht gelaufen)"
+          done
           cat > notes.md <<EOF
           Firmware **${VERSION}** für LilyGo T-Embed CC1101 (${BOARD}).
 
@@ -320,6 +326,7 @@ jobs:
   # files.txt und den entpackten SD-Inhalt.
   update-channel:
     needs: [meta, publish]
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@v7
