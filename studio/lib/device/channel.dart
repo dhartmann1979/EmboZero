@@ -159,8 +159,11 @@ class SerialChannel implements ByteChannel {
       ..dsr = SerialPortDsr.ignore
       ..dtr = _dtr ? SerialPortDtr.on : SerialPortDtr.off
       ..rts = _rts ? SerialPortRts.on : SerialPortRts.off;
+    // Der Setter übernimmt die Konfiguration: libserialport gibt die vorige beim nächsten Setzen und den
+    // Rest in SerialPort.dispose() selbst frei. Ein eigenes c.dispose() hier wäre ein doppeltes
+    // sp_free_config → Heap-Korruption („double free or corruption“) und Absturz ohne Meldung beim
+    // Verbinden, Wecken (DTR/RTS) oder Trennen.
     _port.config = c;
-    c.dispose();
   }
 
   @override

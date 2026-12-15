@@ -55,13 +55,32 @@ abstract class Source {
     File? cached;
     if (want != null) {
       cached = File(p.join((await _cacheDir()).path, '$want-$name'));
-      if (await cached.exists()) return cached.readAsBytes();
+      if (await cached.exists()) {
+        // Nur einen unversehrten Cache-Eintrag nehmen: Ein Absturz mitten im Schreiben hinterlässt sonst
+        // z. B. eine leere Datei unter dem richtigen Namen („Partitionstabelle ist leer“ für immer).
+        final hit = await cached.readAsBytes();
+        if (sha256.convert(hit).toString() == want) return hit;
+        try {
+          await cached.delete();
+        } catch (_) {}
+      }
     }
     final data = loc.startsWith('http') ? await httpGet(loc, progress: progress, size: r.sizes[name] ?? 0) : await File(loc).readAsBytes();
     if (want != null && sha256.convert(data).toString() != want) {
       throw SourceError('$name: Prüfsumme stimmt nicht – Download beschädigt?');
     }
-    await cached?.writeAsBytes(data);
+    if (cached != null) {
+      // Atomar ablegen: erst in eine Temp-Datei, dann umbenennen.
+      final tmp = File('${cached.path}.part');
+      try {
+        await tmp.writeAsBytes(data, flush: true);
+        await tmp.rename(cached.path);
+      } catch (_) {
+        try {
+          await tmp.delete();
+        } catch (_) {}
+      }
+    }
     return data;
   }
 
