@@ -1,4 +1,4 @@
-# Schnellstart: T-Embed mit ESP32 Port Studio
+# Schnellstart: T-Embed mit T-Embed Flipper Zero Studio
 
 ![T-Embed Flipper Zero](../../docs/brand/banner-1280.png)
 
@@ -12,9 +12,9 @@ die Datei für das eigene System laden:
 
 | System | Datei | Start |
 |---|---|---|
-| Windows | `PortStudio-windows-x86_64.zip` | entpacken, `port_studio.exe` |
-| macOS | `PortStudio-macos.zip` | entpacken, nach *Programme* ziehen, beim ersten Mal Rechtsklick → *Öffnen* |
-| Linux | `PortStudio-linux-x86_64.tar.gz` | entpacken, `sudo ./install.sh`, dann „ESP32 Port Studio“ im Startmenü |
+| Windows | `T-Embed-Flipper-Zero-Studio-windows-x86_64.zip` | entpacken, `port_studio.exe` |
+| macOS | `T-Embed-Flipper-Zero-Studio-macos.zip` | entpacken, nach *Programme* ziehen, beim ersten Mal Rechtsklick → *Öffnen* |
+| Linux | `T-Embed-Flipper-Zero-Studio-linux-x86_64.tar.gz` | entpacken, `sudo ./install.sh`, dann „T-Embed Flipper Zero Studio“ im Startmenü |
 
 Unter Linux richtet `sudo ./install.sh` auch die USB-Rechte ein. Ohne sudo: `./install.sh` und einmal
 `sudo usermod -aG dialout $USER` (danach ab- und wieder anmelden).
@@ -53,7 +53,7 @@ der Download-Knopf an einer Karte installiert einzeln. Eigene `.fap`-Dateien üb
 
 ## 6. Automatisch aktuell bleiben
 
-- **App:** Gibt es eine neue Version von ESP32 Port Studio, erscheint oben ein Hinweis – **Jetzt aktualisieren**
+- **App:** Gibt es eine neue Version von T-Embed Flipper Zero Studio, erscheint oben ein Hinweis – **Jetzt aktualisieren**
   lädt sie, ersetzt die Programmdateien und startet neu.
 - **Firmware:** Beim Verbinden meldet die App eine neuere Firmware (Hinweis oben, *Zur Firmware* → *Update
   installieren*).

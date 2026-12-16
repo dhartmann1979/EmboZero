@@ -164,7 +164,7 @@ class N8Logo extends StatelessWidget {
         borderRadius: BorderRadius.circular(size / 4),
         boxShadow: [BoxShadow(color: l.accent.withValues(alpha: .35), blurRadius: 12, offset: const Offset(0, 4))],
       ),
-      child: SvgPicture.asset('assets/brand/port-studio-icon.svg', width: size, height: size),
+      child: SvgPicture.asset('assets/brand/studio-icon.svg', width: size, height: size),
     );
   }
 }

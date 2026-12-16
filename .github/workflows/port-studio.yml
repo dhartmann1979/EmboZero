@@ -1,4 +1,4 @@
-name: ESP32 Port Studio (Tests)
+name: T-Embed Flipper Zero Studio (Tests)
 
 on:
   pull_request:
