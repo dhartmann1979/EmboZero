@@ -64,9 +64,26 @@ static const char* TAG = "FuriHalDisplay";
 #define SCALED_WIDTH  ((LCD_V_RES * FB_WIDTH) / FB_HEIGHT)
 #endif
 
-/* Centering margins */
-#define MARGIN_X ((LCD_H_RES - SCALED_WIDTH) / 2)
-#define MARGIN_Y ((LCD_V_RES - SCALED_HEIGHT) / 2)
+/* SCALED_WIDTH/HEIGHT are the largest (fill) geometry and size the LUTs. The
+ * geometry actually in use depends on the scale mode and lives in scaled_w/h
+ * and margin_x/y below. */
+
+/* Integer upscale factor for the "sharp" mode (every mono pixel becomes an
+ * exact k x k block). */
+#define SHARP_FACTOR_X (USABLE_H_RES / FB_WIDTH)
+#define SHARP_FACTOR_Y (LCD_V_RES / FB_HEIGHT)
+#define SHARP_FACTOR   (SHARP_FACTOR_X < SHARP_FACTOR_Y ? SHARP_FACTOR_X : SHARP_FACTOR_Y)
+
+static FuriHalDisplayScaleMode scale_mode = FuriHalDisplayScaleSmooth;
+/* Requested mode; applied by the GUI thread at the start of the next commit so
+ * the geometry never changes underneath a frame being rendered. */
+static volatile FuriHalDisplayScaleMode scale_mode_pending = FuriHalDisplayScaleSmooth;
+static size_t scaled_w = SCALED_WIDTH;
+static size_t scaled_h = SCALED_HEIGHT;
+static size_t margin_x = (LCD_H_RES - SCALED_WIDTH) / 2;
+static size_t margin_y = (LCD_V_RES - SCALED_HEIGHT) / 2;
+#define MARGIN_X margin_x
+#define MARGIN_Y margin_y
 
 /* Colors from board config — both are set at runtime so the user can pick
  * UI Background (fg_color, the field that fills "unset" mono pixels) and
@@ -94,6 +111,17 @@ static uint16_t* rgb565_buf = NULL; // STRIPE_HEIGHT lines only
 static SemaphoreHandle_t lcd_flush_done = NULL;
 static uint8_t x_scale_lut[SCALED_WIDTH];
 static uint8_t y_scale_lut[SCALED_HEIGHT];
+/* Smooth mode: an upscaled LCD pixel overlaps at most two mono pixels per
+ * axis — the one in the LUT above and the next one. *_w holds the share of
+ * the first one in 1/16 (16 = entirely inside it). */
+static uint8_t x_scale_w[SCALED_WIDTH];
+static uint8_t y_scale_w[SCALED_HEIGHT];
+/* 17 blend steps between field colour (0) and ink colour (16), byte-swapped
+ * RGB565 like fg_color/bg_color. Rebuilt when either colour changes. */
+static uint16_t blend_lut[17];
+static uint16_t blend_lut_fg;
+static uint16_t blend_lut_bg;
+static bool blend_lut_valid = false;
 
 /* Frame de-duplication: the GUI re-commits the same 1KB mono framebuffer for
  * events that did not change a single pixel (status bar timers, view port
@@ -101,6 +129,17 @@ static uint8_t y_scale_lut[SCALED_HEIGHT];
  * pure waste, so the previous buffer is kept and identical frames are dropped. */
 static uint8_t fb_shadow[FB_WIDTH * FB_HEIGHT / 8];
 static bool fb_shadow_valid = false;
+/* Colours the shadow frame was drawn with. A colour change (profile switch,
+ * Spectrum tick) must repaint the whole UI area even when the mono frame is
+ * identical, otherwise the new colours only showed up where pixels changed. */
+static uint16_t fb_shadow_fg;
+static uint16_t fb_shadow_bg;
+
+/* Inverse of the scale LUTs: for each mono row/column, the first scaled
+ * row/column that samples it and one past the last. Used to turn the changed
+ * mono rectangle into the LCD window to refresh. */
+static uint16_t y_mono_first[FB_HEIGHT + 1];
+static uint16_t x_mono_first[FB_WIDTH + 1];
 
 /* Margin strips only depend on the background colour (and the fixed geometry),
  * not on the frame contents. Repainting them every frame used to cost ~40 tiny
@@ -188,13 +227,103 @@ bool furi_hal_display_sync(void) {
 }
 
 static void furi_hal_display_init_scale_lut(void) {
-    for(size_t x = 0; x < SCALED_WIDTH; x++) {
-        x_scale_lut[x] = (x * FB_WIDTH) / SCALED_WIDTH;
+    if(scale_mode == FuriHalDisplayScaleSharp && SHARP_FACTOR >= 1) {
+        scaled_w = FB_WIDTH * SHARP_FACTOR;
+        scaled_h = FB_HEIGHT * SHARP_FACTOR;
+    } else {
+        scaled_w = SCALED_WIDTH;
+        scaled_h = SCALED_HEIGHT;
+    }
+    margin_x = (LCD_H_RES - scaled_w) / 2;
+    margin_y = (LCD_V_RES - scaled_h) / 2;
+
+    for(size_t x = 0; x < scaled_w; x++) {
+        x_scale_lut[x] = (x * FB_WIDTH) / scaled_w;
+        /* Coverage of LCD column x = [x*128, (x+1)*128) in units of 1/scaled_w
+         * mono pixel; the boundary to the next mono column sits at (a+1)*w. */
+        const size_t start = x * FB_WIDTH, end = start + FB_WIDTH;
+        const size_t boundary = ((size_t)x_scale_lut[x] + 1) * scaled_w;
+        x_scale_w[x] = (end <= boundary || x_scale_lut[x] + 1 >= FB_WIDTH) ?
+                           16 :
+                           (uint8_t)(((boundary - start) * 16 + FB_WIDTH / 2) / FB_WIDTH);
     }
 
-    for(size_t y = 0; y < SCALED_HEIGHT; y++) {
-        y_scale_lut[y] = (y * FB_HEIGHT) / SCALED_HEIGHT;
+    for(size_t y = 0; y < scaled_h; y++) {
+        y_scale_lut[y] = (y * FB_HEIGHT) / scaled_h;
+        const size_t start = y * FB_HEIGHT, end = start + FB_HEIGHT;
+        const size_t boundary = ((size_t)y_scale_lut[y] + 1) * scaled_h;
+        y_scale_w[y] = (end <= boundary || y_scale_lut[y] + 1 >= FB_HEIGHT) ?
+                           16 :
+                           (uint8_t)(((boundary - start) * 16 + FB_HEIGHT / 2) / FB_HEIGHT);
     }
+
+    /* Inverse LUTs (the forward LUTs are monotonic). */
+    size_t sx = 0;
+    for(size_t x = 0; x <= FB_WIDTH; x++) {
+        while(sx < scaled_w && x_scale_lut[sx] < x) sx++;
+        x_mono_first[x] = sx;
+    }
+    size_t sy = 0;
+    for(size_t y = 0; y <= FB_HEIGHT; y++) {
+        while(sy < scaled_h && y_scale_lut[sy] < y) sy++;
+        y_mono_first[y] = sy;
+    }
+}
+
+/* fg_color/bg_color are RGB565 with the bytes swapped for the SPI DMA. */
+static void display_update_blend_lut(uint16_t field, uint16_t ink) {
+    if(blend_lut_valid && blend_lut_fg == field && blend_lut_bg == ink) return;
+    const uint16_t f = (uint16_t)((field << 8) | (field >> 8));
+    const uint16_t k = (uint16_t)((ink << 8) | (ink >> 8));
+    const int fr = f >> 11, fg = (f >> 5) & 0x3F, fb = f & 0x1F;
+    const int kr = k >> 11, kg = (k >> 5) & 0x3F, kb = k & 0x1F;
+    for(int i = 0; i <= 16; i++) {
+        const int r = fr + ((kr - fr) * i + 8) / 16;
+        const int g = fg + ((kg - fg) * i + 8) / 16;
+        const int b = fb + ((kb - fb) * i + 8) / 16;
+        const uint16_t v = (uint16_t)((r << 11) | (g << 5) | b);
+        blend_lut[i] = (uint16_t)((v << 8) | (v >> 8));
+    }
+    blend_lut_fg = field;
+    blend_lut_bg = ink;
+    blend_lut_valid = true;
+}
+
+static inline uint8_t mono_bit(const uint8_t* data, size_t x, size_t y) {
+    return (data[(y >> 3) * FB_WIDTH + x] >> (y & 7)) & 1U;
+}
+
+/* Find the bounding box of mono pixels that differ from the shadow frame.
+ * Returns false when nothing changed. Rows are in mono pixels, end-exclusive. */
+static bool display_dirty_rect(
+    const uint8_t* data, size_t* x0, size_t* x1, size_t* y0, size_t* y1) {
+    size_t min_x = FB_WIDTH, max_x = 0;
+    size_t min_y = FB_HEIGHT, max_y = 0;
+    for(size_t page = 0; page < FB_HEIGHT / 8; page++) {
+        const uint8_t* a = &data[page * FB_WIDTH];
+        const uint8_t* b = &fb_shadow[page * FB_WIDTH];
+        uint8_t rows = 0;
+        for(size_t x = 0; x < FB_WIDTH; x++) {
+            const uint8_t d = a[x] ^ b[x];
+            if(d) {
+                rows |= d;
+                if(x < min_x) min_x = x;
+                if(x > max_x) max_x = x;
+            }
+        }
+        if(rows) {
+            const size_t first = page * 8 + (size_t)__builtin_ctz(rows);
+            const size_t last = page * 8 + 7 - ((size_t)__builtin_clz((uint32_t)rows) - 24);
+            if(first < min_y) min_y = first;
+            if(last > max_y) max_y = last;
+        }
+    }
+    if(min_x > max_x) return false;
+    *x0 = min_x;
+    *x1 = max_x + 1;
+    *y0 = min_y;
+    *y1 = max_y + 1;
+    return true;
 }
 
 static void display_fill_color(uint16_t color) {
@@ -401,6 +530,13 @@ void furi_hal_display_commit(const uint8_t* data, uint32_t size) {
      */
     const int64_t commit_start_us = esp_timer_get_time();
 
+    if(scale_mode_pending != scale_mode) {
+        scale_mode = scale_mode_pending;
+        furi_hal_display_init_scale_lut();
+        margin_painted = false;
+        fb_shadow_valid = false;
+    }
+
     /* Repaint the margin strips only when the background colour actually
      * changed. They are static otherwise: the scaled UI never touches them. */
     if(!margin_painted || margin_painted_color != fg_color) {
@@ -408,14 +544,14 @@ void furi_hal_display_commit(const uint8_t* data, uint32_t size) {
         if(MARGIN_Y > 0) {
             painted = display_paint_rect_unlocked(0, 0, LCD_H_RES, MARGIN_Y, fg_color);
             painted = painted && display_paint_rect_unlocked(
-                0, MARGIN_Y + SCALED_HEIGHT,
-                LCD_H_RES, LCD_V_RES - MARGIN_Y - SCALED_HEIGHT, fg_color);
+                0, MARGIN_Y + scaled_h,
+                LCD_H_RES, LCD_V_RES - MARGIN_Y - scaled_h, fg_color);
         }
         if(painted && MARGIN_X > 0) {
-            painted = display_paint_rect_unlocked(0, MARGIN_Y, MARGIN_X, SCALED_HEIGHT, fg_color);
+            painted = display_paint_rect_unlocked(0, MARGIN_Y, MARGIN_X, scaled_h, fg_color);
             painted = painted && display_paint_rect_unlocked(
-                MARGIN_X + SCALED_WIDTH, MARGIN_Y,
-                LCD_H_RES - MARGIN_X - SCALED_WIDTH, SCALED_HEIGHT, fg_color);
+                MARGIN_X + scaled_w, MARGIN_Y,
+                LCD_H_RES - MARGIN_X - scaled_w, scaled_h, fg_color);
         }
         if(!painted) {
             /* Bus busy: retry the margins on a later frame. */
@@ -425,32 +561,99 @@ void furi_hal_display_commit(const uint8_t* data, uint32_t size) {
         margin_painted = true;
     }
 
-    /* Nothing changed since the last commit: the panel already shows this
-     * exact frame, so skip the whole SPI transfer. */
-    if(fb_shadow_valid && memcmp(fb_shadow, data, sizeof(fb_shadow)) == 0) {
-        return;
+    const uint16_t fg = fg_color;
+    const uint16_t bg = bg_color;
+
+    /* Partial refresh: only push the LCD window that covers mono pixels that
+     * changed since the last frame. Animations, cursors and blinking icons
+     * touch a small part of the screen, so most frames move a fraction of the
+     * ~97 KB a full frame costs on the 40 MHz shared bus. A colour change or
+     * an invalidated shadow (dropped frame, raw panel write) forces a full
+     * frame. */
+    const bool smooth = (scale_mode == FuriHalDisplayScaleSmooth);
+    if(smooth) display_update_blend_lut(fg, bg);
+
+    size_t sx0 = 0, sx1 = scaled_w, sy0 = 0, sy1 = scaled_h;
+    if(fb_shadow_valid && fb_shadow_fg == fg && fb_shadow_bg == bg) {
+        size_t mx0, mx1, my0, my1;
+        if(!display_dirty_rect(data, &mx0, &mx1, &my0, &my1)) {
+            /* Nothing changed: the panel already shows this exact frame. */
+            return;
+        }
+        sx0 = x_mono_first[mx0];
+        sx1 = x_mono_first[mx1];
+        sy0 = y_mono_first[my0];
+        sy1 = y_mono_first[my1];
+        /* In smooth mode the LCD pixel straddling the left/top edge of the
+         * changed area also samples it. */
+        if(smooth) {
+            if(sx0 > 0) sx0--;
+            if(sy0 > 0) sy0--;
+        }
+        if(sx0 >= sx1 || sy0 >= sy1) return;
     }
 
+    const size_t win_w = sx1 - sx0;
+    /* The scratch buffer holds LCD_H_RES * STRIPE_HEIGHT pixels; a narrow
+     * window fits more rows per transaction. */
+    size_t rows_per_stripe = (LCD_H_RES * STRIPE_HEIGHT) / win_w;
+    if(rows_per_stripe > sy1 - sy0) rows_per_stripe = sy1 - sy0;
+
     bool frame_sent = true;
-    for(size_t stripe_y = 0; stripe_y < SCALED_HEIGHT; stripe_y += STRIPE_HEIGHT) {
-        size_t stripe_h = STRIPE_HEIGHT;
-        if(stripe_y + stripe_h > SCALED_HEIGHT) {
-            stripe_h = SCALED_HEIGHT - stripe_y;
+    for(size_t stripe_y = sy0; stripe_y < sy1; stripe_y += rows_per_stripe) {
+        size_t stripe_h = rows_per_stripe;
+        if(stripe_y + stripe_h > sy1) {
+            stripe_h = sy1 - stripe_y;
         }
 
-        /* Render stripe into buffer */
-        const uint16_t fg = fg_color;
-        const uint16_t bg = bg_color;
+        /* Render stripe into buffer. Consecutive LCD rows that sample the same
+         * mono row (the vertical upscale) are copied instead of re-expanded. */
+        int prev_mono_y = -1;
+        int prev_w = -1;
         for(size_t row = 0; row < stripe_h; row++) {
             const size_t sy = stripe_y + row;
             const uint8_t mono_y = y_scale_lut[sy];
+            uint16_t* dst = &rgb565_buf[row * win_w];
+            const int row_w = smooth ? y_scale_w[sy] : 16;
+            if(row > 0 && mono_y == prev_mono_y && row_w == prev_w) {
+                memcpy(dst, dst - win_w, win_w * sizeof(uint16_t));
+                continue;
+            }
+            prev_mono_y = mono_y;
+            prev_w = row_w;
+
+            if(smooth) {
+                /* Area-weighted resample: vertical mix of the two source rows
+                 * per mono column first (0..16), then horizontal mix of the
+                 * two source columns, mapped through the 17-step colour ramp.
+                 * Every edge gets the same width on screen instead of the
+                 * alternating 2/3-pixel steps of a plain nearest upscale. */
+                const size_t ny = (mono_y + 1 < FB_HEIGHT) ? mono_y + 1 : mono_y;
+                const size_t cx0 = x_scale_lut[sx0];
+                size_t cx1 = x_scale_lut[sx1 - 1] + 2;
+                if(cx1 > FB_WIDTH) cx1 = FB_WIDTH;
+                uint8_t colv[FB_WIDTH];
+                for(size_t x = cx0; x < cx1; x++) {
+                    colv[x] = (uint8_t)(row_w * mono_bit(data, x, mono_y) +
+                                        (16 - row_w) * mono_bit(data, x, ny));
+                }
+                for(size_t i = 0; i < win_w; i++) {
+                    const size_t sx = sx0 + i;
+                    const size_t a = x_scale_lut[sx];
+                    const int wx = x_scale_w[sx];
+                    const int va = colv[a];
+                    const int vb = (wx < 16) ? colv[a + 1] : 0;
+                    dst[i] = blend_lut[(wx * va + (16 - wx) * vb + 8) >> 4];
+                }
+                continue;
+            }
             const size_t page = mono_y >> 3;
             const uint8_t bit_mask = 1U << (mono_y & 0x07);
             const uint8_t* src = &data[page * FB_WIDTH];
-            uint16_t* dst = &rgb565_buf[row * SCALED_WIDTH];
+            const uint8_t* lut = &x_scale_lut[sx0];
 
-            for(size_t sx = 0; sx < SCALED_WIDTH; sx++) {
-                dst[sx] = (src[x_scale_lut[sx]] & bit_mask) ? bg : fg;
+            for(size_t i = 0; i < win_w; i++) {
+                dst[i] = (src[lut[i]] & bit_mask) ? bg : fg;
             }
         }
 
@@ -469,8 +672,8 @@ void furi_hal_display_commit(const uint8_t* data, uint32_t size) {
         furi_hal_display_prepare_flush();
         esp_lcd_panel_draw_bitmap(
             panel_handle,
-            MARGIN_X, MARGIN_Y + stripe_y,
-            MARGIN_X + SCALED_WIDTH, MARGIN_Y + stripe_y + stripe_h,
+            MARGIN_X + sx0, MARGIN_Y + stripe_y,
+            MARGIN_X + sx1, MARGIN_Y + stripe_y + stripe_h,
             rgb565_buf);
         /* The bus mutex is held until the panel's DMA queue is empty; see
          * display_paint_rect_unlocked() for why (IDF #17860). */
@@ -484,6 +687,8 @@ void furi_hal_display_commit(const uint8_t* data, uint32_t size) {
          * panel, otherwise a dropped frame would be mistaken for "already
          * displayed" and never redrawn. */
         memcpy(fb_shadow, data, sizeof(fb_shadow));
+        fb_shadow_fg = fg;
+        fb_shadow_bg = bg;
         fb_shadow_valid = true;
     } else {
         fb_shadow_valid = false;
@@ -572,4 +777,13 @@ void furi_hal_display_set_bg_color(uint16_t color) {
 
 uint16_t furi_hal_display_get_bg_color(void) {
     return bg_color;
+}
+
+void furi_hal_display_set_scale_mode(FuriHalDisplayScaleMode mode) {
+    if(mode >= FuriHalDisplayScaleCount) mode = FuriHalDisplayScaleSmooth;
+    scale_mode_pending = mode;
+}
+
+FuriHalDisplayScaleMode furi_hal_display_get_scale_mode(void) {
+    return scale_mode_pending;
 }

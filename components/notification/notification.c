@@ -24,6 +24,12 @@
 #define NOTIFICATION_SETTINGS_MAGIC   0x42
 #define NOTIFICATION_SETTINGS_VERSION 0x0A
 
+/* Screen scaling lives in its own tiny file so NotificationSettings keeps its
+ * layout (changing it would reset every user's settings). */
+#define UI_SCALE_SETTINGS_PATH    INT_PATH(".display_scale.settings")
+#define UI_SCALE_SETTINGS_MAGIC   0x53
+#define UI_SCALE_SETTINGS_VERSION 0x01
+
 typedef enum {
     NotificationLayerMessage,
     InternalLayerMessage,
@@ -759,13 +765,21 @@ static void notification_led_off_timer_cb(void* context) {
 
 /* UI accent color presets. Order matches the labels in notification_settings_app.c.
  * Used by both ui_color_index (Background = fg_color) and ui_fg_color_index
- * (Foreground = bg_color). The last index (UI_COLOR_SPECTRUM_INDEX) is a
- * sentinel — the actual color is driven by the spectrum timer, not the table.
+ * (Foreground = bg_color). Index UI_COLOR_SPECTRUM_INDEX is a sentinel — the
+ * actual color is driven by the spectrum timer, not the table — and
+ * UI_COLOR_CUSTOM_INDEX selects settings.ui_custom_color.
+ *
+ * Color profiles (Settings > Sound & Display > "Color Profile") reuse the same
+ * two persisted indices, so no settings migration is needed: profile n stores
+ * ui_color_index = UI_COLOR_PROFILE_BASE + 2n (field) and
+ * ui_fg_color_index = UI_COLOR_PROFILE_BASE + 2n + 1 (drawn elements). The
+ * colors match the profiles of the ESP32 Port Studio desktop app.
  *
  * Defaults: Background = Orange (idx 1), Foreground = Black (idx 0). Together
  * those preserve the stock Flipper black-on-orange look. */
 #define UI_COLOR_SPECTRUM_INDEX 10
-const uint16_t ui_color_value[UI_COLOR_SPECTRUM_INDEX] = {
+#define UI_COLOR_PALETTE_COUNT  10
+static const uint16_t ui_color_value[UI_COLOR_PALETTE_COUNT] = {
     UI_RGB(0x00, 0x00, 0x00), /* Black */
     UI_RGB(0xFF, 0xA5, 0x00), /* Orange — default for Background */
     UI_RGB(0xFF, 0x00, 0x00), /* Red */
@@ -777,6 +791,37 @@ const uint16_t ui_color_value[UI_COLOR_SPECTRUM_INDEX] = {
     UI_RGB(0xFF, 0xFF, 0xFF), /* White */
     UI_RGB(0x8F, 0x00, 0xFF), /* Purple — matches LED preset */
 };
+
+/* {field, drawn elements} per profile; order matches ui_profile_text[] in
+ * notification_settings_app.c (after the leading "Classic"/"Custom" entries). */
+static const uint16_t ui_profile_value[UI_COLOR_PROFILE_COUNT][2] = {
+    {UI_RGB(0x0B, 0x07, 0x04), UI_RGB(0xFF, 0x8A, 0x1F)}, /* T-Embed (amber on black) */
+    {UI_RGB(0x07, 0x0B, 0x17), UI_RGB(0x5A, 0xC8, 0xFA)}, /* N8 Night */
+    {UI_RGB(0x04, 0x12, 0x1C), UI_RGB(0x22, 0xD3, 0xEE)}, /* Ocean */
+    {UI_RGB(0x04, 0x13, 0x0E), UI_RGB(0x34, 0xD3, 0x99)}, /* Aurora */
+    {UI_RGB(0x14, 0x09, 0x06), UI_RGB(0xFB, 0x92, 0x3C)}, /* Ember */
+    {UI_RGB(0x0D, 0x09, 0x18), UI_RGB(0xC0, 0x84, 0xFC)}, /* Violet */
+    {UI_RGB(0x0B, 0x0C, 0x0F), UI_RGB(0xA3, 0xB1, 0xC6)}, /* Graphite */
+    {UI_RGB(0xEE, 0xF3, 0xF9), UI_RGB(0x15, 0x22, 0x35)}, /* Daylight */
+    {UI_RGB(0x0A, 0x0A, 0x0A), UI_RGB(0x33, 0xFF, 0x66)}, /* Terminal (phosphor green) */
+    {UI_RGB(0x9B, 0xBC, 0x0F), UI_RGB(0x0F, 0x38, 0x0F)}, /* Retro LCD (handheld green) */
+    {UI_RGB(0x00, 0x00, 0x00), UI_RGB(0xFF, 0xFF, 0xFF)}, /* High contrast */
+};
+
+/* Resolve a persisted palette/profile index to a color. Returns false for the
+ * Spectrum/Custom sentinels and for unknown values. */
+static bool ui_color_lookup(uint8_t idx, uint16_t* out) {
+    if(idx < UI_COLOR_PALETTE_COUNT) {
+        *out = ui_color_value[idx];
+        return true;
+    }
+    if(idx >= UI_COLOR_PROFILE_BASE && idx < UI_COLOR_PROFILE_BASE + 2 * UI_COLOR_PROFILE_COUNT) {
+        const uint8_t rel = idx - UI_COLOR_PROFILE_BASE;
+        *out = ui_profile_value[rel >> 1][rel & 1];
+        return true;
+    }
+    return false;
+}
 
 /* Inline RGB888→RGB565+byte-swap for the spectrum tick (avoids macro re-eval). */
 static inline uint16_t ui_color_pack_swap(uint8_t r, uint8_t g, uint8_t b) {
@@ -805,10 +850,39 @@ static void notification_ui_spectrum_tick(void* context) {
     ui_spectrum_hue++;
 }
 
+static void notification_load_ui_scale(NotificationApp* app) {
+    uint8_t mode = FuriHalDisplayScaleSmooth;
+    if(!saved_struct_load(
+           UI_SCALE_SETTINGS_PATH,
+           &mode,
+           sizeof(mode),
+           UI_SCALE_SETTINGS_MAGIC,
+           UI_SCALE_SETTINGS_VERSION) ||
+       mode >= FuriHalDisplayScaleCount) {
+        mode = FuriHalDisplayScaleSmooth;
+    }
+    app->ui_scale_mode = mode;
+    furi_hal_display_set_scale_mode((FuriHalDisplayScaleMode)mode);
+}
+
+void notification_set_ui_scale_mode(NotificationApp* app, uint8_t mode) {
+    if(!app) return;
+    if(mode >= FuriHalDisplayScaleCount) mode = FuriHalDisplayScaleSmooth;
+    app->ui_scale_mode = mode;
+    furi_hal_display_set_scale_mode((FuriHalDisplayScaleMode)mode);
+    saved_struct_save(
+        UI_SCALE_SETTINGS_PATH,
+        &mode,
+        sizeof(mode),
+        UI_SCALE_SETTINGS_MAGIC,
+        UI_SCALE_SETTINGS_VERSION);
+}
+
 void notification_apply_ui_color(NotificationApp* app) {
     if(!app) return;
     uint8_t bg_idx = app->settings.ui_color_index;
     uint8_t fg_idx = app->settings.ui_fg_color_index;
+    uint16_t color;
 
     /* Push static colors immediately; defer animated ones to the timer.
      * The custom index pulls its color from settings.ui_custom_color (0x00RRGGBB)
@@ -817,11 +891,11 @@ void notification_apply_ui_color(NotificationApp* app) {
         uint32_t c = app->settings.ui_custom_color;
         furi_hal_display_set_fg_color(
             ui_color_pack_swap((c >> 16) & 0xFF, (c >> 8) & 0xFF, c & 0xFF));
-    } else if(bg_idx < UI_COLOR_SPECTRUM_INDEX) {
-        furi_hal_display_set_fg_color(ui_color_value[bg_idx]);
+    } else if(ui_color_lookup(bg_idx, &color)) {
+        furi_hal_display_set_fg_color(color);
     }
-    if(fg_idx < UI_COLOR_SPECTRUM_INDEX) {
-        furi_hal_display_set_bg_color(ui_color_value[fg_idx]);
+    if(ui_color_lookup(fg_idx, &color)) {
+        furi_hal_display_set_bg_color(color);
     }
 
     /* Run the timer if either color is on Spectrum. */
@@ -984,6 +1058,7 @@ static NotificationApp* notification_app_alloc(void) {
     /* Try to load persisted settings (NVS-backed via saved_struct).
      * Fails silently on first boot or version mismatch — defaults stay in place. */
     notification_load_settings(app);
+    notification_load_ui_scale(app);
 
     /* Push the loaded LED color to the WS2812 ring. */
     notification_apply_led_color(app);
@@ -1027,6 +1102,7 @@ int32_t notification_srv(void* p) {
     }
     furi_record_close(RECORD_STORAGE);
 
+    notification_load_ui_scale(app);
     if(notification_load_settings(app)) {
         notification_apply_led_color(app);
         notification_apply_ui_color(app);

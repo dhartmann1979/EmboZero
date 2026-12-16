@@ -179,3 +179,14 @@ bool furi_hal_display_draw_rgb565(
     (void)x; (void)y; (void)width; (void)height; (void)pixels;
     return false;
 }
+
+static FuriHalDisplayScaleMode sh1106_scale_mode = FuriHalDisplayScaleSmooth;
+
+void furi_hal_display_set_scale_mode(FuriHalDisplayScaleMode mode) {
+    /* 128x64 OLED: shown 1:1, nothing to scale. Remember it for the getter. */
+    sh1106_scale_mode = mode < FuriHalDisplayScaleCount ? mode : FuriHalDisplayScaleSmooth;
+}
+
+FuriHalDisplayScaleMode furi_hal_display_get_scale_mode(void) {
+    return sh1106_scale_mode;
+}
