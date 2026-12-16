@@ -1,6 +1,6 @@
-# ESP32 Port Studio
+# T-Embed Flipper Zero Studio
 
-![T-Embed Flipper Zero](../docs/brand/banner-1280.png)
+![T-Embed Flipper Zero Studio](../docs/brand/studio/banner-1280.png)
 
 **[Schnellstart](docs/ANLEITUNG.md) · [Handbuch](docs/HANDBUCH.md)**
 
@@ -21,7 +21,7 @@ gebaut mit Flutter im Die-N8schicht-Design (Farbprofil „T-Embed“ in Bernstei
 | **Flasher** | Ein-Klick-Umstieg auf die neueste Fork-Firmware per USB (Bootloader + Partitionen + Firmware), erkennt den Download-Modus selbst, zeigt ob das WLAN-Update schon aus dem Fork kommt |
 | **Einstellungen** | Firmware-Quelle (eigener Fork, Upstream auf GitHub, Upstream-Server, eigene URL oder lokaler Build-Ordner), Vorabversionen, **automatische Updates** (App-Selbstupdate, Firmware-Hinweis, SD/Apps aktuell halten), automatisch verbinden, Aussehen, Protokoll |
 
-**Selbstupdate:** Ist in den Releases eine neuere App (`PortStudio-version.txt`), zeigt die App oben *Jetzt
+**Selbstupdate:** Ist in den Releases eine neuere App (`T-Embed-Flipper-Zero-Studio-version.txt`), zeigt die App oben *Jetzt
 aktualisieren*: Paket laden, SHA-256 prüfen, Programmdateien ersetzen, neu starten (`lib/core/self_update.dart`).
 
 Die App verbindet sich selbst: Sie weckt über die USB-Konsole die Flipper-Schnittstelle des Ports auf
@@ -40,10 +40,10 @@ git tag v2.0.0-dh1 && git push origin v2.0.0-dh1
 
 ## Installation
 
-- **Windows:** `PortStudio-windows-x86_64.zip` entpacken, `port_studio.exe` starten.
-- **macOS:** `PortStudio-macos.zip` entpacken, „ESP32 Port Studio“ in *Programme* ziehen. Beim ersten Start
+- **Windows:** `T-Embed-Flipper-Zero-Studio-windows-x86_64.zip` entpacken, `port_studio.exe` starten.
+- **macOS:** `T-Embed-Flipper-Zero-Studio-macos.zip` entpacken, „T-Embed Flipper Zero Studio“ in *Programme* ziehen. Beim ersten Start
   Rechtsklick → *Öffnen* (nicht signiert).
-- **Linux:** `PortStudio-linux-x86_64.tar.gz` entpacken und `./install.sh` ausführen. Das legt Startmenü-Eintrag,
+- **Linux:** `T-Embed-Flipper-Zero-Studio-linux-x86_64.tar.gz` entpacken und `./install.sh` ausführen. Das legt Startmenü-Eintrag,
   Symbole in allen Größen (hicolor, scalable, symbolic – GNOME, KDE Plasma, XFCE, Cinnamon, MATE, LXQt) und die
   AppStream-Beschreibung an. `sudo ./install.sh` installiert systemweit und richtet die udev-Regel für den
   USB-Zugriff ein; ohne sudo den Benutzer in die Gruppe `dialout` aufnehmen.
@@ -62,7 +62,7 @@ flutter analyze && flutter test
   `PORTSTUDIO_PYTHON` zeigt bei Bedarf auf den Interpreter) und gegen einen simulierten ESP32-S3-ROM.
 - Ohne Hardware testen: `python -m portstudio.emulator --root ./emu-sd` in `tools/portstudio` starten und in den
   Einstellungen als festen Anschluss `socket://127.0.0.1:7777` eintragen.
-- Symbole neu erzeugen (nach Änderung von `assets/brand/port-studio-icon.svg`): `tool/icons.sh`
+- Symbole neu erzeugen (nach Änderung von `assets/brand/studio-icon.svg`): `tool/icons.sh`
   (braucht `rsvg-convert` und Pillow).
 - Protobuf-Klassen (`lib/proto`) stammen aus `tools/portstudio/proto/src` (flipperzero-protobuf 0.25):
   `protoc --dart_out=lib/proto -I ../tools/portstudio/proto/src ../tools/portstudio/proto/src/*.proto`

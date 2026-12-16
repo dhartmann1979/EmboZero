@@ -406,7 +406,7 @@ RpcSession* rpc_session_open(Rpc* rpc, RpcOwner owner) {
 
     /* 6 KB: devinfo/property-get formatiert ~50 Keys ueber FuriString/vsnprintf;
      * mit 4 KB lief der Worker beim ESP32-Port-Zusatz knapp an den Canary.
-     * 8 KB: storage_list mit include_md5 (Port Studio) geht pro Datei durch
+     * 8 KB: storage_list mit include_md5 (T-Embed Flipper Zero Studio) geht pro Datei durch
      * FatFS + SD-Treiber + mbedTLS-MD5 — der Stack liegt im PSRAM, kostet also
      * kein internes RAM. */
     session->thread = furi_thread_alloc_ex("RpcSessionWorker", 8192, rpc_session_worker, session);

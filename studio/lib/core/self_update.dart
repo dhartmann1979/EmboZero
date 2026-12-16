@@ -1,13 +1,13 @@
-// Selbstupdate von ESP32 Port Studio über die GitHub-Releases.
+// Selbstupdate von T-Embed Flipper Zero Studio über die GitHub-Releases.
 //
-// Jedes Release enthält das App-Paket für jedes System und `PortStudio-version.txt` (App-Version aus
+// Jedes Release enthält das App-Paket für jedes System und `T-Embed-Flipper-Zero-Studio-version.txt` (App-Version aus
 // pubspec.yaml). Ist dort eine neuere Version als [appVersion], lädt die App das Paket (SHA-256 aus der
 // GitHub-API wird geprüft), entpackt es in einen temporären Ordner und startet ein kleines Hilfsskript:
 // Es wartet, bis die App beendet ist, ersetzt die Programmdateien und startet die neue Version.
 //
-//   Linux:   PortStudio-linux-x86_64.tar.gz → port_studio, lib/, data/ im Installationsordner
-//   Windows: PortStudio-windows-x86_64.zip  → Inhalt des Programmordners
-//   macOS:   PortStudio-macos.zip           → „ESP32 Port Studio.app“
+//   Linux:   T-Embed-Flipper-Zero-Studio-linux-x86_64.tar.gz → port_studio, lib/, data/ im Installationsordner
+//   Windows: T-Embed-Flipper-Zero-Studio-windows-x86_64.zip  → Inhalt des Programmordners
+//   macOS:   T-Embed-Flipper-Zero-Studio-macos.zip           → „T-Embed Flipper Zero Studio.app“
 //
 // Ist der Installationsordner nicht beschreibbar (z. B. /opt/port-studio nach `sudo ./install.sh`), meldet
 // die App das und öffnet stattdessen die Release-Seite.
@@ -19,12 +19,12 @@ import 'package:path/path.dart' as p;
 import '../firmware/releases.dart';
 import '../version.dart';
 
-const fStudioVersion = 'PortStudio-version.txt';
+const fStudioVersion = 'T-Embed-Flipper-Zero-Studio-version.txt';
 
 String? studioAssetName([String? os]) => switch (os ?? Platform.operatingSystem) {
-  'linux' => 'PortStudio-linux-x86_64.tar.gz',
-  'windows' => 'PortStudio-windows-x86_64.zip',
-  'macos' => 'PortStudio-macos.zip',
+  'linux' => 'T-Embed-Flipper-Zero-Studio-linux-x86_64.tar.gz',
+  'windows' => 'T-Embed-Flipper-Zero-Studio-windows-x86_64.zip',
+  'macos' => 'T-Embed-Flipper-Zero-Studio-macos.zip',
   _ => null,
 };
 
@@ -36,7 +36,7 @@ class AppUpdate {
 }
 
 /// Sucht in [releases] (neueste zuerst) das neueste App-Paket für dieses System, das neuer ist als [current].
-/// [readVersion] liefert den Inhalt von PortStudio-version.txt eines Releases.
+/// [readVersion] liefert den Inhalt von T-Embed-Flipper-Zero-Studio-version.txt eines Releases.
 Future<AppUpdate?> findAppUpdate(
   List<Release> releases,
   Future<String> Function(Release r) readVersion, {
@@ -61,7 +61,7 @@ String installTarget([String? exe, String? os]) {
   exe ??= Platform.resolvedExecutable;
   final dir = p.dirname(exe);
   if ((os ?? Platform.operatingSystem) == 'macos') {
-    // …/ESP32 Port Studio.app/Contents/MacOS/port_studio
+    // …/T-Embed Flipper Zero Studio.app/Contents/MacOS/port_studio
     return p.dirname(p.dirname(dir));
   }
   return dir;
@@ -117,7 +117,7 @@ String packageRoot(String extracted, {String? os}) {
         if (has(d, 'port_studio') && has(d, 'lib') && has(d, 'data')) return d.path;
     }
   }
-  throw const UpdateError('Das Paket enthält keine Port-Studio-Programmdateien.');
+  throw UpdateError('Das Paket enthält keine Programmdateien von $appName.');
 }
 
 /// Hilfsskript, das nach dem Beenden der App [newRoot] über [target] kopiert und die App neu startet.
@@ -136,7 +136,7 @@ Future<(String, List<String>)> writeUpdater({
     await script.writeAsString(
       [
         '@echo off',
-        'rem ESP32 Port Studio – Update (wartet auf das Ende der App, kopiert, startet neu)',
+        'rem T-Embed Flipper Zero Studio – Update (wartet auf das Ende der App, kopiert, startet neu)',
         ':wait',
         'tasklist /FI "PID eq $pid" 2>nul | find "$pid" >nul',
         'if not errorlevel 1 (',
@@ -151,13 +151,16 @@ Future<(String, List<String>)> writeUpdater({
     return ('cmd.exe', ['/c', script.path]);
   }
   String q(String s) => "'${s.replaceAll("'", "'\\''")}'";
+  // macOS: das neue Bundle bekommt seinen eigenen Namen (z. B. nach der Umbenennung von
+  // „ESP32 Port Studio.app“ in „T-Embed Flipper Zero Studio.app“), das alte verschwindet.
+  final macDest = p.join(p.dirname(target), p.basename(newRoot));
   final copy = os == 'macos'
       ? [
           'rm -rf ${q('$target.old')}',
           'mv ${q(target)} ${q('$target.old')}',
-          'if ditto ${q(newRoot)} ${q(target)}; then rm -rf ${q('$target.old')}; else rm -rf ${q(target)}; mv ${q('$target.old')} ${q(target)}; exit 1; fi',
-          'xattr -dr com.apple.quarantine ${q(target)} 2>/dev/null || true',
-          if (relaunch) 'open ${q(target)}',
+          'if ditto ${q(newRoot)} ${q(macDest)}; then rm -rf ${q('$target.old')}; else rm -rf ${q(macDest)}; mv ${q('$target.old')} ${q(target)}; exit 1; fi',
+          'xattr -dr com.apple.quarantine ${q(macDest)} 2>/dev/null || true',
+          if (relaunch) 'open ${q(macDest)}',
         ]
       : [
           // Nur die Programmdateien ersetzen (Symbole/Startmenü-Einträge von install.sh bleiben).
@@ -176,7 +179,7 @@ Future<(String, List<String>)> writeUpdater({
   await script.writeAsString(
     [
       '#!/bin/sh',
-      '# ESP32 Port Studio – Update (wartet auf das Ende der App, kopiert, startet neu)',
+      '# T-Embed Flipper Zero Studio – Update (wartet auf das Ende der App, kopiert, startet neu)',
       'set -e',
       'i=0',
       'while kill -0 $pid 2>/dev/null; do sleep 0.3; i=\$((i+1)); [ \$i -gt 200 ] && exit 1; done',
