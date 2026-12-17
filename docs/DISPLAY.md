@@ -7,6 +7,21 @@ Der Flipper-Port zeichnet die Oberfläche wie das Original als 128×64-Bild in z
 > Die Bilder auf dieser Seite sind Vorschauen. Sie werden aus den echten Firmware-Grafiken mit derselben
 > Skalierungs- und Farbberechnung wie auf dem Gerät erzeugt. Die Menüschrift ist darin eine Ersatzschrift.
 
+## Menu Look: native 16-Bit-Menüs
+
+Seit 2.0.0-dh14 zeichnet der T-Embed das **Hauptmenü, alle Untermenüs und alle Einstellungslisten direkt in
+16-Bit-Farbe** auf das 320×170-Display. Die Schrift ist IBM Plex Sans (wie in der PC-App) mit Kantenglättung und
+Umlauten, die Icons sind farbig und passen sich dem Farbprofil an. Bei Einstellungen zeigt die gewählte Zeile
+‹ Wert ›, so siehst du, dass du mit dem Drehrad blättern kannst.
+
+Alle übrigen Screens behalten die Flipper-Grafik, stehen aber auf dem Farbverlauf des Profils.
+
+![Native Menüs](display/native-menues.png)
+![Farb-Icons](display/farb-icons.png)
+
+Umschalten: **Settings → Sound & Display → Menu Look** (*Native* oder *Classic*). Der Farbverlauf unter den übrigen
+Screens erscheint nur bei *Screen Scaling: Smooth*.
+
 ## Color Profile
 
 Mit einem Profil setzt du Hintergrund und Vordergrund in einem Schritt. Es gibt 12 Profile: *Classic* (das
@@ -57,6 +72,10 @@ Sobald man ein Menü öffnet, schaltet das Display ohne Übergang zurück auf di
 Details und Dateiformat: [EMBO.md](EMBO.md).
 
 ## Für Entwickler
+
+- Native UI: `components/gui/native_ui/` (`nui.c` Zeichnen, `nui_list.c` Listen, `nui_screen.c` Anbindung an die
+  Backdrop-Ebene von `furi_hal_display`). Schrift- und Icon-Daten erzeugt `tools/native_ui/gen_assets.py`.
+  Eine View ruft `nui_screen_begin()` auf, zeichnet mit `nui_*` und lässt den Mono-Canvas leer.
 
 - `components/furi_hal/furi_hal_display.c`: Teil-Updates (Dirty-Rect), Scale-Modi
   (`furi_hal_display_set_scale_mode()`), Farb-Dedup.

@@ -12,6 +12,7 @@
 #include <esp_random.h>
 #include <input.h>
 #include <saved_struct.h>
+#include <nui_screen.h>
 #include <storage/storage.h>
 #include "notification_app.h"
 #include "notification_messages.h"
@@ -28,7 +29,12 @@
  * layout (changing it would reset every user's settings). */
 #define UI_SCALE_SETTINGS_PATH    INT_PATH(".display_scale.settings")
 #define UI_SCALE_SETTINGS_MAGIC   0x53
-#define UI_SCALE_SETTINGS_VERSION 0x01
+#define UI_SCALE_SETTINGS_VERSION 0x02
+
+typedef struct {
+    uint8_t scale_mode; /* FuriHalDisplayScaleMode */
+    uint8_t native_menus; /* 1 = 16-bit native menus (nui), 0 = classic mono */
+} UiScaleSettings;
 
 typedef enum {
     NotificationLayerMessage,
@@ -850,19 +856,32 @@ static void notification_ui_spectrum_tick(void* context) {
     ui_spectrum_hue++;
 }
 
+static void notification_save_ui_scale(NotificationApp* app) {
+    UiScaleSettings st = {.scale_mode = app->ui_scale_mode, .native_menus = app->ui_native_menus};
+    saved_struct_save(
+        UI_SCALE_SETTINGS_PATH,
+        &st,
+        sizeof(st),
+        UI_SCALE_SETTINGS_MAGIC,
+        UI_SCALE_SETTINGS_VERSION);
+}
+
 static void notification_load_ui_scale(NotificationApp* app) {
-    uint8_t mode = FuriHalDisplayScaleSmooth;
+    UiScaleSettings st = {.scale_mode = FuriHalDisplayScaleSmooth, .native_menus = 1};
     if(!saved_struct_load(
            UI_SCALE_SETTINGS_PATH,
-           &mode,
-           sizeof(mode),
+           &st,
+           sizeof(st),
            UI_SCALE_SETTINGS_MAGIC,
-           UI_SCALE_SETTINGS_VERSION) ||
-       mode >= FuriHalDisplayScaleCount) {
-        mode = FuriHalDisplayScaleSmooth;
+           UI_SCALE_SETTINGS_VERSION)) {
+        st.scale_mode = FuriHalDisplayScaleSmooth;
+        st.native_menus = 1;
     }
-    app->ui_scale_mode = mode;
-    furi_hal_display_set_scale_mode((FuriHalDisplayScaleMode)mode);
+    if(st.scale_mode >= FuriHalDisplayScaleCount) st.scale_mode = FuriHalDisplayScaleSmooth;
+    app->ui_scale_mode = st.scale_mode;
+    app->ui_native_menus = st.native_menus ? 1 : 0;
+    furi_hal_display_set_scale_mode((FuriHalDisplayScaleMode)st.scale_mode);
+    nui_screen_set_enabled(app->ui_native_menus);
 }
 
 void notification_set_ui_scale_mode(NotificationApp* app, uint8_t mode) {
@@ -870,12 +889,14 @@ void notification_set_ui_scale_mode(NotificationApp* app, uint8_t mode) {
     if(mode >= FuriHalDisplayScaleCount) mode = FuriHalDisplayScaleSmooth;
     app->ui_scale_mode = mode;
     furi_hal_display_set_scale_mode((FuriHalDisplayScaleMode)mode);
-    saved_struct_save(
-        UI_SCALE_SETTINGS_PATH,
-        &mode,
-        sizeof(mode),
-        UI_SCALE_SETTINGS_MAGIC,
-        UI_SCALE_SETTINGS_VERSION);
+    notification_save_ui_scale(app);
+}
+
+void notification_set_ui_native_menus(NotificationApp* app, bool native) {
+    if(!app) return;
+    app->ui_native_menus = native ? 1 : 0;
+    nui_screen_set_enabled(native);
+    notification_save_ui_scale(app);
 }
 
 void notification_apply_ui_color(NotificationApp* app) {

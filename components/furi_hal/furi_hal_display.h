@@ -135,6 +135,9 @@ void furi_hal_display_backdrop_mark_dirty(uint16_t x0, uint16_t y0, uint16_t x1,
  * draw callback on every frame that wants the backdrop (GUI thread). */
 void furi_hal_display_backdrop_request(void);
 
+/** True if a view already requested the backdrop for the coming commit. */
+bool furi_hal_display_backdrop_is_requested(void);
+
 #ifdef __cplusplus
 }
 #endif

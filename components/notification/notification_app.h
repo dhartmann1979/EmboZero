@@ -120,6 +120,7 @@ struct NotificationApp {
     FuriTimer* ui_spectrum_timer;
     /* FuriHalDisplayScaleMode, persisted separately (see notification.c). */
     uint8_t ui_scale_mode;
+    uint8_t ui_native_menus;
     /* Auto Off LED USB (Settings > Power): 5 s USB re-check while the screen
      * is off, so plugging / unplugging USB is noticed without input. */
     FuriTimer* led_usb_check_timer;
@@ -152,6 +153,8 @@ void notification_apply_led_color(NotificationApp* app);
 void notification_apply_ui_color(NotificationApp* app);
 /* Screen scaling (FuriHalDisplayScaleMode): applies and persists. */
 void notification_set_ui_scale_mode(NotificationApp* app, uint8_t mode);
+/* 16-bit native menus on/off: applies and persists. */
+void notification_set_ui_native_menus(NotificationApp* app, bool native);
 
 /** Night-shift timer control (used by settings app). */
 void night_shift_timer_start(NotificationApp* app);
