@@ -18,6 +18,11 @@ subprojects {
 subprojects {
     project.evaluationDependsOn(":app")
 }
+// Release-Lint der Plugins (z. B. file_selector_android) stürzt mit aktuellem AGP ab
+// ("Unexpected failure during lint analysis") und prüft keinen eigenen Code → abschalten.
+subprojects {
+    tasks.matching { it.name.startsWith("lintVital") }.configureEach { enabled = false }
+}
 
 tasks.register<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)
