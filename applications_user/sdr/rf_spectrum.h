@@ -10,8 +10,11 @@
 #include <gui/modules/variable_item_list.h>
 #include <gui/modules/widget.h>
 
-/* One value per screen column. */
-#define SPEC_W     128
+/* Columns of the model (HD: 256 bins over 286 panel pixels). The CC1101
+ * sweeps SPEC_W points itself; the other sources deliver SPEC_SRC_W points
+ * and the worker spreads them over SPEC_W. */
+#define SPEC_W     256
+#define SPEC_SRC_W 128
 /* Waterfall history (rows). */
 #define WF_ROWS    44
 /* Marker for "no data in this column". */
@@ -83,6 +86,7 @@ typedef enum {
     SdrViewSettings,
     SdrViewTextInput,
     SdrViewHelp,
+    SdrViewScanner,
 } SdrViewId;
 
 /* Decoders of the SDR app (menu entries after the spectrum sources). */
@@ -141,6 +145,9 @@ struct RfSpectrumApp {
     uint8_t sdr_rate; /* EspSdrRate */
 
     void* source_ctx; /* per-source scratch, owned by the worker */
+
+    View* scanner_view; /* protocol scanner (scanner.c) */
+    void* scanner; /* its state, owned by scanner.c */
 };
 
 extern const SourceDriver source_cc1101;
@@ -168,6 +175,10 @@ void sdr_settings_save(const SdrSettings* s);
 void sdr_log(RfSpectrumApp* app, const char* file, const char* line);
 /* "HH:MM" of the RTC. */
 void sdr_clock(char* out, size_t len);
+
+/* Protocol scanner (scanner.c). */
+View* scanner_view_alloc(RfSpectrumApp* app);
+void scanner_view_free(RfSpectrumApp* app);
 
 /* Radix-2 complex FFT, in place. n = 2^k <= 2048. */
 void rf_fft(float* re, float* im, uint16_t n);

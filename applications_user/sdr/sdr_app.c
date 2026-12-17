@@ -24,6 +24,7 @@
 #define MENU_LAUNCH  20
 #define MENU_SETTINGS 30
 #define MENU_HELP    31
+#define MENU_SCANNER 40
 
 typedef struct {
     const char* label;
@@ -55,7 +56,14 @@ static const char help_text[] =
     "\n"
     "SPEKTRUM\n"
     "Drehen: Marker. Druecken: Ansicht (Live, Peak, Wasserfall, Split). "
-    "Druecken+Drehen: Band (CC1101).\n"
+    "Druecken+Drehen: Band (CC1101). Auf dem Farbdisplay in voller Aufloesung "
+    "(256 Messpunkte, Farb-Wasserfall).\n"
+    "\n"
+    "PROTOKOLL-SCANNER\n"
+    "Springt ueber 433, 868, 315 und 915 MHz (OOK und FSK) und erkennt alle "
+    "Protokolle von Sub-GHz > Lesen. Prozent = wie sicher (wie oft gleich "
+    "empfangen). Unbekannte Signale mit Pulsbreiten. Druecken: Details mit Pulsbild, "
+    "lang Druecken: als .sub speichern. Druecken+Drehen: Band fest / Auto.\n"
     "\n"
     "POCSAG\n"
     "Funkrufe mit 512/1200/2400 Baud, automatisch erkannt, BCH-Fehlerkorrektur. "
@@ -254,6 +262,8 @@ static void menu_callback(void* context, uint32_t index) {
         decoder_start(app, (DecoderId)(index - MENU_DECODER));
     } else if(index >= MENU_LAUNCH && index < MENU_LAUNCH + COUNT_OF(launchers)) {
         launch(app, &launchers[index - MENU_LAUNCH]);
+    } else if(index == MENU_SCANNER) {
+        view_dispatcher_switch_to_view(app->view_dispatcher, SdrViewScanner);
     } else if(index == MENU_SETTINGS) {
         settings_build(app);
         view_dispatcher_switch_to_view(app->view_dispatcher, SdrViewSettings);
@@ -292,6 +302,7 @@ int32_t sdr_app(void* p) {
     for(uint32_t i = 0; i < SourceCount; i++) {
         submenu_add_item(app->menu, spectrum_source_name((SourceId)i), i, menu_callback, app);
     }
+    submenu_add_item(app->menu, "Protokoll-Scanner", MENU_SCANNER, menu_callback, app);
     submenu_add_item(app->menu, "POCSAG-Pager", MENU_DECODER + DecoderPocsag, menu_callback, app);
     submenu_add_item(app->menu, "Meshtastic (LoRa)", MENU_DECODER + DecoderMeshtastic, menu_callback, app);
     submenu_add_item(app->menu, "MeshCore (LoRa)", MENU_DECODER + DecoderMeshcore, menu_callback, app);
@@ -307,6 +318,9 @@ int32_t sdr_app(void* p) {
 
     app->view = spectrum_view_alloc(app);
     view_dispatcher_add_view(app->view_dispatcher, SdrViewSpectrum, app->view);
+
+    app->scanner_view = scanner_view_alloc(app);
+    view_dispatcher_add_view(app->view_dispatcher, SdrViewScanner, app->scanner_view);
 
     app->dialog = dialog_ex_alloc();
     dialog_ex_set_result_callback(app->dialog, dialog_result);
@@ -347,6 +361,8 @@ int32_t sdr_app(void* p) {
     view_dispatcher_remove_view(app->view_dispatcher, SdrViewSettings);
     view_dispatcher_remove_view(app->view_dispatcher, SdrViewTextInput);
     view_dispatcher_remove_view(app->view_dispatcher, SdrViewHelp);
+    view_dispatcher_remove_view(app->view_dispatcher, SdrViewScanner);
+    scanner_view_free(app);
     submenu_free(app->menu);
     view_free(app->view);
     dialog_ex_free(app->dialog);

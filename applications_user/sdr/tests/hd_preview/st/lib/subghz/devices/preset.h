@@ -1,0 +1,2 @@
+#pragma once
+typedef enum{FuriHalSubGhzPresetIDLE,FuriHalSubGhzPresetOok270Async,FuriHalSubGhzPresetOok650Async,FuriHalSubGhzPreset2FSKDev238Async}FuriHalSubGhzPreset;

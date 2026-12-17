@@ -142,7 +142,7 @@ static bool sdr_channel(SdrCtx* ctx, uint16_t fc, int x_from, int x_to, float* l
 
 /* Full 2400..2484 MHz trace; returns false on capture error. */
 static bool sdr_sweep_all(RfSpectrumApp* app, SdrCtx* ctx, float* level, char* info) {
-    for(int x = 0; x < SPEC_W; x++) level[x] = SPEC_NONE;
+    for(int x = 0; x < SPEC_SRC_W; x++) level[x] = SPEC_NONE;
     unsigned gmin = 255, gmax = 0;
     for(uint16_t fc = SDR_FIRST; fc <= SDR_LAST && app->worker_run; fc += SDR_STEP) {
         const uint16_t tuned = esp_sdr_tune(fc);
@@ -220,7 +220,7 @@ static bool combined_sweep(
     if(ctx->nrf_ok) {
         rf_nrf24_measure(ctx->nrf_avg, overlay, &app->worker_run);
     } else {
-        memset(overlay, 0, SPEC_W);
+        memset(overlay, 0, SPEC_SRC_W);
     }
     return true;
 }
@@ -290,7 +290,7 @@ static bool wifi_sweep(
     WifiCtx* ctx = app->source_ctx;
     if(!wlan_hal_survey_run(wifi_scan_fn, ctx) || ctx->error != ESP_OK) return false;
 
-    for(int x = 0; x < SPEC_W; x++) level[x] = x < 84 ? -100.0f : SPEC_NONE;
+    for(int x = 0; x < SPEC_SRC_W; x++) level[x] = x < 84 ? -100.0f : SPEC_NONE;
     for(uint16_t i = 0; i < ctx->count; i++) {
         const wifi_ap_record_t* ap = &ctx->records[i];
         if(ap->primary < 1 || ap->primary > 14) continue;

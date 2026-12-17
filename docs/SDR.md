@@ -89,7 +89,7 @@ Für die Spektrum-Ansicht gibt es passende CC1101-Fenster: **LoRa 869,4–869,7*
 
 | Quelle | Bereich | Messung | Einheit |
 |---|---|---|---|
-| **Sub-GHz (CC1101)** | 300–348, 387–464, 779–928 MHz, Zoom-Fenster | RSSI-Sweep, 128 Punkte, Filter passend zur Schrittweite | dBm |
+| **Sub-GHz (CC1101)** | 300–348, 387–464, 779–928 MHz, Zoom-Fenster | RSSI-Sweep, 256 Punkte, Filter passend zur Schrittweite | dBm |
 | **2.4 GHz (nRF24)** | 2400–2525 MHz, 1 MHz/Kanal | RPD-Bit (> ca. −64 dBm), 4 Durchläufe → Belegung | % |
 | **2.4 GHz (ESP32-SDR)** | 2400–2484 MHz | Roh-I/Q des ESP32-S3-Empfängers, FFT | dBFS |
 | **2.4 GHz kombiniert** | 2400–2484 MHz | ESP32-SDR-Spektrum plus nRF24-Belegung als Balken oben | dBFS / % |
@@ -101,7 +101,7 @@ Für die Spektrum-Ansicht gibt es passende CC1101-Fenster: **LoRa 869,4–869,7*
 
 Fenster (Taste gedrückt halten und drehen wechselt): 433,92 ±1 MHz, 433,92 ±5 MHz, 387–464 MHz, 315 ±1 MHz,
 300–348 MHz, 868,3 ±1 MHz, 868 ±5 MHz, LoRa 869,35–869,75 MHz, POCSAG 465,9–466,4 MHz, DAPNET 439,9–440,1 MHz,
-915 ±4 MHz, 779–928 MHz. Die App kalibriert jeden der 128 Messpunkte einmal und
+915 ±4 MHz, 779–928 MHz. Die App kalibriert jeden der 256 Messpunkte einmal und
 stimmt danach nur noch um – wie der Sub-GHz-Spektrum-Worker der Firmware. Der HF-Umschalter des T-Embed wird pro
 Fenster passend gesetzt. Frequenzen außerhalb der CC1101-Bänder bleiben leer.
 
@@ -151,12 +151,39 @@ SDR-Bild („SDR (kein nRF24)“).
 Passiver Scan aller Kanäle (120 ms pro Kanal, keine Sendung), jedes gefundene Netz als 20-MHz-Kanal in seiner
 Empfangsstärke. Oben rechts die Zahl der Netze. Eine Messung dauert etwa 2 Sekunden.
 
+### Farbdisplay in voller Auflösung
+
+Auf dem T-Embed zeichnet die App das Spektrum direkt in 320×170 Pixeln und in den Farben des App-Looks
+(Sub-GHz-Orange): Kurve mit Farbverlauf, Spitzenwerte in Petrol, dB-Raster, Frequenzachse und ein
+Farb-Wasserfall (Nachtblau → Petrol → Rost → Orange → Warmweiß). Der CC1101 misst dafür 256 statt 128 Punkte;
+die anderen Quellen liefern weiter 128 Werte, die App verteilt sie weich auf 256 Spalten. Mit ausgeschaltetem
+Menü-Look (Einstellungen → Sound & Display) oder auf Mono-Displays bleibt die 128×64-Ansicht.
+
+![Split: Kurve über Farb-Wasserfall](rf_spectrum/hd/spec_split.png) ![Peak](rf_spectrum/hd/spec_peak.png)
+
+## Protokoll-Scanner (CC1101)
+
+Menü **Protokoll-Scanner**. Der CC1101 springt über 433,92 / 868,35 / 315 / 915 MHz (OOK 650 kHz) und
+433,92 / 868,35 MHz (2-FSK), je 0,3 s, und bleibt bis zu 4 s auf einem Band, solange dort gesendet wird. Alles
+Empfangene läuft durch sämtliche Decoder von Sub-GHz → Lesen (Princeton, CAME, Nice, KeeLoq, Star Line, …).
+
+- **Liste:** Protokoll, Schlüssel/Daten, Frequenz, Modulation, Pegel, **Sicherheit** und Alter. Die Sicherheit sagt,
+  wie oft derselbe Rahmen kam: 1× = 62 %, 2× = 86 %, ab 3× = 98 %. Feste Codes orange, Rolling Codes rot, Sonstige
+  grün.
+- **Unbekannt:** Bursts, die kein Decoder kennt, die aber klar zwei Pulsbreiten haben (kein Rauschen, Pegel über
+  −74 dBm), erscheinen mit ihren Pulsbreiten (z. B. „PWM 380/1140 us“), höchstens 4 Einträge.
+- **Details (Drücken):** alle Zeilen des Decoders und das Pulsbild des letzten Bursts. **Lang drücken** speichert
+  ein bekanntes Signal als `subghz/Scan_<Protokoll>_<n>.sub` (zum Senden über Sub-GHz → Gespeichert).
+- **Gedrückt halten + drehen:** Band fest wählen (jede der sechs Stufen) oder zurück auf Auto.
+
+![Scanner-Liste](rf_spectrum/hd/scan_list.png) ![Details](rf_spectrum/hd/scan_detail.png)
+
 ## Bedienung (T-Embed)
 
 | Eingabe | Wirkung |
 |---|---|
-| Drehen | Marker verschieben (1 Pixel) |
-| Gedrückt halten + drehen | CC1101: Frequenzfenster wechseln; sonst Marker in 8er-Schritten |
+| Drehen | Marker verschieben (2 Messpunkte) |
+| Gedrückt halten + drehen | CC1101: Frequenzfenster wechseln; sonst Marker in 16er-Schritten |
 | Kurz drücken | Anzeige wechseln: **Live**, **Peak** (mit Spitzenwerten), **Wasserf.** (Wasserfall), **Split** (Spektrum über Wasserfall) |
 | Zurück / lange drücken | zurück zur Quellenauswahl, dort beendet Zurück die App |
 
@@ -187,7 +214,10 @@ Durchläufe, neueste oben; die Graustufen sind gerastert, Schwarz beginnt wenige
 Aufbau von `applications_user/sdr/`: `sdr_app.c` (Menü, Einstellungen, Start anderer Apps), `rf_spectrum.c` +
 `src_*.c` (Spektrum), `decoder_view.c` (Decoder-Bildschirm), `pocsag.c` (Decoder, ohne Furi-Abhängigkeiten) +
 `rx_pocsag.c` (CC1101), `mesh_proto.c` (Meshtastic-/MeshCore-Protokoll, ohne Furi) + `mesh_link.c` (TCP/UART) +
-`rx_mesh.c`. Host-Tests: `bash applications_user/sdr/tests/run.sh`. Für den Start anderer Apps exportiert die Firmware
+`rx_mesh.c`, `spectrum_hd.c` (HD-Zeichnung Spektrum), `scanner.c` (Protokoll-Scanner: Funk, Decoder) +
+`scanner_hd.c` (Zeichnung). Host-Tests: `bash applications_user/sdr/tests/run.sh`; HD-Bilder am PC:
+`applications_user/sdr/tests/hd_preview/run.sh`. Gezeichnet wird über `components/gui/hd_canvas/hdc_app.h`
+(siehe docs/APP_LOOK.md); sdr.fap braucht deshalb eine Firmware mit diesen Symbolen. Für den Start anderer Apps exportiert die Firmware
 neu `loader_enqueue_launch` – sdr.fap braucht deshalb eine Firmware ab dieser Version.
 
 Firmware-API (`components/esp_sdr/esp_sdr.h`, für Apps exportiert): `esp_sdr_get_state`,
@@ -197,6 +227,9 @@ Den Speicherblock merkt sich die Firmware über eine Markierung im RTC-Speicher,
 übersteht; der Konstruktor gibt den Block bei jedem anderen Start mit `heap_caps_add_region()` frei.
 
 ## Auf Hardware noch zu prüfen
+
+- Protokoll-Scanner: Erkennung echter Fernbedienungen, Hopping-Takt, Unbekannt-Filter gegen Rauschen,
+  Speichern als .sub; HD-Spektrum: Bildrate bei 256 Punkten.
 
 - POCSAG: Empfang auf 439,9875 MHz (DAPNET-Sender in der Nähe) und 466,075 MHz; Polarität und Baudrate werden
   automatisch erkannt.

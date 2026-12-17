@@ -597,8 +597,6 @@ static void display_commit_backdrop(const uint8_t* data) {
 
     const uint16_t k = (uint16_t)((ink << 8) | (ink >> 8));
     const int kr = k >> 11, kg = (k >> 5) & 0x3F, kb = k & 0x1F;
-    const uint16_t ka = (uint16_t)((accent << 8) | (accent >> 8));
-    const int ar = ka >> 11, ag = (ka >> 5) & 0x3F, ab = ka & 0x1F;
     const size_t win_w = x1 - x0;
     size_t rows_per_stripe = (LCD_H_RES * STRIPE_HEIGHT) / win_w;
     if(rows_per_stripe > y1 - y0) rows_per_stripe = y1 - y0;
@@ -903,6 +901,8 @@ void furi_hal_display_commit_hd(const uint8_t* cov, const uint8_t* mono) {
 
     const uint16_t k = (uint16_t)((ink << 8) | (ink >> 8));
     const int kr = k >> 11, kg = (k >> 5) & 0x3F, kb = k & 0x1F;
+    const uint16_t ka = (uint16_t)((accent << 8) | (accent >> 8));
+    const int ar = ka >> 11, ag = (ka >> 5) & 0x3F, ab = ka & 0x1F;
     const size_t win_w = x1 - x0;
     size_t rows_per_stripe = (LCD_H_RES * STRIPE_HEIGHT) / win_w;
     if(rows_per_stripe > y1 - y0) rows_per_stripe = y1 - y0;

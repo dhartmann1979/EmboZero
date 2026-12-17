@@ -131,7 +131,7 @@ void rf_nrf24_measure(float* avg, uint8_t* out, volatile bool* run) {
         avg[ch] = now > avg[ch] ? now : avg[ch] * 0.7f + now * 0.3f;
         out[ch] = (uint8_t)(avg[ch] + 0.5f);
     }
-    for(int x = NRF_CHANNELS; x < SPEC_W; x++) out[x] = 0;
+    for(int x = NRF_CHANNELS; x < SPEC_SRC_W; x++) out[x] = 0;
 }
 
 static bool nrf24_start(RfSpectrumApp* app, char* err, size_t err_len) {
@@ -156,9 +156,9 @@ static bool nrf24_sweep(
     char* info) {
     UNUSED(overlay);
     NrfCtx* ctx = app->source_ctx;
-    uint8_t occ[SPEC_W];
+    uint8_t occ[SPEC_SRC_W];
     rf_nrf24_measure(ctx->avg, occ, &app->worker_run);
-    for(int x = 0; x < SPEC_W; x++) level[x] = x < NRF_CHANNELS ? (float)occ[x] : SPEC_NONE;
+    for(int x = 0; x < SPEC_SRC_W; x++) level[x] = x < NRF_CHANNELS ? (float)occ[x] : SPEC_NONE;
     win->f_start_khz = 2400000;
     win->f_step_hz = 1000000;
     win->db_min = 0.0f;

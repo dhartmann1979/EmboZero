@@ -6,6 +6,7 @@
 #include "hdc.h"
 #include <furi_hal_display.h>
 #include "nui_screen.h"
+#include "nui.h"
 #include <ctype.h>
 #include <string.h>
 
@@ -152,4 +153,95 @@ void hdc_app_theme_commit(void) {
         on,
         on ? hdc_app_theme_ink(furi_hal_display_get_fg_color()) : 0,
         theme_accent);
+}
+
+/* ---------------------------------------------------------------- drawing */
+
+extern const NuiFont hdc_app_font_tiny;
+extern const NuiFont hdc_app_font_mono;
+
+static const NuiFont* app_font(HdcAppFont f) {
+    switch(f) {
+    case HdcAppFontTiny:
+        return &hdc_app_font_tiny;
+    case HdcAppFontMono:
+        return &hdc_app_font_mono;
+    case HdcAppFontBody:
+        return &nui_font_body;
+    case HdcAppFontTitle:
+        return &nui_font_title;
+    case HdcAppFontSmall:
+    default:
+        return &nui_font_small;
+    }
+}
+
+static inline NuiSurface* as_nui(HdcAppSurface* s, NuiSurface* tmp) {
+    tmp->px = s->px;
+    tmp->w = s->w;
+    tmp->h = s->h;
+    tmp->stride = s->stride;
+    return tmp;
+}
+
+bool hdc_app_surface_begin(HdcAppSurface* s) {
+    NuiTheme t;
+    NuiSurface* n = nui_screen_begin(&t);
+    if(!n) return false;
+    s->px = n->px;
+    s->w = n->w;
+    s->h = n->h;
+    s->stride = n->stride;
+    s->bg = t.bg;
+    s->bg2 = t.bg2;
+    s->panel = t.panel;
+    s->text = t.text;
+    s->text_dim = t.text_dim;
+    s->accent = t.accent;
+    s->on_accent = t.on_accent;
+    return true;
+}
+
+void hdc_app_surface_end(void) {
+    nui_screen_end();
+}
+
+uint16_t hdc_app_rgb(uint32_t rgb) {
+    return rgb565_sw(rgb);
+}
+
+uint16_t hdc_app_mix(uint16_t bg, uint16_t fg, uint8_t a) {
+    return nui_mix(bg, fg, a);
+}
+
+void hdc_app_fill(HdcAppSurface* s, int x, int y, int w, int h, uint16_t c) {
+    NuiSurface n;
+    nui_fill_rect(as_nui(s, &n), x, y, w, h, c);
+}
+
+void hdc_app_fill_round(HdcAppSurface* s, int x, int y, int w, int h, int r, uint16_t c) {
+    NuiSurface n;
+    nui_fill_round_rect(as_nui(s, &n), x, y, w, h, r, c);
+}
+
+void hdc_app_vgrad(HdcAppSurface* s, int x, int y, int w, int h, uint16_t c0, uint16_t c1) {
+    NuiSurface n;
+    nui_fill_rect_vgrad(as_nui(s, &n), x, y, w, h, c0, c1);
+}
+
+int hdc_app_text(HdcAppSurface* s, HdcAppFont f, int x, int y, const char* utf8, uint16_t c, int max_w) {
+    NuiSurface n;
+    return nui_text(as_nui(s, &n), app_font(f), x, y, utf8, c, max_w);
+}
+
+int hdc_app_text_width(HdcAppFont f, const char* utf8) {
+    return nui_text_width(app_font(f), utf8);
+}
+
+int hdc_app_font_height(HdcAppFont f) {
+    return app_font(f)->line_height;
+}
+
+int hdc_app_font_ascent(HdcAppFont f) {
+    return app_font(f)->ascent;
 }
