@@ -20,6 +20,7 @@ over USB (OTA or full flash via download mode), sync the SD card with the releas
 manage files and mirror the screen live. Releases of this repository ship firmware, `sdcard.zip` and the app.
 Everything updates itself from this fork's GitHub releases: the app (one-click self-update), the firmware
 (notice on connect, OTA) and the SD card including all apps (synced on connect, apps rebuilt for every release).
+Mascot and firmware name: **Embo by Tafkardarso**, see [docs/EMBO.md](docs/EMBO.md).
 German guides: [Schnellstart](studio/docs/ANLEITUNG.md) · [Handbuch](studio/docs/HANDBUCH.md). Logo and icon set: [`docs/brand`](docs/brand).
 
 ## Discord
@@ -246,7 +247,7 @@ Wolfenstein 3D port (T-Embed only — same PSRAM, 320×N display and I2S require
 Classic snake game.
 
 ### ⚙ Settings & General
-Bluetooth, backlight, clock, dolphin/passport, notification, power, storage, system info, factory reset. Animated dolphin desktop on idle. File-pack manifest at `/ext/Manifest` (qFlipper-style asset list — its presence suppresses the "No DB" boot animation).
+Bluetooth, backlight, clock, dolphin/passport, notification, power, storage, system info, factory reset. On the T-Embed the idle desktop shows **Embo**, a full-colour (RGB565, 320×170) raccoon mascot instead of the dolphin, see [docs/EMBO.md](docs/EMBO.md). File-pack manifest at `/ext/Manifest` (qFlipper-style asset list — its presence suppresses the "No DB" boot animation).
 - **Desktop** — configure the desktop PIN, automatic lock timeout and USB-session auto-lock behavior; assign favorite apps and Dummy Mode actions to button shortcuts.
 - **Update Firmware** — wireless OTA firmware + SD-card update *(see [Firmware Update](#firmware-update) above)*
 - **Interface** — customize the main menu and its layout
@@ -257,7 +258,7 @@ Bluetooth, backlight, clock, dolphin/passport, notification, power, storage, sys
 | Path | Used by |
 |---|---|
 | `/ext/Manifest` | Desktop (presence check) |
-| `/ext/dolphin/` + `manifest.txt` | Idle animations |
+| `/ext/dolphin/` + `manifest.txt` | Idle animations. Folders with `Width`/`Height` > 255 are colour animations (`frames.tca`, see [docs/EMBO.md](docs/EMBO.md)) |
 | `/ext/asset_packs/<pack>/` | Custom desktop animation packs selected in Settings → Interface → Graphics → Asset Pack. The pack manifest may be in the pack root or its `Anims/` subfolder. |
 | `/ext/apps_assets/fmtx/` | MP3 tracks required by the FMTX FAP. |
 | `/ext/apps_assets/proto_pirate/` | ProtoPirate plugins, model database, and keystore data; keep with the updated ProtoPirate FAP. |

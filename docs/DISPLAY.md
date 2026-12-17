@@ -48,6 +48,14 @@ Wellen-Animation.
 
 Die Pixel-Quellen liegen in `docs/brand/menu-icons/icons_14px.py`.
 
+## Farbanimationen (Embo)
+
+Die Leerlauf-Animationen zeigen Embo in voller Farbe und in 320×170. Dafür gibt es eine Hintergrundebene
+(Backdrop) im PSRAM, die beim Commit überall dort durchscheint, wo die normale 128×64-Oberfläche nichts
+zeichnet. Text, Uhr und Statusleiste bleiben darüber gut lesbar, die Farbprofile färben weiterhin die Schrift.
+Sobald man ein Menü öffnet, schaltet das Display ohne Übergang zurück auf die normale Darstellung.
+Details und Dateiformat: [EMBO.md](EMBO.md).
+
 ## Für Entwickler
 
 - `components/furi_hal/furi_hal_display.c`: Teil-Updates (Dirty-Rect), Scale-Modi
@@ -55,3 +63,5 @@ Die Pixel-Quellen liegen in `docs/brand/menu-icons/icons_14px.py`.
 - Profile: `ui_profile_value[]` in `components/notification/notification.c`. Ein Profil wird in den bestehenden
   Feldern `ui_color_index`/`ui_fg_color_index` ab Index 32 gespeichert, damit sich das Settings-Format nicht ändert.
   Der Scale-Modus liegt in `/int/.display_scale.settings`.
+- Farbebene: `furi_hal_display_backdrop_get()` / `_mark_dirty()` / `_request()` in `furi_hal_display.c`,
+  Wiedergabe in `applications/services/desktop/animations/color_animation.c`.

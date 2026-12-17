@@ -27,12 +27,7 @@
 extern "C" {
 #endif
 
-typedef struct ColorAnimation {
-    const uint8_t* data;
-    size_t size;
-    uint32_t id; /* assigned on first use, identifies what the backdrop shows */
-    bool owned; /* data was loaded from SD and is freed with the animation */
-} ColorAnimation;
+#include "color_animation_data.h"
 
 /** Load frames.tca from SD into PSRAM. NULL on any error. */
 ColorAnimation* color_animation_load_file(Storage* storage, const char* path);

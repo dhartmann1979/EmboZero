@@ -96,8 +96,9 @@ static void bubble_animation_draw_callback(Canvas* canvas, void* model_) {
         /* Embo colour animation: the frame goes to the display backdrop and
          * the mono canvas stays empty so it shows through. Speech bubbles are
          * part of the artwork. */
-        color_animation_show(animation->color, index);
-        return;
+        if(color_animation_show(animation->color, index)) return;
+        /* No colour output on this board: use the mono frames, if any. */
+        if(index >= animation->icon_animation.frame_count) return;
     }
 
     uint8_t width = icon_get_width(&animation->icon_animation);

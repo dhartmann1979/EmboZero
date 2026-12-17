@@ -127,6 +127,15 @@ Firmware mindestens so neu ist wie das Release (neue Apps brauchen die passende 
 
 **Sicherung:** *Ganze SD-Karte sichern* kopiert `/ext` komplett in einen Ordner `tembed-sd-<Datum>` auf dem Rechner.
 
+### Embo-Animationen
+
+Ab der Embo-Firmware zeigt der Leerlauf-Bildschirm den Waschbären **Embo** in Farbe statt des Delfins
+([mehr dazu](../../docs/EMBO.md)). Die 14 Animationen liegen unter `/ext/dolphin/L*_Embo_*_320x170/` und kommen mit dem
+SD-Abgleich aufs Gerät; `manifest.txt` wird dabei ersetzt. Alte Delfin-Ordner (`L1_Akira_128x64` usw.) bleiben auf der
+Karte liegen, werden aber nicht mehr abgespielt und können auf der Seite **Dateien** gelöscht werden.
+
+![Embo](../../docs/brand/embo/gif/L1_Embo_Hello_320x170.gif)
+
 ## Firmware
 
 ![Firmware](screenshots/firmware.png)
