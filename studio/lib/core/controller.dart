@@ -348,7 +348,8 @@ class AppController extends ChangeNotifier {
                 notifyListeners();
               },
             );
-      final dev = Device(rpc);
+      // Bluetooth bleibt bei 512-Byte-Paketen (Flusskontrolle des BLE-Seriell-Dienstes).
+      final dev = Device(rpc, writeChunk: target != null && target.startsWith('ble:') ? 512 : chunkSize);
       await dev.deviceInfo();
       rpc.onClosed = (reason) => _lost(dev, reason);
       device = dev;

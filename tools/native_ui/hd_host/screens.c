@@ -1,4 +1,6 @@
 #include <string.h>
+#include <stdlib.h>
+#include <hdc.h>
 #include <furi.h>
 #include <canvas_i.h>
 #include <elements.h>
@@ -13,6 +15,8 @@ static void go(const char* name) { g_out = name; canvas_commit(c); }
 static void pre(const char* name) { char fn[256]; g_out = name; snprintf(fn, sizeof fn, "%s_sprites.txt", name); remove(fn); }
 int main(int argc, char** argv) {
     c = canvas_init();
+    /* HDBAR=1: layout below the HD status bar like the firmware (UI at y 14) */
+    if(getenv("HDBAR")) hdc_set_geometry(4.0f, 14.0f, 2.4375f, 2.4375f);
     canvas_frame_set(c, 0, 0, 128, 64);
     if(argc > 1 && !strcmp(argv[1], "status")) {
         pre("s_status"); canvas_reset(c); scr_status(c, 0); go("s_status"); pre("s_status2"); canvas_reset(c); scr_status(c, 1); go("s_status2");

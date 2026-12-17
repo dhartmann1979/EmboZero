@@ -17,7 +17,10 @@
 
 #define MAX_NAME_LENGTH 255
 
-static const size_t MAX_DATA_SIZE = 512;
+/* 4 KB per read response: one multi-sector SD read and one USB frame instead
+ * of eight 512-byte round trips (Studio, qFlipper and the mobile app decode
+ * any size). */
+static const size_t MAX_DATA_SIZE = 4096;
 
 typedef enum {
     RpcStorageStateIdle = 0,

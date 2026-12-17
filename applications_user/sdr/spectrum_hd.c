@@ -236,6 +236,12 @@ bool spectrum_draw_hd(const SpecModel* m, const char* source_name, const char* m
     if(!hdc_app_surface_begin(&s)) return false;
     const uint16_t bg = hdc_app_mix(s.bg, hdc_app_rgb(0x000000), 60);
     hdc_app_fill(&s, 0, 0, s.w, s.h, bg);
+    /* Below the firmware's HD status bar the surface is shorter than 170:
+     * the graph and waterfall give up the difference, header/footer stay. */
+    int dy = 170 - s.h;
+    if(dy < 0) dy = 0;
+    if(dy > 40) dy = 40;
+    const int foot_y = FOOT_Y - dy;
 
     /* header */
     hdc_app_fill(&s, 0, 0, s.w, HEAD_H, s.panel);
@@ -251,14 +257,14 @@ bool spectrum_draw_hd(const SpecModel* m, const char* source_name, const char* m
     if(info[0]) hdc_app_text(&s, HdcAppFontMono, s.w - 6 - iw, 3, info, s.accent, 0);
 
     /* footer */
-    hdc_app_fill(&s, 0, FOOT_Y, s.w, s.h - FOOT_Y, s.panel);
+    hdc_app_fill(&s, 0, foot_y, s.w, s.h - foot_y, s.panel);
 
     if(m->status[0] || m->sweeps == 0) {
         const char* text = m->status[0] ? m->status : "Messe ...";
         const int tw = hdc_app_text_width(HdcAppFontBody, text);
-        hdc_app_text(&s, HdcAppFontBody, (s.w - tw) / 2, 70, text, s.text, s.w - 20);
+        hdc_app_text(&s, HdcAppFontBody, (s.w - tw) / 2, 70 - dy / 2, text, s.text, s.w - 20);
         if(m->status[0]) {
-            hdc_app_text(&s, HdcAppFontSmall, 8, FOOT_Y + 1, "Zurück: Menü", s.text_dim, 0);
+            hdc_app_text(&s, HdcAppFontSmall, 8, foot_y + 1, "Zurück: Menü", s.text_dim, 0);
         }
         hdc_app_surface_end();
         return true;
@@ -267,23 +273,25 @@ bool spectrum_draw_hd(const SpecModel* m, const char* source_name, const char* m
     switch(m->mode) {
     case DisplaySpectrum:
     case DisplayPeak:
-        draw_graph(&s, m, 25, 136, m->mode == DisplayPeak);
-        draw_freq_axis(&s, m, 138);
-        draw_marker(&s, m, 25, 136, true);
+        draw_graph(&s, m, 25, 136 - dy, m->mode == DisplayPeak);
+        draw_freq_axis(&s, m, 138 - dy);
+        draw_marker(&s, m, 25, 136 - dy, true);
         break;
-    case DisplayWaterfall:
-        draw_waterfall(&s, m, 24, WF_ROWS, 2);
-        draw_freq_axis(&s, m, 136);
-        draw_marker(&s, m, 24, 24 + WF_ROWS * 2, false);
+    case DisplayWaterfall: {
+        const int rows = WF_ROWS - (dy + 1) / 2;
+        draw_waterfall(&s, m, 24, rows, 2);
+        draw_freq_axis(&s, m, 24 + rows * 2);
+        draw_marker(&s, m, 24, 24 + rows * 2, false);
         hdc_app_text(&s, HdcAppFontTiny, 2, 22, "neu", s.text_dim, 0);
         break;
+    }
     case DisplaySplit:
     default:
-        draw_graph(&s, m, 24, 92, false);
-        draw_freq_axis(&s, m, 94);
-        draw_waterfall(&s, m, 107, 44, 1);
-        draw_marker(&s, m, 24, 151, true);
-        hdc_app_text(&s, HdcAppFontTiny, 4, 105, "0s", s.text_dim, 0);
+        draw_graph(&s, m, 24, 92 - dy / 2, false);
+        draw_freq_axis(&s, m, 94 - dy / 2);
+        draw_waterfall(&s, m, 107 - dy / 2, 44 - (dy + 1) / 2, 1);
+        draw_marker(&s, m, 24, 151 - dy, true);
+        hdc_app_text(&s, HdcAppFontTiny, 4, 105 - dy / 2, "0s", s.text_dim, 0);
         break;
     }
 
@@ -297,11 +305,11 @@ bool spectrum_draw_hd(const SpecModel* m, const char* source_name, const char* m
         snprintf(line, sizeof(line), "%s  %d%s", freq, (int)lv, m->win.unit);
     else
         snprintf(line, sizeof(line), "%s  %d %s", freq, (int)hd_lroundf(lv), m->win.unit);
-    hdc_app_text(&s, HdcAppFontMono, 8, FOOT_Y + 3, line, s.text, 0);
+    hdc_app_text(&s, HdcAppFontMono, 8, foot_y + 3, line, s.text, 0);
     const char* mn = hd_mode_names[m->mode];
     const int mw = hdc_app_text_width(HdcAppFontSmall, mn) + 14;
-    hdc_app_fill_round(&s, s.w - mw - 4, FOOT_Y + 2, mw, 15, 5, s.accent);
-    hdc_app_text(&s, HdcAppFontSmall, s.w - mw + 3, FOOT_Y + 1, mn, s.on_accent, 0);
+    hdc_app_fill_round(&s, s.w - mw - 4, foot_y + 2, mw, 15, 5, s.accent);
+    hdc_app_text(&s, HdcAppFontSmall, s.w - mw + 3, foot_y + 1, mn, s.on_accent, 0);
 
     hdc_app_surface_end();
     return true;

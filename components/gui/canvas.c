@@ -206,6 +206,7 @@ void canvas_commit(Canvas* canvas) {
         }
         furi_hal_display_hd_set_sprites(out, n);
         hdc_app_theme_commit();
+        furi_hal_display_hd_set_opaque(hdc_accent_mask());
         furi_hal_display_commit_hd(hdc_coverage(), buf);
     } else {
         furi_hal_display_commit(buf, buf_size);

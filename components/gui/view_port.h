@@ -83,6 +83,20 @@ uint8_t view_port_get_height(const ViewPort* view_port);
 void view_port_set_statusbar_icon(ViewPort* view_port, ViewPortStatusBarIcon icon);
 ViewPortStatusBarIcon view_port_get_statusbar_icon(const ViewPort* view_port);
 
+/** What a status bar view port stands for in the HD status bar, which draws
+ *  its own icons instead of calling the view port. Tagged view ports
+ *  (view_port_set_statusbar_icon) are recognised without this. */
+typedef enum {
+    ViewPortHdStatusNone,
+    ViewPortHdStatusSd, /* state: 0 mounted, 1 error */
+    ViewPortHdStatusBt, /* state: 0 hidden, 1 on, 2 connected */
+    ViewPortHdStatusWifi,
+    ViewPortHdStatusRpc,
+} ViewPortHdStatus;
+
+void view_port_set_hd_status(ViewPort* view_port, ViewPortHdStatus kind, uint8_t state);
+ViewPortHdStatus view_port_get_hd_status(const ViewPort* view_port, uint8_t* state);
+
 /** Enable or disable view_port rendering.
  *
  * @param      view_port  ViewPort instance

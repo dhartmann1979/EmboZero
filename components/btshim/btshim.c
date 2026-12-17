@@ -446,6 +446,21 @@ static void bt_statusbar_update(Bt* bt) {
         active_icon_width += icon_get_width(&I_Bluetooth_Connected_16x8);
     }
 
+    /* HD status bar: Bluetooth symbol, blue while a device is connected */
+    uint8_t hd_state = 0;
+    if(momentum_settings_statusbar_icon_visible(ViewPortStatusBarIconBluetooth)) {
+        if(bt->status == BtStatusConnected) {
+            hd_state = 2;
+        } else if(bt->status == BtStatusAdvertising) {
+            hd_state = 1;
+        }
+    }
+    if(!hd_state && bt->beacon_active &&
+       momentum_settings_statusbar_icon_visible(ViewPortStatusBarIconBleBeacon)) {
+        hd_state = 1;
+    }
+    view_port_set_hd_status(bt->statusbar_view_port, ViewPortHdStatusBt, hd_state);
+
     if(active_icon_width > 0) {
         view_port_set_width(bt->statusbar_view_port, active_icon_width);
         view_port_enabled_set(bt->statusbar_view_port, true);

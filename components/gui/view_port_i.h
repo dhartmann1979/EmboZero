@@ -23,6 +23,10 @@ struct ViewPort {
 
     ViewPortInputCallback input_callback;
     void* input_callback_context;
+
+    /* What this status bar view port shows, for the HD status bar. */
+    uint8_t hd_kind; /* ViewPortHdStatus */
+    uint8_t hd_state;
 };
 
 /** Set GUI reference.

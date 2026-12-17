@@ -60,7 +60,7 @@ static void momentum_settings_sanitize(MomentumSettings* settings) {
     if(settings->cycle_anims < MOMENTUM_CYCLE_ANIMS_OFF || settings->cycle_anims > 86400) {
         settings->cycle_anims = MOMENTUM_CYCLE_ANIMS_META;
     }
-    settings->statusbar_hidden &= (1UL << ViewPortStatusBarIconCount) - 1;
+    settings->statusbar_hidden &= ((1UL << ViewPortStatusBarIconCount) - 1) | MOMENTUM_HD_STATUSBAR_OFF;
     settings->statusbar_hidden &= ~(1UL << ViewPortStatusBarIconNone);
 }
 
@@ -231,6 +231,23 @@ void momentum_settings_set_statusbar_icon_visible(ViewPortStatusBarIcon icon, bo
         momentum_settings.statusbar_hidden &= ~(1UL << icon);
     } else {
         momentum_settings.statusbar_hidden |= (1UL << icon);
+    }
+    FURI_CRITICAL_EXIT();
+}
+
+bool momentum_settings_get_hd_statusbar(void) {
+    FURI_CRITICAL_ENTER();
+    const bool on = !(momentum_settings.statusbar_hidden & MOMENTUM_HD_STATUSBAR_OFF);
+    FURI_CRITICAL_EXIT();
+    return on;
+}
+
+void momentum_settings_set_hd_statusbar(bool on) {
+    FURI_CRITICAL_ENTER();
+    if(on) {
+        momentum_settings.statusbar_hidden &= ~MOMENTUM_HD_STATUSBAR_OFF;
+    } else {
+        momentum_settings.statusbar_hidden |= MOMENTUM_HD_STATUSBAR_OFF;
     }
     FURI_CRITICAL_EXIT();
 }

@@ -222,3 +222,19 @@ size_t furi_hal_display_mirror_take(uint8_t* out, size_t cap) {
     (void)cap;
     return 0;
 }
+
+void furi_hal_display_topbar_set(const uint16_t* px, uint16_t h) {
+    (void)px;
+    (void)h;
+}
+
+void furi_hal_display_topbar_invalidate(void) {
+}
+
+uint16_t furi_hal_display_topbar_height(void) {
+    return 0;
+}
+
+void furi_hal_display_hd_set_opaque(const uint8_t* mask) {
+    (void)mask;
+}

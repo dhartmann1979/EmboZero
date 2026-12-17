@@ -99,6 +99,8 @@ ViewPort* view_port_alloc(void) {
     view_port->orientation = ViewPortOrientationHorizontal;
     view_port->is_enabled = true;
     view_port->statusbar_icon = ViewPortStatusBarIconNone;
+    view_port->hd_kind = ViewPortHdStatusNone;
+    view_port->hd_state = 0;
     view_port->mutex = furi_mutex_alloc(FuriMutexTypeRecursive);
     if(!view_port->mutex) {
         free(view_port);
@@ -279,4 +281,38 @@ ViewPortOrientation view_port_get_orientation(const ViewPort* view_port) {
     ViewPortOrientation orientation = view_port->orientation;
     furi_mutex_release(view_port->mutex);
     return orientation;
+}
+
+void view_port_set_hd_status(ViewPort* view_port, ViewPortHdStatus kind, uint8_t state) {
+    furi_check(view_port);
+    furi_check(furi_mutex_acquire(view_port->mutex, FuriWaitForever) == FuriStatusOk);
+    const bool changed = view_port->hd_kind != kind || view_port->hd_state != state;
+    view_port->hd_kind = (uint8_t)kind;
+    view_port->hd_state = state;
+    furi_check(furi_mutex_release(view_port->mutex) == FuriStatusOk);
+    if(changed) view_port_update(view_port);
+}
+
+ViewPortHdStatus view_port_get_hd_status(const ViewPort* view_port, uint8_t* state) {
+    furi_check(view_port);
+    furi_check(furi_mutex_acquire(view_port->mutex, FuriWaitForever) == FuriStatusOk);
+    ViewPortHdStatus kind = (ViewPortHdStatus)view_port->hd_kind;
+    if(kind == ViewPortHdStatusNone) {
+        switch(view_port->statusbar_icon) {
+        case ViewPortStatusBarIconSdCard:
+            kind = ViewPortHdStatusSd;
+            break;
+        case ViewPortStatusBarIconWifi:
+            kind = ViewPortHdStatusWifi;
+            break;
+        case ViewPortStatusBarIconRpc:
+            kind = ViewPortHdStatusRpc;
+            break;
+        default:
+            break;
+        }
+    }
+    if(state) *state = view_port->hd_state;
+    furi_check(furi_mutex_release(view_port->mutex) == FuriStatusOk);
+    return kind;
 }

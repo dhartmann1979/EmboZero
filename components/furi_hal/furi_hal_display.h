@@ -117,6 +117,9 @@ void furi_hal_display_hd_set_sprites(const FuriHalDisplayHdSprite* sprites, size
  *  lines use `ink`, pixels whose accent mask byte is set use `accent`, and a
  *  thin accent bar fills the left margin. Colours are byte-swapped RGB565.
  *  `mask` is HD-sized (hdc_accent_mask) and may be NULL. */
+/** Opaque mask of the next HD frame (byte per pixel, bit 1 = opaque): on a
+ *  colour backdrop those pixels show the field colour (popups, dialogs). */
+void furi_hal_display_hd_set_opaque(const uint8_t* mask);
 void furi_hal_display_hd_set_theme(const uint8_t* mask, bool on, uint16_t ink, uint16_t accent);
 
 /** Remote view: keep a full copy of what the panel shows (RGB565, 320x170)
@@ -177,6 +180,16 @@ void furi_hal_display_backdrop_request(void);
 
 /** True if a view already requested the backdrop for the coming commit. */
 bool furi_hal_display_backdrop_is_requested(void);
+
+/** Native top bar (HD status bar): a strip of `h` rows x h_res pixels,
+ * byte-swapped RGB565, owned by the caller and kept valid while shown. The
+ * 128x64 UI then sits below it (all scale modes). h = 0 removes the bar.
+ * Takes effect at the next commit (GUI thread). */
+void furi_hal_display_topbar_set(const uint16_t* px, uint16_t h);
+/** The strip changed: send it again with the next commit. */
+void furi_hal_display_topbar_invalidate(void);
+/** Rows the top bar takes (the requested value, for drawing the coming frame). */
+uint16_t furi_hal_display_topbar_height(void);
 
 #ifdef __cplusplus
 }

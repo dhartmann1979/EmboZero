@@ -16,18 +16,22 @@ def classic(name):
 def hd(name): return np.array(Image.open(name+'_hd.pgm')).astype(float)/255
 import os
 SPR=os.environ.get('SPRITES','sprites')
+OY=int(os.environ.get('OY','7'))
+BAR=os.environ.get('BAR')  # PNG of the HD status bar strip, pasted on top
 def render(a,name=None):
     b=bg()
     if name and os.path.exists(name+'_sprites.txt'):
         for line in open(name+'_sprites.txt'):
             n,x,y=line.split(); x=int(x); y=int(y)
             sp=np.asarray(Image.open(f'{SPR}/{n}.png')).astype(float)
-            X=round(4+x*2.4375); Y=round(7+y*2.4375); h,w=sp.shape[:2]
+            X=round(4+x*2.4375); Y=round(OY+y*2.4375); h,w=sp.shape[:2]
             h=min(h,170-Y); w=min(w,320-X)
             al=sp[:h,:w,3:4]/255
             b[Y:Y+h,X:X+w]=b[Y:Y+h,X:X+w]*(1-al)+sp[:h,:w,:3]*al
     out=b+(INK-b)*a[:,:,None]
-    return Image.fromarray(np.clip(out+0.5,0,255).astype(np.uint8))
+    im=Image.fromarray(np.clip(out+0.5,0,255).astype(np.uint8))
+    if BAR: im.paste(Image.open(BAR).convert('RGB'),(0,0))
+    return im
 if __name__=='__main__':
     n=sys.argv[1]
     render(classic(n)).save(n+'_classic.png'); render(hd(n),n).save(n+'_hdr.png')

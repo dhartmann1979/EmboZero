@@ -5,6 +5,7 @@
  * STM32-only features removed: LCD contrast, LCD inversion, LED brightness,
  * RGB backlight. Everything else kept as close to the original as possible.
  */
+#include <momentum_settings.h>
 #include <furi.h>
 #include <furi_hal_rtc.h>
 #include <furi_hal_light.h>
@@ -566,6 +567,14 @@ static void ui_menu_style_changed(VariableItem* item) {
     variable_item_set_current_value_text(item, ui_menu_style_text[index]);
     notification_set_ui_native_menus(app->notification, index == 1);
 }
+const char* const ui_status_bar_text[2] = {"Classic", "HD (fixed)"};
+
+static void ui_status_bar_changed(VariableItem* item) {
+    uint8_t index = variable_item_get_current_value_index(item);
+    variable_item_set_current_value_text(item, ui_status_bar_text[index]);
+    momentum_settings_set_hd_statusbar(index == 1);
+    momentum_settings_save();
+}
 // --- UI COLOR END ---
 
 static uint32_t notification_app_settings_exit(void* context) {
@@ -639,6 +648,14 @@ static NotificationAppSettings* alloc_settings(void) {
         value_index = app->notification->ui_native_menus ? 1 : 0;
         variable_item_set_current_value_index(item, value_index);
         variable_item_set_current_value_text(item, ui_menu_style_text[value_index]);
+
+        /* Status bar: native HD strip that stays on top of every screen, or
+         * the classic 128x64 status bar (hidden by full-screen apps). */
+        item = variable_item_list_add(
+            app->variable_item_list, "Status Bar", 2, ui_status_bar_changed, app);
+        value_index = momentum_settings_get_hd_statusbar() ? 1 : 0;
+        variable_item_set_current_value_index(item, value_index);
+        variable_item_set_current_value_text(item, ui_status_bar_text[value_index]);
     }
 
     /* WS2812 ring controls — only added when the board actually has a ring

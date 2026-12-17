@@ -25,6 +25,7 @@ typedef struct {
 
 #define NUI_LIST_HEADER_H 24
 #define NUI_LIST_ROW_H    36
+#define NUI_LIST_ROW_H_COMPACT 33
 /** Rows that fit below the header on a surface of the given height. */
 size_t nui_list_visible_rows(int surface_h, bool has_title);
 /** Keep `selected` visible: returns the new `first`. */

@@ -280,6 +280,64 @@ def write_pet_c(path, names):
 
 SPRITES.update(PET_SPRITES)
 
+
+# ---- remaining dolphin pictures (17.12.2026): passport moods, power off, "move the device" ----
+def star(c, x, y, r=5, col=hexc('ffd23a')):
+    pts = []
+    for k in range(10):
+        a = -math.pi / 2 + k * math.pi / 5
+        rr = r if k % 2 == 0 else r * 0.45
+        pts.append((x + rr * math.cos(a), y + rr * math.sin(a)))
+    c.fill('poly', pts, col, mix(col, (0, 0, 0), 0.25), mix(col, (255, 255, 255), 0.4), OL, 0.8)
+
+def _passport(c, mood, level):
+    # 46x49 mono -> 112 x 119 panel px; Embo's head and shoulders, stars for the level
+    place(c, 2, 6, 0.74)
+    if mood == 'happy':
+        raccoon(c, 76, 0, look=(0.2, -0.2), mouth=1, arms='wave', cheeks=1, notail=True, wavep=0.4)
+    elif mood == 'okay':
+        raccoon(c, 76, 0, look=(0.4, 0.1), mouth=0, arms='hold', notail=True)
+    else:
+        raccoon(c, 76, 0, look=(-0.3, 0.8), brow=2, mouth=0, ear=(-6, -6), headdy=5, notail=True)
+    reset(c)
+    for k in range(level):
+        star(c, 96, 14 + k * 15, 5.5 if mood != 'bad' else 4.5, hexc('ffd23a') if mood != 'bad' else hexc('b8b0a4'))
+    if mood == 'bad':
+        c.fill('ell', (40, 66, 2.2, 3.4), hexc('8ad0ff'), None, hexc('d8f2ff'), None)
+
+def _pp(mood, level):
+    def draw(c):
+        _passport(c, mood, level)
+    return draw
+
+def sp_cry(c):  # 49x54 -> 119 x 132: power off, Embo waves goodbye with a tear
+    place(c, 4, 8, 0.8)
+    raccoon(c, 76, 0, look=(-0.2, 0.6), brow=2, mouth=0, arms='wave', ear=(-5, -5), headdy=4, notail=True, wavep=0.6)
+    reset(c)
+    c.fill('ell', (48, 72, 2.4, 3.8), hexc('8ad0ff'), None, hexc('d8f2ff'), None)
+
+def sp_move(c):  # 26x39 -> 63 x 95: the T-Embed upright with motion arcs
+    c.ox = 0; c.oy = 0; c.sc = 1
+    # device drawn rotated: tembed() is landscape, so draw a portrait body by hand
+    c.fill('blob', [[(18, 10), (45, 10), (45, 10), (45, 10)], [(45, 10), (52, 10), (52, 84), (45, 84)],
+                    [(45, 84), (18, 84), (18, 84), (18, 84)], [(18, 84), (11, 84), (11, 10), (18, 10)]],
+           hexc('24252b'), hexc('101014'), hexc('4a4c55'), OL, 1.0)
+    c.fill('poly', [(16, 16), (47, 16), (47, 48), (16, 48)], ORANGE, ORANGE_S, ORANGE_L, hexc('0c0c0e'), 0.6)
+    c.fill('ell', (31.5, 66, 9, 9), hexc('3a3c44'), hexc('1c1d22'), hexc('6a6d78'), OL, 1.0)
+    c.fill('ell', (31.5, 66, 3, 3), hexc('15161b'), None, None, None)
+    for k, r in enumerate((6, 11)):
+        c.stroke([(3 - k * 2, 30 - r), (0 - k * 3, 32), (3 - k * 2, 34 + r)], 1.8, ORANGE_L, curve=True)
+        c.stroke([(60 + k * 2, 30 - r), (63 + k * 3, 32), (60 + k * 2, 34 + r)], 1.8, ORANGE_L, curve=True)
+
+EXTRA_SPRITES = {
+    'dolph_cry_49x54': (sp_cry, 49, 54),
+    'Move_flipper_26x39': (sp_move, 26, 39),
+}
+for _m in ('happy', 'okay', 'bad'):
+    for _l in (1, 2, 3):
+        EXTRA_SPRITES['passport_%s%d_46x49' % (_m, _l)] = (_pp(_m, _l), 46, 49)
+SPRITES.update(EXTRA_SPRITES)
+
 def render(name):
     fn, w, h = SPRITES[name]
     im = matte(fn, round(w * S), round(h * S))

@@ -14,6 +14,8 @@ static NuiSurface nui_surface;
  * only the selection bar, then sends just the changed rows/columns. */
 static uint16_t* nui_prev = NULL;
 static bool nui_prev_valid = false;
+/* Rows taken by the HD status bar above the surface (furi_hal_display_topbar). */
+static uint16_t nui_top = 0;
 
 void nui_screen_set_enabled(bool enabled) {
     nui_enabled = enabled;
@@ -29,13 +31,22 @@ NuiSurface* nui_screen_begin(NuiTheme* theme) {
     if(w <= 128) return NULL; /* mono OLED boards: classic UI only */
     uint16_t* px = furi_hal_display_backdrop_get();
     if(!px) return NULL;
-    nui_surface.px = px;
+    /* The status bar stays on top: native screens get the area below it. */
+    uint16_t top = furi_hal_display_topbar_height();
+    if(top >= h / 2) top = 0;
+    if(top != nui_top) {
+        nui_top = top;
+        nui_prev_valid = false;
+    }
+    nui_surface.px = px + (size_t)top * w;
     nui_surface.w = (int16_t)w;
-    nui_surface.h = (int16_t)h;
+    nui_surface.h = (int16_t)(h - top);
     nui_surface.stride = (int16_t)w;
+    px = nui_surface.px;
+    const uint16_t hh = (uint16_t)(h - top);
     /* Another backdrop user (Embo animations) may have painted since our last
      * frame; then the panel no longer shows nui_prev and a full frame is due. */
-    if(nui_prev_valid && memcmp(px, nui_prev, (size_t)w * h * sizeof(uint16_t)) != 0) {
+    if(nui_prev_valid && memcmp(px, nui_prev, (size_t)w * hh * sizeof(uint16_t)) != 0) {
         nui_prev_valid = false;
     }
     /* fg_color is the field, bg_color the ink (see furi_hal_display.c). */
@@ -52,7 +63,8 @@ NuiSurface* nui_screen_begin(NuiTheme* theme) {
 
 void nui_screen_end(void) {
     const int w = nui_surface.w, h = nui_surface.h;
-    const size_t bytes = (size_t)w * h * sizeof(uint16_t);
+    /* full panel size, so a later frame without the status bar still fits */
+    const size_t bytes = (size_t)w * furi_hal_display_get_v_res() * sizeof(uint16_t);
     if(!nui_prev) nui_prev = heap_caps_malloc(bytes, MALLOC_CAP_SPIRAM);
     int x0 = 0, y0 = 0, x1 = w, y1 = h;
     if(nui_prev && nui_prev_valid) {
@@ -71,7 +83,7 @@ void nui_screen_end(void) {
         }
     }
     if(x1 > x0 && y1 > y0) {
-        furi_hal_display_backdrop_mark_dirty(x0, y0, x1, y1);
+        furi_hal_display_backdrop_mark_dirty(x0, y0 + nui_top, x1, y1 + nui_top);
         if(nui_prev) {
             for(int y = y0; y < y1; y++) {
                 memcpy(&nui_prev[y * w], &nui_surface.px[y * nui_surface.stride], (size_t)w * sizeof(uint16_t));

@@ -1,8 +1,14 @@
 #include "nui_list.h"
 
+/* Below the HD status bar the surface is 156 px high: rows get a little
+ * tighter so a titled list still shows four entries. */
+static int nui_list_row_h(int surface_h) {
+    return surface_h >= 170 ? NUI_LIST_ROW_H : NUI_LIST_ROW_H_COMPACT;
+}
+
 size_t nui_list_visible_rows(int surface_h, bool has_title) {
     const int h = surface_h - (has_title ? NUI_LIST_HEADER_H : 6);
-    const int rows = h / NUI_LIST_ROW_H;
+    const int rows = h / nui_list_row_h(surface_h);
     return rows < 1 ? 1 : (size_t)rows;
 }
 
@@ -36,23 +42,25 @@ void nui_list_draw(NuiSurface* s, const NuiTheme* t, const NuiList* list) {
         y = NUI_LIST_HEADER_H;
     }
     const size_t visible = nui_list_visible_rows(s->h, list->title != NULL);
+    const int row_h = nui_list_row_h(s->h);
+    const int d = row_h < NUI_LIST_ROW_H ? 1 : 0; /* compact rows: content 1-2 px up */
     const int right = s->w - 14; /* room for the scrollbar */
     for(size_t r = 0; r < visible && list->first + r < list->count; r++) {
         const size_t idx = list->first + r;
         const NuiListItem* it = &list->items[idx - list->items_offset];
         const bool sel = idx == list->selected;
-        const int ry = y + (int)r * NUI_LIST_ROW_H;
+        const int ry = y + (int)r * row_h;
         if(it->separator) {
-            nui_fill_rect(s, 18, ry + NUI_LIST_ROW_H / 2 - 2, right - 30, 1, t->panel);
+            nui_fill_rect(s, 18, ry + row_h / 2 - 2, right - 30, 1, t->panel);
             continue;
         }
-        if(sel) nui_fill_round_rect(s, 6, ry, right - 6, NUI_LIST_ROW_H - 4, 12, t->accent);
+        if(sel) nui_fill_round_rect(s, 6, ry, right - 6, row_h - 4, 12, t->accent);
         const uint16_t fg = sel ? t->on_accent : (it->locked ? t->text_dim : t->text);
         int tx = 18;
         if(it->icon) {
             const NuiIconEntry* e = nui_icon_find(it->icon, 26);
             if(e) {
-                nui_icon_draw(s, e, 14, ry + 3, sel, sel ? t->on_accent : t->accent);
+                nui_icon_draw(s, e, 14, ry + 3 - d, sel, sel ? t->on_accent : t->accent);
                 tx = 50;
             }
         }
@@ -63,22 +71,22 @@ void nui_list_draw(NuiSurface* s, const NuiTheme* t, const NuiList* list) {
             if(value_w > (right - tx) / 2) value_w = (right - tx) / 2;
             int vx = right - 10 - value_w;
             if(arrows) {
-                nui_text(s, &nui_font_body, vx, ry + 8, "\xE2\x80\xB9", fg, 0); /* ‹ */
-                nui_text(s, &nui_font_body, vx + 12, ry + 8, it->value, fg, value_w - 26);
-                nui_text(s, &nui_font_body, right - 18, ry + 8, "\xE2\x80\xBA", fg, 0); /* › */
+                nui_text(s, &nui_font_body, vx, ry + 8 - 2 * d, "\xE2\x80\xB9", fg, 0); /* ‹ */
+                nui_text(s, &nui_font_body, vx + 12, ry + 8 - 2 * d, it->value, fg, value_w - 26);
+                nui_text(s, &nui_font_body, right - 18, ry + 8 - 2 * d, "\xE2\x80\xBA", fg, 0); /* › */
             } else {
-                nui_text(s, &nui_font_body, vx, ry + 8, it->value, sel ? fg : t->text_dim, value_w);
+                nui_text(s, &nui_font_body, vx, ry + 8 - 2 * d, it->value, sel ? fg : t->text_dim, value_w);
             }
             value_w += 14;
         } else if(sel) {
-            nui_text(s, &nui_font_title, right - 22, ry + 5, "\xE2\x80\xBA", fg, 0);
+            nui_text(s, &nui_font_title, right - 22, ry + 5 - 2 * d, "\xE2\x80\xBA", fg, 0);
             value_w = 24;
         }
-        nui_text(s, &nui_font_title, tx, ry + 5, it->label, fg, right - 10 - tx - value_w);
+        nui_text(s, &nui_font_title, tx, ry + 5 - 2 * d, it->label, fg, right - 10 - tx - value_w);
     }
     /* scrollbar */
     if(list->count > visible) {
-        const int track_y = y + 2, track_h = (int)visible * NUI_LIST_ROW_H - 8;
+        const int track_y = y + 2, track_h = (int)visible * row_h - 8;
         nui_fill_round_rect(s, s->w - 8, track_y, 3, track_h, 1, t->panel);
         int th = track_h * (int)visible / (int)list->count;
         if(th < 10) th = 10;

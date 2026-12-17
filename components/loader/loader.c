@@ -5,6 +5,8 @@
 #include <flipper_application/api_hashtable/api_hashtable.h>
 #include <storage/storage.h>
 #include <toolbox/path.h>
+#include <hdc_app.h>
+#include <hdc_statusbar.h>
 
 extern const ElfApiInterface* const firmware_api_interface;
 
@@ -244,6 +246,9 @@ static void loader_start_internal_app(
         furi_thread_alloc_ex(app->name, app->stack_size, app->app, loader->app.args);
 
     furi_thread_set_appid(loader->app.thread, app->appid);
+    /* App look (accent colour) and the name in the HD status bar */
+    hdc_app_theme_begin(app->appid, NULL);
+    hdc_statusbar_set_title(app->name);
     furi_thread_set_state_context(loader->app.thread, loader);
     furi_thread_set_state_callback(loader->app.thread, loader_thread_state_callback);
 
@@ -338,6 +343,12 @@ static LoaderStatus loader_start_external_fap(
         FuriString* app_name = furi_string_alloc();
         path_extract_filename_no_ext(path, app_name);
         furi_thread_set_appid(thread, furi_string_get_cstr(app_name));
+        hdc_app_theme_begin(furi_string_get_cstr(app_name), path);
+        {
+            const FlipperApplicationManifest* manifest = flipper_application_get_manifest(app);
+            hdc_statusbar_set_title(
+                manifest && manifest->name[0] ? manifest->name : furi_string_get_cstr(app_name));
+        }
         furi_string_free(app_name);
 
         loader->app.thread = thread;
@@ -491,6 +502,8 @@ static void loader_do_app_closed(Loader* loader) {
     furi_assert(loader->app.thread);
 
     furi_thread_join(loader->app.thread);
+    hdc_app_theme_end();
+    hdc_statusbar_set_title(NULL);
     FURI_LOG_I(
         TAG, "App returned: %li", furi_thread_get_return_code(loader->app.thread));
 

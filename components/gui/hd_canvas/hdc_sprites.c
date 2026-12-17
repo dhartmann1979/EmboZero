@@ -43,6 +43,17 @@ static HdsEntry entries[] = {
     E(RFIDDolphinSend_97x61),
     E(Scanning_123x52),
     E(iButtonDolphinVerySuccess_92x55),
+    E(dolph_cry_49x54),
+    E(Move_flipper_26x39),
+    E(passport_happy1_46x49),
+    E(passport_happy2_46x49),
+    E(passport_happy3_46x49),
+    E(passport_okay1_46x49),
+    E(passport_okay2_46x49),
+    E(passport_okay3_46x49),
+    E(passport_bad1_46x49),
+    E(passport_bad2_46x49),
+    E(passport_bad3_46x49),
 };
 #undef E
 #define N_ENTRIES (sizeof(entries) / sizeof(entries[0]))

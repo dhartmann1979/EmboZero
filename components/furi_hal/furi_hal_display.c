@@ -82,6 +82,15 @@ static size_t scaled_w = SCALED_WIDTH;
 static size_t scaled_h = SCALED_HEIGHT;
 static size_t margin_x = (LCD_H_RES - SCALED_WIDTH) / 2;
 static size_t margin_y = (LCD_V_RES - SCALED_HEIGHT) / 2;
+
+/* Native top bar (HD status bar, see furi_hal_display_topbar_set). The UI area
+ * starts below it; every commit path leaves rows [0, topbar_h) alone and the
+ * strip is sent on its own when it changed. */
+static const uint16_t* volatile topbar_px_pending = NULL;
+static volatile uint16_t topbar_h_pending = 0;
+static const uint16_t* topbar_px = NULL;
+static size_t topbar_h = 0;
+static volatile bool topbar_dirty = false;
 #define MARGIN_X margin_x
 #define MARGIN_Y margin_y
 
@@ -204,6 +213,7 @@ bool furi_hal_display_draw_rgb565(
      * margins and the UI looked inset/smaller. */
     margin_painted = false;
     fb_shadow_valid = false;
+    if(y < topbar_h) topbar_dirty = true;
 
     return result == ESP_OK && drained;
 }
@@ -250,7 +260,8 @@ static void furi_hal_display_init_scale_lut(void) {
         scaled_h = SCALED_HEIGHT;
     }
     margin_x = (LCD_H_RES - scaled_w) / 2;
-    margin_y = (LCD_V_RES - scaled_h) / 2;
+    const size_t avail = LCD_V_RES > topbar_h ? LCD_V_RES - topbar_h : 0;
+    margin_y = scaled_h <= avail ? topbar_h + (avail - scaled_h) / 2 : (LCD_V_RES - scaled_h) / 2;
 
     for(size_t x = 0; x < scaled_w; x++) {
         x_scale_lut[x] = (x * FB_WIDTH) / scaled_w;
@@ -483,6 +494,7 @@ void furi_hal_display_init(void) {
 
     /* Clear entire screen to background (unset pixels = FG) */
     display_fill_color(fg_color);
+    topbar_dirty = true;
 
     ESP_LOGI(TAG, "Display initialized (%dx%d, scaled %dx%d, stripe=%d lines, buf=%d bytes)",
              FB_WIDTH, FB_HEIGHT, SCALED_WIDTH, SCALED_HEIGHT, STRIPE_HEIGHT, (int)stripe_bytes);
@@ -571,7 +583,7 @@ static void display_commit_backdrop(const uint8_t* data) {
     const uint16_t ink = bg_color;
     const bool smooth = (scale_mode == FuriHalDisplayScaleSmooth || scale_mode == FuriHalDisplayScaleHd);
 
-    size_t x0 = 0, x1 = LCD_H_RES, y0 = 0, y1 = LCD_V_RES;
+    size_t x0 = 0, x1 = LCD_H_RES, y0 = topbar_h, y1 = LCD_V_RES;
     const bool full = !backdrop_active || !fb_shadow_valid || fb_shadow_bg != ink;
     if(!full) {
         bool any = false;
@@ -593,6 +605,7 @@ static void display_commit_backdrop(const uint8_t* data) {
             if(bd_y1 > ay1) ay1 = bd_y1;
             any = true;
         }
+        if(ay0 < topbar_h) ay0 = topbar_h;
         if(!any || ax0 >= ax1 || ay0 >= ay1) return;
         x0 = ax0, x1 = ax1, y0 = ay0, y1 = ay1;
     }
@@ -728,6 +741,15 @@ static uint16_t hd_lut_acc[256];
 static uint16_t hd_lut_acc_fg, hd_lut_acc_ink;
 static bool hd_lut_acc_valid = false;
 #define HD_THEME_BAR_W 3
+
+/* Opaque areas of the frame (bit 1 of the HD canvas accent mask): popups and
+ * dialogs drawn over a colour backdrop get the field colour behind them. */
+static const uint8_t* hd_opaque_mask = NULL;
+static bool hd_shadow_masked = false;
+
+void furi_hal_display_hd_set_opaque(const uint8_t* mask) {
+    hd_opaque_mask = mask;
+}
 
 void furi_hal_display_hd_set_theme(const uint8_t* mask, bool on, uint16_t ink, uint16_t accent) {
     hd_theme_on = on;
@@ -869,6 +891,7 @@ bool furi_hal_display_mirror_enable(bool enable) {
     xSemaphoreGive(mirror_lock);
     if(enable) {
         /* make the next commit repaint everything so the mirror is complete */
+        topbar_dirty = true;
         fb_shadow_valid = false;
         hd_shadow_valid = false;
         margin_painted = false;
@@ -908,13 +931,53 @@ bool furi_hal_display_hd_available(void) {
 }
 
 static void display_apply_pending_scale(void) {
-    if(scale_mode_pending != scale_mode) {
+    const uint16_t* bar_px = topbar_px_pending;
+    size_t bar_h = bar_px ? topbar_h_pending : 0;
+    if(bar_h >= LCD_V_RES / 2) bar_h = 0;
+    topbar_px = bar_px;
+    if(scale_mode_pending != scale_mode || bar_h != topbar_h) {
         scale_mode = scale_mode_pending;
+        if(bar_h != topbar_h) topbar_dirty = true;
+        topbar_h = bar_h;
         furi_hal_display_init_scale_lut();
         margin_painted = false;
         fb_shadow_valid = false;
         hd_shadow_valid = false;
+        backdrop_active = false;
     }
+}
+
+/* Send the top bar strip if it changed (GUI thread, from the commits). */
+static void display_topbar_flush(void) {
+    if(!topbar_h || !topbar_px || !topbar_dirty) return;
+    if(topbar_h * LCD_H_RES > (size_t)LCD_H_RES * STRIPE_HEIGHT) return;
+    topbar_dirty = false;
+    memcpy(rgb565_buf, topbar_px, topbar_h * LCD_H_RES * sizeof(uint16_t));
+    if(!furi_hal_spi_bus_lock_timeout(DISPLAY_BUS_LOCK_TIMEOUT_MS)) {
+        topbar_dirty = true; /* bus busy: next frame */
+        return;
+    }
+    furi_hal_display_prepare_flush();
+    display_draw_bitmap(panel_handle, 0, 0, LCD_H_RES, topbar_h, rgb565_buf);
+    furi_hal_display_wait_flush();
+    furi_hal_display_sync();
+    furi_hal_spi_bus_unlock();
+}
+
+void furi_hal_display_topbar_set(const uint16_t* px, uint16_t h) {
+    if(!px) h = 0;
+    if(px != topbar_px_pending || h != topbar_h_pending) topbar_dirty = true;
+    topbar_px_pending = px;
+    topbar_h_pending = h;
+}
+
+void furi_hal_display_topbar_invalidate(void) {
+    topbar_dirty = true;
+}
+
+uint16_t furi_hal_display_topbar_height(void) {
+    if(!topbar_px_pending || topbar_h_pending >= LCD_V_RES / 2) return 0;
+    return topbar_h_pending;
 }
 
 void furi_hal_display_commit_hd(const uint8_t* cov, const uint8_t* mono) {
@@ -924,21 +987,27 @@ void furi_hal_display_commit_hd(const uint8_t* cov, const uint8_t* mono) {
         furi_hal_display_commit(mono, FB_WIDTH * FB_HEIGHT / 8);
         return;
     }
+    display_topbar_flush();
     const size_t W = LCD_H_RES, H = LCD_V_RES;
+    const size_t top = topbar_h; /* rows above belong to the top bar */
     if(!hd_shadow) hd_shadow = heap_caps_malloc(W * H, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
 
     const bool use_bd = backdrop_requested && backdrop_buf;
     backdrop_requested = false;
     const bool theme = hd_theme_on;
     const uint16_t accent = hd_theme_accent;
+    const uint8_t* opaque = hd_opaque_mask;
+    hd_opaque_mask = NULL;
     const uint8_t* mask = theme ? hd_theme_mask : NULL;
+    /* the opaque bits only matter where a backdrop would show through */
+    if(!mask && use_bd) mask = opaque;
     hd_theme_on = false;
     hd_theme_mask = NULL;
     if(mask && !hd_mask_shadow) hd_mask_shadow = heap_caps_malloc(W * H, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
     if(!hd_mask_shadow) mask = NULL;
     const uint16_t field = fg_color, ink = theme ? hd_theme_ink : bg_color;
     if(!use_bd) hd_update_lut(field, ink);
-    if(mask && !use_bd &&
+    if(theme && mask && !use_bd &&
        (!hd_lut_acc_valid || hd_lut_acc_fg != field || hd_lut_acc_ink != accent)) {
         hd_build_lut(hd_lut_acc, field, accent);
         hd_lut_acc_fg = field;
@@ -946,14 +1015,14 @@ void furi_hal_display_commit_hd(const uint8_t* cov, const uint8_t* mono) {
         hd_lut_acc_valid = true;
     }
 
-    size_t x0 = 0, x1 = W, y0 = 0, y1 = H;
+    size_t x0 = 0, x1 = W, y0 = top, y1 = H;
     const bool full = !hd_active || !hd_shadow || !hd_shadow_valid || hd_shadow_fg != field ||
                       hd_shadow_ink != ink || hd_shadow_backdrop != use_bd ||
                       hd_shadow_theme != theme || (theme && hd_shadow_accent != accent) ||
-                      (mask && hd_shadow_theme && !hd_mask_shadow);
+                      (mask != NULL) != hd_shadow_masked;
     if(!full) {
         size_t ax0 = W, ax1 = 0, ay0 = H, ay1 = 0;
-        for(size_t y = 0; y < H; y++) {
+        for(size_t y = top; y < H; y++) {
             const uint8_t* a = &cov[y * W];
             const uint8_t* b = &hd_shadow[y * W];
             const uint8_t* ma = mask ? &mask[y * W] : NULL;
@@ -986,6 +1055,7 @@ void furi_hal_display_commit_hd(const uint8_t* cov, const uint8_t* mono) {
                     hd_spr_union(q, &ax0, &ax1, &ay0, &ay1);
             }
         }
+        if(ay0 < top) ay0 = top;
         if(ax0 >= ax1 || ay0 >= ay1) return; /* nothing changed */
         x0 = ax0, x1 = ax1, y0 = ay0, y1 = ay1;
     }
@@ -1011,15 +1081,18 @@ void furi_hal_display_commit_hd(const uint8_t* cov, const uint8_t* mono) {
                 const uint16_t* src = &backdrop_buf[y * W + x0];
                 for(size_t i = 0; i < win_w; i++) {
                     const int a = c[i];
-                    if(mk && mk[i]) {
-                        dst[i] = a == 0 ? src[i] :
-                                          (a == 255 ? accent : hd_mix(src[i], ar, ag, ab, a));
+                    const uint8_t mv = mk ? mk[i] : 0;
+                    /* opaque (popup, dialog): field colour instead of the backdrop */
+                    const uint16_t base = (mv & 2) ? field : src[i];
+                    if(theme && (mv & 1)) {
+                        dst[i] = a == 0 ? base : (a == 255 ? accent : hd_mix(base, ar, ag, ab, a));
                     } else {
-                        dst[i] = a == 0 ? src[i] : (a == 255 ? ink : hd_mix(src[i], kr, kg, kb, a));
+                        dst[i] = a == 0 ? base : (a == 255 ? ink : hd_mix(base, kr, kg, kb, a));
                     }
                 }
             } else if(mk) {
-                for(size_t i = 0; i < win_w; i++) dst[i] = mk[i] ? hd_lut_acc[c[i]] : hd_lut[c[i]];
+                for(size_t i = 0; i < win_w; i++)
+                    dst[i] = (mk[i] & 1) ? hd_lut_acc[c[i]] : hd_lut[c[i]];
             } else {
                 for(size_t i = 0; i < win_w; i++) dst[i] = hd_lut[c[i]];
             }
@@ -1051,9 +1124,8 @@ void furi_hal_display_commit_hd(const uint8_t* cov, const uint8_t* mono) {
         if(mask) {
             for(size_t y = y0; y < y1; y++)
                 memcpy(&hd_mask_shadow[y * W + x0], &mask[y * W + x0], win_w);
-        } else if(hd_mask_shadow && theme) {
-            hd_shadow_valid = false;
         }
+        hd_shadow_masked = mask != NULL;
         if(use_bd) backdrop_dirty = false;
     } else {
         hd_shadow_valid = false;
@@ -1094,6 +1166,7 @@ void furi_hal_display_commit(const uint8_t* data, uint32_t size) {
     const int64_t commit_start_us = esp_timer_get_time();
 
     display_apply_pending_scale();
+    display_topbar_flush();
     if(hd_active) {
         /* Leaving the HD canvas: the panel shows HD pixels everywhere. */
         hd_active = false;
@@ -1121,9 +1194,11 @@ void furi_hal_display_commit(const uint8_t* data, uint32_t size) {
      * changed. They are static otherwise: the scaled UI never touches them. */
     if(!margin_painted || margin_painted_color != fg_color) {
         bool painted = true;
-        if(MARGIN_Y > 0) {
-            painted = display_paint_rect_unlocked(0, 0, LCD_H_RES, MARGIN_Y, fg_color);
-            painted = painted && display_paint_rect_unlocked(
+        if(MARGIN_Y > topbar_h) {
+            painted = display_paint_rect_unlocked(0, topbar_h, LCD_H_RES, MARGIN_Y - topbar_h, fg_color);
+        }
+        if(painted && MARGIN_Y + scaled_h < LCD_V_RES) {
+            painted = display_paint_rect_unlocked(
                 0, MARGIN_Y + scaled_h,
                 LCD_H_RES, LCD_V_RES - MARGIN_Y - scaled_h, fg_color);
         }

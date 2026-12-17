@@ -46,6 +46,8 @@ void hdc_app_theme_set_rgb(uint32_t rgb);
 bool hdc_app_theme_active(void);
 /** Accent of the running app, byte-swapped RGB565. */
 uint16_t hdc_app_theme_accent(void);
+/** Accent of the running app as RGB888, 0 when no app runs (status bar). */
+uint32_t hdc_app_theme_accent_rgb(void);
 /** Text colour on the given field (byte-swapped RGB565 both). */
 uint16_t hdc_app_theme_ink(uint16_t field);
 

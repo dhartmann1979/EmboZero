@@ -79,6 +79,12 @@ void momentum_settings_set_asset_pack(const char* name);
 bool momentum_settings_statusbar_icon_visible(ViewPortStatusBarIcon icon);
 void momentum_settings_set_statusbar_icon_visible(ViewPortStatusBarIcon icon, bool visible);
 
+/* The HD status bar (colour panels) is on unless this bit is set in
+ * statusbar_hidden; kept there so the settings file layout stays the same. */
+#define MOMENTUM_HD_STATUSBAR_OFF (1UL << 31)
+bool momentum_settings_get_hd_statusbar(void);
+void momentum_settings_set_hd_statusbar(bool on);
+
 #ifdef __cplusplus
 }
 #endif

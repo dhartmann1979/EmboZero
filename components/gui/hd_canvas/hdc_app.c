@@ -27,6 +27,7 @@ static const uint32_t accent_rgb[HdcAppAccentCount] = {
 
 static volatile bool theme_on = false;
 static volatile uint16_t theme_accent = 0;
+static volatile uint32_t theme_rgb = 0;
 
 static uint16_t rgb565_sw(uint32_t rgb) {
     const uint16_t c = (uint16_t)(((rgb >> 8) & 0xF800) | ((rgb >> 5) & 0x07E0) | ((rgb >> 3) & 0x001F));
@@ -120,7 +121,8 @@ HdcAppAccent hdc_app_accent_for(const char* appid, const char* path) {
 }
 
 void hdc_app_theme_begin(const char* appid, const char* path) {
-    theme_accent = rgb565_sw(hdc_app_accent_rgb(hdc_app_accent_for(appid, path)));
+    theme_rgb = hdc_app_accent_rgb(hdc_app_accent_for(appid, path));
+    theme_accent = rgb565_sw(theme_rgb);
     theme_on = true;
 }
 
@@ -129,7 +131,12 @@ void hdc_app_theme_end(void) {
 }
 
 void hdc_app_theme_set_rgb(uint32_t rgb) {
+    theme_rgb = rgb;
     theme_accent = rgb565_sw(rgb);
+}
+
+uint32_t hdc_app_theme_accent_rgb(void) {
+    return theme_on ? theme_rgb : 0;
 }
 
 bool hdc_app_theme_active(void) {

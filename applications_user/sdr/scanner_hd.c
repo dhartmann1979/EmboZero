@@ -48,10 +48,11 @@ static void hd_header(HdcAppSurface* s, const ScanModel* m) {
 }
 
 static void hd_footer(HdcAppSurface* s, const char* left, const char* right) {
-    hdc_app_fill(s, 0, 152, s->w, 18, s->panel);
-    hdc_app_text(s, HdcAppFontSmall, 6, 153, left, s->text_dim, 200);
+    const int fy = s->h - 18;
+    hdc_app_fill(s, 0, fy, s->w, 18, s->panel);
+    hdc_app_text(s, HdcAppFontSmall, 6, fy + 1, left, s->text_dim, 200);
     const int rw = hdc_app_text_width(HdcAppFontSmall, right);
-    hdc_app_text(s, HdcAppFontSmall, s->w - 6 - rw, 153, right, s->accent, 0);
+    hdc_app_text(s, HdcAppFontSmall, s->w - 6 - rw, fy + 1, right, s->accent, 0);
 }
 
 static void hd_list(HdcAppSurface* s, const ScanModel* m) {
@@ -61,7 +62,7 @@ static void hd_list(HdcAppSurface* s, const ScanModel* m) {
     if(m->n == 0) {
         const char* t = "Lausche ...";
         hdc_app_text(
-            s, HdcAppFontTitle, (s->w - hdc_app_text_width(HdcAppFontTitle, t)) / 2, 58, t, s->text, 0);
+            s, HdcAppFontTitle, (s->w - hdc_app_text_width(HdcAppFontTitle, t)) / 2, s->h / 2 - 27, t, s->text, 0);
         char line[40];
         snprintf(
             line,
@@ -71,33 +72,35 @@ static void hd_list(HdcAppSurface* s, const ScanModel* m) {
             scan_hops[m->hop].mod,
             m->rssi);
         hdc_app_text(
-            s, HdcAppFontMono, (s->w - hdc_app_text_width(HdcAppFontMono, line)) / 2, 86, line, s->text_dim, 0);
+            s, HdcAppFontMono, (s->w - hdc_app_text_width(HdcAppFontMono, line)) / 2, s->h / 2 + 1, line, s->text_dim, 0);
         hd_footer(s, m->fixed < 0 ? "Auto-Suche" : "Band fest", "Drehen+Druck: Band");
         return;
     }
+    /* five rows; below the status bar (156 px) they are 3 px tighter */
+    const int pitch = s->h >= 170 ? 25 : 22, bh = pitch - 2;
     for(int r = 0; r < 5 && m->top + r < m->n; r++) {
         const ScanEntry* e = &m->e[m->top + r];
         const bool sel = m->top + r == m->sel;
-        const int y = 25 + r * 25;
+        const int y = 25 + r * pitch;
         const uint16_t c = hdc_app_rgb(kind_color(e->kind));
-        hdc_app_fill_round(s, 4, y, 312, 23, 6, hdc_app_mix(bg, c, sel ? 60 : 22));
+        hdc_app_fill_round(s, 4, y, 312, bh, 6, hdc_app_mix(bg, c, sel ? 60 : 22));
         if(sel) {
             hdc_app_fill(s, 4, y, 312, 1, c);
-            hdc_app_fill(s, 4, y + 22, 312, 1, c);
+            hdc_app_fill(s, 4, y + bh - 1, 312, 1, c);
         }
-        hdc_app_fill_round(s, 4, y, 4, 23, 2, c);
-        hdc_app_text(s, HdcAppFontSmall, 13, y - 1, e->name, s->text, 140);
-        hdc_app_text(s, HdcAppFontTiny, 13, y + 11, e->info, s->text_dim, 172);
+        hdc_app_fill_round(s, 4, y, 4, bh, 2, c);
+        hdc_app_text(s, HdcAppFontSmall, 13, y - 1 - (25 - pitch) / 2, e->name, s->text, 140);
+        hdc_app_text(s, HdcAppFontTiny, 13, y + bh - 11, e->info, s->text_dim, 172);
         char t[16];
         hz_text(t, sizeof(t), e->hz);
         const int fw = hdc_app_text_width(HdcAppFontMono, t);
         hdc_app_text(s, HdcAppFontMono, 206 - fw, y, t, s->text, 0);
         const char* mod = scan_hops[e->hop].mod;
-        hdc_app_text(s, HdcAppFontTiny, 206 - hdc_app_text_width(HdcAppFontTiny, mod), y + 11, mod, s->text_dim, 0);
+        hdc_app_text(s, HdcAppFontTiny, 206 - hdc_app_text_width(HdcAppFontTiny, mod), y + bh - 11, mod, s->text_dim, 0);
         const int lv = (e->rssi + 100) / 12;
         for(int k = 0; k < 5; k++)
             hdc_app_fill(
-                s, 212 + k * 5, y + 17 - k * 2 - 2, 3, 4 + k * 2, k < lv ? c : hdc_app_mix(bg, s->text, 40));
+                s, 212 + k * 5, y + bh - 6 - k * 2 - 2, 3, 4 + k * 2, k < lv ? c : hdc_app_mix(bg, s->text, 40));
         const uint8_t conf = scan_confidence(e);
         if(conf)
             snprintf(t, sizeof(t), "%u%%", conf);
@@ -170,7 +173,7 @@ static void hd_detail(HdcAppSurface* s, const ScanModel* m) {
         const char* nl = strchr(p, '\n');
         p = nl ? nl + 1 : p + strlen(p);
     }
-    while(*p && y < 140) {
+    while(*p && y < s->h - 30) {
         size_t len = strcspn(p, "\n");
         char line[40];
         if(len >= sizeof(line)) len = sizeof(line) - 1;
@@ -181,7 +184,7 @@ static void hd_detail(HdcAppSurface* s, const ScanModel* m) {
         p += strcspn(p, "\n");
         if(*p) p++;
     }
-    hd_pulses(s, e, 196, 38, 116, 108, c);
+    hd_pulses(s, e, 196, 38, 116, s->h - 62, c);
 
     const bool now = m->toast[0] && furi_get_tick() < m->toast_until;
     hd_footer(s, now ? m->toast : "Zurück: Liste", e->sub ? "Lang OK: Speichern" : "");

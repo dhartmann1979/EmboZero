@@ -3,6 +3,7 @@
 #include <assets_icons.h>
 #include <furi_hal_power.h>
 #include <hdc.h>
+#include <hdc_statusbar.h>
 
 #define TAG "GuiSrv"
 
@@ -230,6 +231,51 @@ static void gui_redraw_status_bar(Gui* gui, bool need_attention) {
     }
 }
 
+/* HD status bar: collect what the status bar view ports stand for and let
+ * hdc_statusbar draw its own row of icons. Returns the bar height (0: off). */
+static uint16_t gui_hd_statusbar(Gui* gui) {
+    bool sd = false, sd_error = false, bt = false, bt_connected = false, wifi = false, rpc = false;
+    const GuiLayer layers[] = {GuiLayerStatusBarLeft, GuiLayerStatusBarRight};
+    for(size_t l = 0; l < sizeof(layers) / sizeof(layers[0]); l++) {
+        ViewPortArray_it_t it;
+        ViewPortArray_it(it, gui->layers[layers[l]]);
+        while(!ViewPortArray_end_p(it)) {
+            ViewPort* view_port = *ViewPortArray_ref(it);
+            if(gui_status_bar_view_port_is_shown(view_port)) {
+                uint8_t state = 0;
+                switch(view_port_get_hd_status(view_port, &state)) {
+                case ViewPortHdStatusSd:
+                    sd = state == 0;
+                    sd_error = state != 0;
+                    break;
+                case ViewPortHdStatusBt:
+                    if(state) {
+                        bt = true;
+                        bt_connected = state == 2;
+                    }
+                    break;
+                case ViewPortHdStatusWifi:
+                    wifi = true;
+                    break;
+                case ViewPortHdStatusRpc:
+                    rpc = true;
+                    break;
+                default:
+                    break;
+                }
+            }
+            ViewPortArray_next(it);
+        }
+    }
+    return hdc_statusbar_frame(sd, sd_error, bt, bt_connected, wifi, rpc, gui_is_lockdown(gui));
+}
+
+static void gui_hd_statusbar_timer(void* context) {
+    Gui* gui = context;
+    hdc_statusbar_poll();
+    if(hdc_statusbar_needs_redraw()) gui_update(gui);
+}
+
 static bool gui_redraw_window(Gui* gui) {
     canvas_set_orientation(gui->canvas, CanvasOrientationHorizontal);
     canvas_frame_set(gui->canvas, GUI_WINDOW_X, GUI_WINDOW_Y, GUI_WINDOW_WIDTH, GUI_WINDOW_HEIGHT);
@@ -262,12 +308,18 @@ static void gui_redraw(Gui* gui) {
 
         canvas_reset(gui->canvas);
 
+        /* The HD status bar sits above the 128x64 UI on colour panels and
+         * replaces the mono status bar on every screen, full-screen apps
+         * included. The UI keeps its scale and moves below the bar. */
+        const uint16_t hd_bar = gui_hd_statusbar(gui);
+        hdc_set_geometry(4.0f, hd_bar ? (float)hd_bar : 7.0f, 2.4375f, 2.4375f);
+
         if(gui_is_lockdown(gui)) {
             gui_redraw_desktop(gui);
             bool need_attention =
                 (gui_view_port_find_enabled(gui->layers[GuiLayerWindow]) != 0 ||
                  gui_view_port_find_enabled(gui->layers[GuiLayerFullscreen]) != 0);
-            if(momentum_settings_get_bool(MomentumSettingsBoolLockscreenStatusbar)) {
+            if(!hd_bar && momentum_settings_get_bool(MomentumSettingsBoolLockscreenStatusbar)) {
                 gui_redraw_status_bar(gui, need_attention);
             }
         } else {
@@ -275,7 +327,7 @@ static void gui_redraw(Gui* gui) {
                 if(!gui_redraw_window(gui)) {
                     gui_redraw_desktop(gui);
                 }
-                gui_redraw_status_bar(gui, false);
+                if(!hd_bar) gui_redraw_status_bar(gui, false);
             }
         }
 
@@ -611,6 +663,10 @@ int32_t gui_srv(void* p) {
     Gui* gui = gui_alloc();
 
     furi_record_create(RECORD_GUI, gui);
+
+    /* Clock and battery of the HD status bar */
+    FuriTimer* hd_bar_timer = furi_timer_alloc(gui_hd_statusbar_timer, FuriTimerTypePeriodic, gui);
+    furi_timer_start(hd_bar_timer, 1000);
 
     while(1) {
         uint32_t flags =

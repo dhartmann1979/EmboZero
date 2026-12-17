@@ -22,6 +22,14 @@ static uint8_t* cov = NULL;
  * while text and lines keep the plain ink. */
 static uint8_t* acc = NULL;
 static uint8_t acc_paint = 0;
+/* Bit 1 of the accent mask: "opaque". A white (clear) box or rounded box
+ * drawn by a view (popup, dialog, speech bubble) covers what lies under the
+ * UI: on screens with a colour backdrop (native lists, Embo animations) the
+ * display paints the field colour there instead of letting the backdrop show
+ * through. Bitmaps erasing their own background do not count. */
+#define ACC_OPAQUE 2
+static bool opq_paint = false;
+static bool in_mono_region = false;
 static bool frame_valid = false;
 static bool suspended = false;
 static float g_ox = 4.0f, g_oy = 7.0f, g_sx = 2.4375f, g_sy = 2.4375f;
@@ -133,7 +141,13 @@ static inline void put(HdcMode m, int x, int y, int a) {
     const size_t i = (size_t)y * HDC_W + x;
     uint8_t* p = &cov[i];
     const int d = *p;
-    if(acc && m != HdcClear && (m == HdcSet || acc_paint || d < 128)) acc[i] = acc_paint;
+    if(acc) {
+        if(m == HdcClear) {
+            if(opq_paint && a >= 128) acc[i] |= ACC_OPAQUE;
+        } else if(m == HdcSet || acc_paint || d < 128) {
+            acc[i] = (uint8_t)((acc[i] & ACC_OPAQUE) | acc_paint);
+        }
+    }
     switch(m) {
     case HdcSet:
         *p = (uint8_t)(d + (((255 - d) * a + 127) / 255));
@@ -164,11 +178,14 @@ static void fill_px(HdcMode m, int x0, int y0, int x1, int y1) {
         uint8_t* row = &cov[y * HDC_W];
         if(acc && x1 > x0) {
             uint8_t* ar = &acc[y * HDC_W];
-            if(m == HdcSet || acc_paint) {
-                memset(ar + x0, acc_paint, (size_t)(x1 - x0));
+            if(m == HdcClear) {
+                if(opq_paint)
+                    for(int x = x0; x < x1; x++) ar[x] |= ACC_OPAQUE;
+            } else if(m == HdcSet || acc_paint) {
+                for(int x = x0; x < x1; x++) ar[x] = (uint8_t)((ar[x] & ACC_OPAQUE) | acc_paint);
             } else if(m == HdcXor) {
                 for(int x = x0; x < x1; x++)
-                    if(row[x] < 128) ar[x] = 0;
+                    if(row[x] < 128) ar[x] &= ACC_OPAQUE;
             }
         }
         if(m == HdcSet) {
@@ -191,8 +208,10 @@ static inline int snap_y(float my) {
 void hdc_box(HdcMode m, int x, int y, int w, int h) {
     if(!active() || w <= 0 || h <= 0) return;
     acc_paint = m != HdcClear;
+    opq_paint = m == HdcClear && !in_mono_region;
     fill_px(m, snap_x(x), snap_y(y), snap_x(x + w), snap_y(y + h));
     acc_paint = 0;
+    opq_paint = false;
 }
 
 void hdc_box_alpha(HdcMode m, int x, int y, int w, int h, uint8_t alpha) {
@@ -290,15 +309,19 @@ void hdc_rbox(HdcMode m, int x, int y, int w, int h, int r) {
         return;
     }
     acc_paint = m != HdcClear;
+    opq_paint = m == HdcClear && !in_mono_region;
     rshape(m, x, y, w, h, r, false);
     acc_paint = 0;
+    opq_paint = false;
 }
 
 void hdc_rbox_corners(HdcMode m, int x, int y, int w, int h, int r, uint8_t corners) {
     if(!active() || w <= 0 || h <= 0) return;
     acc_paint = m != HdcClear;
+    opq_paint = m == HdcClear && !in_mono_region;
     rshape_c(m, x, y, w, h, r, false, corners);
     acc_paint = 0;
+    opq_paint = false;
 }
 
 void hdc_triangle(HdcMode m, float x0, float y0, float x1, float y1, float x2, float y2) {
@@ -558,7 +581,9 @@ void hdc_mono_region(
     if(y + h > 64) h = 64 - y;
     if(w <= 0 || h <= 0) return;
     if(opaque) {
+        in_mono_region = true;
         hdc_box(m == HdcClear ? HdcSet : HdcClear, x, y, w, h);
+        in_mono_region = false;
     }
     const int X0 = snap_x(x) - 1, X1 = snap_x(x + w) + 1;
     const int Y0 = snap_y(y) - 1, Y1 = snap_y(y + h) + 1;

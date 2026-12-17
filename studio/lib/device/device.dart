@@ -14,7 +14,9 @@ import '../proto/system.pb.dart' as sys;
 import '../proto/application.pb.dart' as app;
 import 'rpc.dart';
 
-const chunkSize = 512; // PB_Storage.File.data max_size
+// Upload chunk: the firmware decodes any size; 4 KB means one multi-sector SD
+// write per message instead of eight single-sector ones (faster SD sync).
+const chunkSize = 4096;
 const updateDir = '/ext/update';
 const updateImage = '$updateDir/furi_esp32.bin';
 
@@ -33,8 +35,10 @@ class Entry {
 
 class Device {
   final RpcClient rpc;
+  /// Bytes per write request (see chunkSize; 512 over Bluetooth).
+  final int writeChunk;
   Map<String, String> _info = {};
-  Device(this.rpc);
+  Device(this.rpc, {this.writeChunk = chunkSize});
 
   Future<void> close() => rpc.close();
   bool get isOpen => rpc.isOpen;
@@ -174,8 +178,8 @@ class Device {
         yield (m) => m.storageWriteRequest = st.WriteRequest(path: path);
         return;
       }
-      for (var off = 0; off < total; off += chunkSize) {
-        final end = off + chunkSize > total ? total : off + chunkSize;
+      for (var off = 0; off < total; off += writeChunk) {
+        final end = off + writeChunk > total ? total : off + writeChunk;
         final chunk = data.sublist(off, end);
         yield (m) {
           m.storageWriteRequest = st.WriteRequest(path: path, file: st.File(data: chunk));

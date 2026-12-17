@@ -100,6 +100,13 @@ void storage_tick(Storage* app) {
             furi_pubsub_publish(app->pubsub, &event);
         }
     }
+    // HD status bar: SD symbol white when mounted, red on errors
+    if(app->sd_gui.enabled) {
+        view_port_set_hd_status(
+            app->sd_gui.view_port,
+            ViewPortHdStatusSd,
+            app->storage[ST_EXT].status == StorageStatusOK ? 0 : 1);
+    }
 #if CONFIG_T_EMBED_PLUS_SD_RECOVERY
     // An error icon is already enabled, so a recovered card does not pass through
     // the normal disabled-to-enabled mount notification above.
