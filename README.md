@@ -77,6 +77,10 @@ Since **v2.0.0** the T-Embed can update itself — no PC toolchain or re-flashin
 > Requires the dual-OTA partition layout. A device on the old single-app layout has to be flashed
 > once via the web flasher (or qT-Embed's *Full flash*) before wireless OTA updates work.
 
+## Display & Look
+
+Colour profiles (incl. the T-Embed Flipper Zero Studio looks), screen scaling (Smooth / Sharp 2x / Classic) and the new main-menu icons live under *Settings → Sound & Display*. Details and screenshots: [docs/DISPLAY.md](docs/DISPLAY.md).
+
 ## Apps
 
 ### 📡 Wireless / RF
@@ -377,7 +381,7 @@ This port preserves the original Flipper Zero architecture as closely as possibl
 - **Furi OS** runs on FreeRTOS with the same thread/mutex/event/record API
 - **Services** (GUI, Input, Storage, Loader, Desktop, BT) use the same message-queue and record-system patterns
 - **HAL** maps STM32 peripherals to ESP-IDF drivers (SPI → `esp_lcd`, I2C → CST816S/PN532, RMT → IR, Bluedroid → BLE, TinyUSB → USB-HID)
-- **Display** renders the original 128×64 mono framebuffer, then 2× upscales to RGB565 for the color LCD
+- **Display** renders the original 128×64 mono framebuffer, then upscales it to RGB565 for the color LCD (smooth, sharp 2× or classic; colour profiles; partial refresh — see [docs/DISPLAY.md](docs/DISPLAY.md))
 - **Applications** compile with minimal changes (`#include` path adjustments, no-op stubs for missing hardware like 1-Wire)
 - **`malloc` is redefined to `calloc`** — STM32 heap starts zeroed, ESP32 does not
 - **Crypto** is stubbed (no Flipper-Enclave key) — affects encrypted SubGHz keystores; everything else uses real mbedtls
