@@ -128,6 +128,7 @@ void embo_calendar_rules(EmboCalendarNow* now, const char* state) {
         now->tags |= EmboTagAdvent;
         now->advent = (uint8_t)((today - adv1) / 7 + 1);
         if(now->advent > 4) now->advent = 4;
+        now->tags |= (uint32_t)EmboTagAdvent1 << (now->advent - 1);
     }
     if(m == 12 && d == 6) now->tags |= EmboTagNikolaus;
     if(m == 12 && d >= 24 && d <= 26) now->tags |= EmboTagChristmas;
@@ -166,15 +167,17 @@ static const struct {
     {"ostern", EmboTagEaster},       {"halloween", EmboTagHalloween},  {"holiday", EmboTagHoliday},
     {"feiertag", EmboTagHoliday},    {"urlaub", EmboTagHoliday},       {"ferien", EmboTagHoliday},
     {"vacation", EmboTagHoliday},    {"birthday", EmboTagBirthday},    {"geburtstag", EmboTagBirthday},
+    {"advent1", EmboTagAdvent1},     {"advent2", EmboTagAdvent2},      {"advent3", EmboTagAdvent3},
+    {"advent4", EmboTagAdvent4},
 };
 
 uint32_t embo_calendar_parse_tags(const char* list) {
     uint32_t tags = 0;
     char word[24];
     while(list && *list) {
-        while(*list && !isalpha((unsigned char)*list)) list++;
+        while(*list && !isalnum((unsigned char)*list)) list++;
         size_t n = 0;
-        while(*list && isalpha((unsigned char)*list)) {
+        while(*list && isalnum((unsigned char)*list)) {
             if(n < sizeof(word) - 1) word[n++] = (char)tolower((unsigned char)*list);
             list++;
         }

@@ -39,6 +39,72 @@ gezeichnet, nicht hochskaliert aus 128×64.
 | `L3_Embo_Satellite_320x170` | horcht auf Satelliten | 3 |
 | `L3_Embo_Rain_320x170` | im Regen mit Schirm | 3 |
 
+### Tageszeit, Jahreszeit und Anlässe (SD-Karte, je 48 Bilder)
+
+| Ordner | Szene | läuft bei (Tag in `schedule.txt`) |
+|---|---|---|
+| `L1_Embo_Morning_320x170` | gähnt mit Kaffee am Sonnenaufgangs-Fenster | `morning` (6–10 Uhr) |
+| `L1_Embo_Winter_320x170` | Mütze, Schal, Schneemann, Schneefall | `winter` (Dez–Feb) |
+| `L1_Embo_Summer_320x170` | Strand, Sonnenbrille, Eis | `summer` (Jun–Aug) |
+| `L1_Embo_Autumn_320x170` | Drachen, fallende Blätter | `autumn` (Sep–Nov) |
+| `L1_Embo_Advent1..4_320x170` | Adventskranz mit 1–4 brennenden Kerzen | `advent1` … `advent4` (Woche ab dem n-ten Advent) |
+| `L1_Embo_Christmas_320x170` | Baum, Geschenke, „Frohe Weihnachten!“ | `christmas` (24.–26.12.) |
+| `L1_Embo_NewYear_320x170` | Feuerwerk über der Stadt, Wunderkerze, „2027“ | `silvester`, `newyear` |
+| `L1_Embo_Halloween_320x170` | Hexenhut, Kürbisse, Fledermäuse | `halloween` |
+| `L1_Embo_Easter_320x170` | Osterkorb, Eier, Blumenwiese | `easter` (Karfreitag–Ostermontag) |
+| `L1_Embo_Birthday_320x170` | Torte, Partyhut, Konfetti | `birthday` (eigener Geburtstag oder Kalender) |
+| `L1_Embo_Holiday_320x170` | Hängematte, „Feiertag!“ | `holiday` (gesetzlicher Feiertag oder Urlaub/Ferien im Kalender) |
+
+Die Neujahrs-Animation hat die Jahreszahl eingebacken: für das nächste Jahr in `produce.py` (`'year'`) ändern und
+neu packen.
+
+## Wann welche Animation läuft (`/ext/embo/schedule.txt`)
+
+Jede Zeile ordnet einem Animationsordner Tags zu (`Ordner: tag, tag`). Animationen ohne Zeile laufen wie bisher
+immer. Eine Animation mit Zeile läuft nur, solange mindestens einer ihrer Tags gilt, dafür häufiger: passende
+Tageszeit oder Jahreszeit ×3, ein Anlass ×12. Jede Animation wechselt spätestens nach 15 Minuten
+(`Duration: 900` in `meta.txt`), damit die Tageszeit sichtbar wird.
+
+Tags (deutsch oder englisch): `morning/morgen` 6–10, `day/tag` 10–17, `evening/abend` 17–22, `night/nacht`
+22–6, `spring/fruehling`, `summer/sommer`, `autumn/herbst`, `winter`, `weekend/wochenende`, `advent`,
+`advent1`…`advent4`, `nikolaus`, `christmas/weihnachten`, `silvester`, `newyear/neujahr`,
+`valentine/valentinstag`, `carnival/karneval/fasching` (Weiberfastnacht bis Aschermittwoch), `easter/ostern`,
+`halloween`, `holiday/feiertag/urlaub/ferien`, `birthday/geburtstag`.
+
+## Kalender (`/ext/embo/calendar.txt`)
+
+Die Firmware rechnet Advent, Ostern, Karneval und die bundesweiten Feiertage selbst aus (auch ohne WLAN). Die Datei
+wird beim ersten Abgleich als Vorlage angelegt:
+
+```
+Country: DE
+State: NW          # Bundesland (BW BY BE BB HB HH HE MV NI NW RP SL SN ST SH TH) für Landesfeiertage
+Timezone: CET-1CEST,M3.5.0,M10.5.0/3
+Birthday: 03-14    # eigener Geburtstag MM-TT (optional)
+Ics: https://…     # optional: eigener Kalender (iCal/ICS, auch webcal://)
+Online: on         # off: kein Abgleich übers Netz
+```
+
+Mit WLAN holt die Firmware einmal am Tag die Feiertage von `date.nager.at` (dieses und nächstes Jahr) und, falls
+eingetragen, den ICS-Kalender. Das Ergebnis liegt in `/ext/embo/calendar/holidays.txt` und `events.txt` und gilt
+auch offline weiter. Ein Termin löst jeden Tag aus, der als Wort in seinem Titel steht: „Geburtstag Mama“ →
+`birthday`, „Urlaub Ostsee“ → `holiday`, „Halloween-Party“ → `halloween`. Jährlich wiederholte Termine gelten jedes
+Jahr. Die Uhrzeit kommt per SNTP, sobald
+WLAN verbunden ist.
+
+## Embo-Bilder in den Screens (`/ext/embo/ui/`)
+
+Im Anzeigemodus **HD** ersetzen farbige Embo-Bilder die 14 alten Delfin-/Flipper-Bilder der Screens (Gespeichert,
+Gelöscht, Erfolg, Warnung, Warten, NFC/RFID/iButton …). Sie liegen als `*.hds` auf der SD-Karte (Kopf `HDS1`,
+Breite, Höhe, RGB565 im Panel-Byteformat, dann 8-Bit-Alpha) und werden beim ersten Gebrauch in den PSRAM geladen.
+Fehlt eine Datei, zeigt der Screen das geglättete Schwarzweiß-Bild. Erzeugen:
+
+```sh
+python3 tools/embo/sprites.py sdcard/embo/ui --hds   # oder ohne --hds: PNG-Vorschau
+```
+
+![Embo-Bilder statt Delfin](brand/embo/embo_screens.png)
+
 ### Eingebaut (Flash, funktionieren ohne SD-Karte)
 
 | Name | Wann |
@@ -97,7 +163,7 @@ Active frames: 0
 Frames order: 0 1 2 … 23
 Active cycles: 0
 Frame rate: 8
-Duration: 3600
+Duration: 900
 Active cooldown: 0
 
 Bubble slots: 0
@@ -113,13 +179,15 @@ Der Generator liegt in [`tools/embo/`](../tools/embo) (Python 3, Pillow, NumPy, 
 | `coon.py` | die Figur `raccoon()` (Blinzeln, Blick, Ohren, Schwanz, Mund, Arme, Kopfneigung …) |
 | `props.py` | Requisiten: Sprechblase, Nachthimmel, Zimmer, Schreibtisch, Pflanzen, Noten, Funkwellen |
 | `scenes.py` | die Szenen |
+| `scenes2.py` | Tageszeit-, Jahreszeit- und Anlass-Szenen mit Mütze, Schal, Partyhut, Feuerwerk … |
+| `sprites.py` | Embo-Bilder für die Screens (`/ext/embo/ui/*.hds`) |
 | `produce.py` | Liste `SCENES` und paralleles Rendern nach `out/frames` |
 | `tca.py` | TCA2-Encoder und Referenz-Decoder |
 | `pack.py` | schreibt `sdcard/embo/*`, `manifest.txt`, die C-Assets in `components/desktop/animations/` und GIF-Vorschauen |
 
 ```sh
 cd tools/embo
-python3 produce.py        # rendert alle Frames (ca. 40 s mit 4 Kernen)
+python3 produce.py        # rendert alle Frames (ca. 2 Min. mit 4 Kernen)
 python3 pack.py           # packt SD-Ordner, Manifest, eingebaute Assets und GIFs
 ```
 

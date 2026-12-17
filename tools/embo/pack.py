@@ -45,7 +45,7 @@ Active frames: 0
 Frames order: {' '.join(str(k) for k in range(n))}
 Active cycles: 0
 Frame rate: {fps}
-Duration: 3600
+Duration: 900
 Active cooldown: 0
 
 Bubble slots: 0

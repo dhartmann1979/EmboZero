@@ -51,6 +51,10 @@ typedef enum {
     EmboTagHalloween = 1u << 24,
     EmboTagHoliday = 1u << 25, /* public holiday or vacation from the calendar */
     EmboTagBirthday = 1u << 26,
+    EmboTagAdvent1 = 1u << 27, /* the week from the n-th Advent Sunday */
+    EmboTagAdvent2 = 1u << 28,
+    EmboTagAdvent3 = 1u << 29,
+    EmboTagAdvent4 = 1u << 30,
 } EmboTag;
 
 #define EMBO_TAG_OCCASIONS 0xFFFF0000u

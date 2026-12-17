@@ -20,6 +20,22 @@ SCENES=[
  ('L2_Embo_Wifi_320x170','s_wifi',24,8,{},'sd',(2,3)),
  ('L3_Embo_Satellite_320x170','s_stars',24,8,{},'sd',(3,3)),
  ('L3_Embo_Rain_320x170','s_rain',24,8,{},'sd',(3,3)),
+ # time of day, seasons and occasions (scenes2.py; see sdcard/embo/schedule.txt).
+ # 'stretch': drawn for 32 steps, rendered with 48 in-between frames (longer and smoother)
+ ('L1_Embo_Morning_320x170','scenes2.s_morning',48,6,{'stretch':32},'sd',(1,3)),
+ ('L1_Embo_Winter_320x170','scenes2.s_winter',48,8,{'stretch':32},'sd',(1,3)),
+ ('L1_Embo_Summer_320x170','scenes2.s_summer',48,6,{'stretch':32},'sd',(1,3)),
+ ('L1_Embo_Autumn_320x170','scenes2.s_autumn',48,6,{'stretch':32},'sd',(1,3)),
+ ('L1_Embo_Advent1_320x170','scenes2.s_advent',48,6,{'stretch':32,'n':1},'sd',(1,3)),
+ ('L1_Embo_Advent2_320x170','scenes2.s_advent',48,6,{'stretch':32,'n':2},'sd',(1,3)),
+ ('L1_Embo_Advent3_320x170','scenes2.s_advent',48,6,{'stretch':32,'n':3},'sd',(1,3)),
+ ('L1_Embo_Advent4_320x170','scenes2.s_advent',48,6,{'stretch':32,'n':4},'sd',(1,3)),
+ ('L1_Embo_Christmas_320x170','scenes2.s_xmas',48,6,{'stretch':32},'sd',(1,3)),
+ ('L1_Embo_NewYear_320x170','scenes2.s_newyear',48,8,{'stretch':32,'year':'2027'},'sd',(1,3)),
+ ('L1_Embo_Halloween_320x170','scenes2.s_halloween',48,6,{'stretch':32},'sd',(1,3)),
+ ('L1_Embo_Easter_320x170','scenes2.s_easter',48,6,{'stretch':32},'sd',(1,3)),
+ ('L1_Embo_Birthday_320x170','scenes2.s_birthday',48,8,{'stretch':32},'sd',(1,3)),
+ ('L1_Embo_Holiday_320x170','scenes2.s_holiday',48,6,{'stretch':32},'sd',(1,3)),
  ('L1_Tv_128x47','s_tv',12,6,{'ir':False},'internal',(1,3)),
  ('L1_BadBattery_128x47','s_battery',12,4,{},'internal',(1,3)),
  ('L1_NoSd_128x49','s_nosd',12,6,{},'internal',(1,3)),
@@ -29,11 +45,17 @@ SCENES=[
  ('L0_Url_128x51','s_url',8,4,{},'blocking',(0,0)),
  ('L0_NewMail_128x51','s_mail',8,6,{},'blocking',(0,0)),
 ]
+import scenes2
 def job(a):
     name,fn,n,k,kw=a
-    f=getattr(scenes,fn)
-    try: im=f(k,N=n,**kw)
-    except TypeError: im=f(k,**kw)
+    kw=dict(kw); base=kw.pop('stretch',None)
+    mod,_,fname=fn.rpartition('.')
+    f=getattr(scenes2 if mod=='scenes2' else scenes,fname)
+    if base:
+        im=f(k*base/n,N=base,**kw)
+    else:
+        try: im=f(k,N=n,**kw)
+        except TypeError: im=f(k,**kw)
     p=f'{OUT}/frames/{name}_{k:02d}.png'; im.save(p); return p
 if __name__=='__main__':
     only=sys.argv[2:] 

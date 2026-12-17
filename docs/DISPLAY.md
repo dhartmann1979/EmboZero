@@ -38,7 +38,8 @@ Ocean, Aurora, Ember, Violet, Graphite, Daylight) sowie *Terminal*, *Retro LCD* 
 
 | Modus | Wirkung |
 |---|---|
-| **Smooth** (Standard) | Das Bild füllt das Display. Die Kanten werden mit Zwischentönen geglättet, sodass alle Linien gleich breit wirken. |
+| **HD** (Standard) | Jeder Screen wird direkt in 320×170 gezeichnet: Schrift in IBM Plex Sans / JetBrains Mono, Linien, Kreise und Rahmen geglättet, Tasten und Scrollbalken in eigener HD-Form, Embo-Farbbilder statt Delfin (siehe [EMBO.md](EMBO.md)). Was keine HD-Form hat (App-eigene Schriften und Bilder), wird geglättet hochskaliert. |
+| **Smooth** | Das Bild füllt das Display. Die Kanten werden mit Zwischentönen geglättet, sodass alle Linien gleich breit wirken. |
 | **Sharp 2x** | Jeder Flipper-Pixel wird genau 2×2 Display-Pixel groß und bleibt gestochen scharf. Das Bild ist mit 256×128 kleiner und hat einen Rand. |
 | **Classic** | Die bisherige Darstellung: bildfüllend, aber jeder Pixel ist 2 oder 3 Display-Pixel breit. |
 
