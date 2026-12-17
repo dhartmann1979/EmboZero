@@ -29,7 +29,7 @@ Join the [Flipper Zero meets ESP32 - Discord](https://discord.gg/5DnAqFXaBC) for
 
 ## Supported Boards
 
-![img](pic1.jpg)
+![T-Embed mit Embo](docs/brand/embo/t-embed-embo-hallo.png)
 
 | Board | MCU | Display | Input | SubGHz | NFC | IR | SD Card |
 |---|---|---|---|---|---|---|---|
@@ -51,7 +51,7 @@ Join the [Flipper Zero meets ESP32 - Discord](https://discord.gg/5DnAqFXaBC) for
 
 > 🔧 **DIY board** — edit `Pinout.txt` in the repository root to match your wiring, then build with `./build_diy.sh`. `board_DIY.h` is generated from it automatically and the pins are validated at configure time.
 
-![img](pic2.jpg)
+![Embo empfängt ein Signal](docs/brand/embo/t-embed-embo-signal.png)
 
 ## How to Flash
 

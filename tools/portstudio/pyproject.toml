@@ -30,6 +30,7 @@ include = ["portstudio*"]
 
 [tool.setuptools.package-data]
 "portstudio.proto" = ["src/*.proto", "src/*.options"]
+"portstudio" = ["data/*.bin"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
