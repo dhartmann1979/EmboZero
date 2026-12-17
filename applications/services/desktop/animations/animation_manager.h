@@ -39,6 +39,10 @@ typedef struct {
     uint8_t active_cycles;
     uint16_t duration;
     uint16_t active_cooldown;
+    /* Embo colour animation (full panel RGB565); NULL for 128x64 mono ones.
+     * When set, frame_order indexes its frames and icon_animation only holds
+     * one blank 128x64 frame (for the freeze path). */
+    struct ColorAnimation* color;
 } BubbleAnimation;
 
 typedef void (*AnimationManagerSetNewIdleAnimationCallback)(void* context);

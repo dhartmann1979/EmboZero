@@ -154,6 +154,19 @@ static uint32_t dbg_frame_us_sum;
 static uint32_t dbg_frame_us_max;
 static uint32_t dbg_logged_frames;
 
+/* Colour backdrop (Embo colour animations). A full-panel RGB565 image that
+ * shows through every "unset" mono pixel while it is requested. The desktop
+ * animation view decodes its frames into this buffer from its draw callback
+ * and calls furi_hal_display_backdrop_request() for every frame it wants the
+ * backdrop on; both run on the GUI thread right before the commit, so there is
+ * no tearing and no lock. A frame without a request (menus, apps) falls back
+ * to the plain two-colour UI. The buffer lives in PSRAM (~106 KB). */
+static uint16_t* backdrop_buf = NULL;
+static bool backdrop_requested = false;
+static bool backdrop_active = false;
+static bool backdrop_dirty = false;
+static uint16_t bd_x0, bd_y0, bd_x1, bd_y1;
+
 static bool furi_hal_display_flush_done_callback(
     esp_lcd_panel_io_handle_t panel_io,
     esp_lcd_panel_io_event_data_t* edata,
@@ -505,6 +518,162 @@ static bool display_paint_rect_unlocked(
     return true;
 }
 
+uint16_t* furi_hal_display_backdrop_get(void) {
+    if(!backdrop_buf) {
+        backdrop_buf = heap_caps_calloc(
+            (size_t)LCD_H_RES * LCD_V_RES, sizeof(uint16_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+        if(!backdrop_buf) ESP_LOGW(TAG, "No PSRAM for the colour backdrop");
+    }
+    return backdrop_buf;
+}
+
+void furi_hal_display_backdrop_mark_dirty(uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1) {
+    if(x1 > LCD_H_RES) x1 = LCD_H_RES;
+    if(y1 > LCD_V_RES) y1 = LCD_V_RES;
+    if(x0 >= x1 || y0 >= y1) return;
+    if(!backdrop_dirty) {
+        bd_x0 = x0, bd_y0 = y0, bd_x1 = x1, bd_y1 = y1;
+        backdrop_dirty = true;
+        return;
+    }
+    if(x0 < bd_x0) bd_x0 = x0;
+    if(y0 < bd_y0) bd_y0 = y0;
+    if(x1 > bd_x1) bd_x1 = x1;
+    if(y1 > bd_y1) bd_y1 = y1;
+}
+
+void furi_hal_display_backdrop_request(void) {
+    if(backdrop_buf) backdrop_requested = true;
+}
+
+static inline uint16_t display_blend_swapped(uint16_t px, int kr, int kg, int kb, int v) {
+    const uint16_t p = (uint16_t)((px << 8) | (px >> 8));
+    const int pr = p >> 11, pg = (p >> 5) & 0x3F, pb = p & 0x1F;
+    const int r = pr + ((kr - pr) * v + 8) / 16;
+    const int g = pg + ((kg - pg) * v + 8) / 16;
+    const int b = pb + ((kb - pb) * v + 8) / 16;
+    const uint16_t o = (uint16_t)((r << 11) | (g << 5) | b);
+    return (uint16_t)((o << 8) | (o >> 8));
+}
+
+/* Commit with the colour backdrop: every LCD pixel is the backdrop pixel mixed
+ * with the UI ink by the mono coverage (same area weighting as the smooth
+ * scaler). Only the union of the changed mono area and the changed backdrop
+ * area is sent. */
+static void display_commit_backdrop(const uint8_t* data) {
+    const uint16_t fg = fg_color;
+    const uint16_t ink = bg_color;
+    const bool smooth = (scale_mode == FuriHalDisplayScaleSmooth);
+
+    size_t x0 = 0, x1 = LCD_H_RES, y0 = 0, y1 = LCD_V_RES;
+    const bool full = !backdrop_active || !fb_shadow_valid || fb_shadow_bg != ink;
+    if(!full) {
+        bool any = false;
+        size_t ax0 = LCD_H_RES, ax1 = 0, ay0 = LCD_V_RES, ay1 = 0;
+        size_t mx0, mx1, my0, my1;
+        if(display_dirty_rect(data, &mx0, &mx1, &my0, &my1)) {
+            size_t sx0 = x_mono_first[mx0], sx1 = x_mono_first[mx1];
+            size_t sy0 = y_mono_first[my0], sy1 = y_mono_first[my1];
+            if(sx0 > 0) sx0--;
+            if(sy0 > 0) sy0--;
+            ax0 = MARGIN_X + sx0, ax1 = MARGIN_X + sx1;
+            ay0 = MARGIN_Y + sy0, ay1 = MARGIN_Y + sy1;
+            any = true;
+        }
+        if(backdrop_dirty) {
+            if(bd_x0 < ax0) ax0 = bd_x0;
+            if(bd_x1 > ax1) ax1 = bd_x1;
+            if(bd_y0 < ay0) ay0 = bd_y0;
+            if(bd_y1 > ay1) ay1 = bd_y1;
+            any = true;
+        }
+        if(!any || ax0 >= ax1 || ay0 >= ay1) return;
+        x0 = ax0, x1 = ax1, y0 = ay0, y1 = ay1;
+    }
+
+    const uint16_t k = (uint16_t)((ink << 8) | (ink >> 8));
+    const int kr = k >> 11, kg = (k >> 5) & 0x3F, kb = k & 0x1F;
+    const size_t win_w = x1 - x0;
+    size_t rows_per_stripe = (LCD_H_RES * STRIPE_HEIGHT) / win_w;
+    if(rows_per_stripe > y1 - y0) rows_per_stripe = y1 - y0;
+    const size_t ui_x0 = MARGIN_X, ui_x1 = MARGIN_X + scaled_w;
+    const size_t ui_y0 = MARGIN_Y, ui_y1 = MARGIN_Y + scaled_h;
+
+    bool frame_sent = true;
+    uint8_t colv[FB_WIDTH];
+    for(size_t stripe_y = y0; stripe_y < y1; stripe_y += rows_per_stripe) {
+        size_t stripe_h = rows_per_stripe;
+        if(stripe_y + stripe_h > y1) stripe_h = y1 - stripe_y;
+
+        for(size_t row = 0; row < stripe_h; row++) {
+            const size_t y = stripe_y + row;
+            uint16_t* dst = &rgb565_buf[row * win_w];
+            const uint16_t* src = &backdrop_buf[y * LCD_H_RES + x0];
+            if(y < ui_y0 || y >= ui_y1) {
+                memcpy(dst, src, win_w * sizeof(uint16_t));
+                continue;
+            }
+            const size_t sy = y - ui_y0;
+            const size_t mono_y = y_scale_lut[sy];
+            const size_t ny = (mono_y + 1 < FB_HEIGHT) ? mono_y + 1 : mono_y;
+            const int row_w = smooth ? y_scale_w[sy] : 16;
+            for(size_t x = 0; x < FB_WIDTH; x++) {
+                colv[x] = (uint8_t)(row_w * mono_bit(data, x, mono_y) +
+                                    (16 - row_w) * mono_bit(data, x, ny));
+            }
+            for(size_t i = 0; i < win_w; i++) {
+                const size_t x = x0 + i;
+                if(x < ui_x0 || x >= ui_x1) {
+                    dst[i] = src[i];
+                    continue;
+                }
+                const size_t sx = x - ui_x0;
+                const size_t a = x_scale_lut[sx];
+                int v;
+                if(smooth) {
+                    const int wx = x_scale_w[sx];
+                    const int va = colv[a];
+                    const int vb = (wx < 16 && a + 1 < FB_WIDTH) ? colv[a + 1] : 0;
+                    v = (wx * va + (16 - wx) * vb + 8) >> 4;
+                } else {
+                    v = colv[a];
+                }
+                if(v <= 0) {
+                    dst[i] = src[i];
+                } else if(v >= 16) {
+                    dst[i] = ink;
+                } else {
+                    dst[i] = display_blend_swapped(src[i], kr, kg, kb, v);
+                }
+            }
+        }
+
+        if(!furi_hal_spi_bus_lock_timeout(DISPLAY_BUS_LOCK_TIMEOUT_MS)) {
+            frame_sent = false;
+            break;
+        }
+        furi_hal_display_prepare_flush();
+        esp_lcd_panel_draw_bitmap(
+            panel_handle, x0, stripe_y, x1, stripe_y + stripe_h, rgb565_buf);
+        furi_hal_display_wait_flush();
+        furi_hal_display_sync();
+        furi_hal_spi_bus_unlock();
+    }
+
+    if(frame_sent) {
+        memcpy(fb_shadow, data, sizeof(fb_shadow));
+        fb_shadow_fg = fg;
+        fb_shadow_bg = ink;
+        fb_shadow_valid = true;
+        backdrop_dirty = false;
+        backdrop_active = true;
+        /* The margins now show backdrop pixels; repaint them when leaving. */
+        margin_painted = false;
+    } else {
+        fb_shadow_valid = false;
+    }
+}
+
 void furi_hal_display_commit(const uint8_t* data, uint32_t size) {
     UNUSED(size);
     if(!panel_handle || !rgb565_buf || !data) return;
@@ -533,6 +702,20 @@ void furi_hal_display_commit(const uint8_t* data, uint32_t size) {
     if(scale_mode_pending != scale_mode) {
         scale_mode = scale_mode_pending;
         furi_hal_display_init_scale_lut();
+        margin_painted = false;
+        fb_shadow_valid = false;
+    }
+
+    const bool use_backdrop = backdrop_requested && backdrop_buf;
+    backdrop_requested = false;
+    if(use_backdrop) {
+        display_commit_backdrop(data);
+        return;
+    }
+    if(backdrop_active) {
+        /* Leaving the backdrop: margins and the whole UI area still show
+         * colour pixels, so force a full plain repaint. */
+        backdrop_active = false;
         margin_painted = false;
         fb_shadow_valid = false;
     }

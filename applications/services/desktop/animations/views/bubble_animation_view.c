@@ -1,6 +1,7 @@
 
 #include "../animation_manager.h"
 #include "bubble_animation_view.h"
+#include "../color_animation.h"
 
 #include <furi_hal.h>
 #include <furi.h>
@@ -91,6 +92,14 @@ static void bubble_animation_draw_callback(Canvas* canvas, void* model_) {
     furi_assert(model->current_frame < 255);
 
     uint8_t index = bubble_animation_get_frame_index(model);
+    if(animation->color) {
+        /* Embo colour animation: the frame goes to the display backdrop and
+         * the mono canvas stays empty so it shows through. Speech bubbles are
+         * part of the artwork. */
+        color_animation_show(animation->color, index);
+        return;
+    }
+
     uint8_t width = icon_get_width(&animation->icon_animation);
     uint8_t height = icon_get_height(&animation->icon_animation);
     uint8_t y_offset = canvas_height(canvas) - height;

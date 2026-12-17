@@ -122,6 +122,19 @@ bool furi_hal_display_draw_rgb565(
  */
 bool furi_hal_display_sync(void);
 
+
+/** Colour backdrop: a full-panel (h_res x v_res) RGB565 image, byte-swapped
+ * like the other native renderers, that shows through every unset pixel of
+ * the 128x64 UI. Allocated in PSRAM on first call; NULL if that fails. */
+uint16_t* furi_hal_display_backdrop_get(void);
+
+/** Tell the next commit which part of the backdrop changed (end-exclusive). */
+void furi_hal_display_backdrop_mark_dirty(uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1);
+
+/** Show the backdrop under the UI for the next commit only. Call it from a view
+ * draw callback on every frame that wants the backdrop (GUI thread). */
+void furi_hal_display_backdrop_request(void);
+
 #ifdef __cplusplus
 }
 #endif

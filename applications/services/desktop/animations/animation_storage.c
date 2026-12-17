@@ -13,6 +13,7 @@
 #include "animation_storage.h"
 #include <assets_dolphin_internal.h>
 #include <assets_dolphin_blocking.h>
+#include "color_animation.h"
 
 #define ANIMATION_META_FILE     "meta.txt"
 #define BASE_ANIMATION_DIR      EXT_PATH("dolphin")
@@ -251,6 +252,10 @@ static void animation_storage_free_animation(BubbleAnimation** animation) {
     if(*animation) {
         animation_storage_free_bubbles(*animation);
         animation_storage_free_frames(*animation);
+        if((*animation)->color) {
+            color_animation_free((*animation)->color);
+            (*animation)->color = NULL;
+        }
         if((*animation)->frame_order) {
             free((void*)(*animation)->frame_order);
         }
@@ -476,6 +481,41 @@ static bool animation_storage_load_bubbles(BubbleAnimation* animation, FlipperFo
     return success;
 }
 
+/* A blank 128x64 mono frame: colour animations keep one so the freeze path
+ * (bubble_animation_freeze clones frame 0) works unchanged. */
+static bool animation_storage_set_blank_icon(BubbleAnimation* animation) {
+    Icon* icon = (Icon*)&animation->icon_animation;
+    FURI_CONST_ASSIGN(icon->frame_count, 1);
+    FURI_CONST_ASSIGN(icon->frame_rate, 0);
+    FURI_CONST_ASSIGN(icon->width, 128);
+    FURI_CONST_ASSIGN(icon->height, 64);
+    icon->frames = malloc(sizeof(const uint8_t*));
+    FURI_CONST_ASSIGN_PTR(icon->frames[0], malloc(128 / 8 * 64 + 1));
+    memset((void*)icon->frames[0], 0, 128 / 8 * 64 + 1);
+    return true;
+}
+
+static bool animation_storage_load_color(
+    Storage* storage,
+    const char* name,
+    BubbleAnimation* animation,
+    const uint32_t* frame_order,
+    uint8_t frame_order_count) {
+    FuriString* path = furi_string_alloc_printf("%s/%s/frames.tca", animation_dir, name);
+    animation->color = color_animation_load_file(storage, furi_string_get_cstr(path));
+    furi_string_free(path);
+    if(!animation->color) return false;
+
+    const uint16_t count = color_animation_frame_count(animation->color);
+    for(int i = 0; i < frame_order_count; ++i) {
+        if(frame_order[i] >= count) {
+            FURI_LOG_E(TAG, "Frame %lu out of range in %s", (unsigned long)frame_order[i], name);
+            return false;
+        }
+    }
+    return animation_storage_set_blank_icon(animation);
+}
+
 static BubbleAnimation* animation_storage_load_animation(const char* name) {
     furi_assert(name);
     BubbleAnimation* animation = malloc(sizeof(BubbleAnimation));
@@ -526,8 +566,13 @@ static BubbleAnimation* animation_storage_load_animation(const char* name) {
         }
 
         /* passive and active frames must be loaded up to this point */
-        if(!animation_storage_load_frames(storage, name, animation, u32array, width, height))
+        if(width > UINT8_MAX || height > UINT8_MAX) {
+            /* Embo colour animation: frames live in frames.tca */
+            if(!animation_storage_load_color(storage, name, animation, u32array, frames)) break;
+        } else if(!animation_storage_load_frames(
+                      storage, name, animation, u32array, width, height)) {
             break;
+        }
 
         if(!flipper_format_read_uint32(ff, "Active cycles", &u32value, 1)) break; //-V779
         animation->active_cycles = u32value;
@@ -558,6 +603,9 @@ static BubbleAnimation* animation_storage_load_animation(const char* name) {
          * all of its frame buffers. */
         animation_storage_free_bubbles(animation);
         animation_storage_free_frames(animation);
+        if(animation->color) {
+            color_animation_free(animation->color);
+        }
         if(animation->frame_order) {
             free((void*)animation->frame_order);
         }
