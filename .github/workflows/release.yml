@@ -245,7 +245,12 @@ jobs:
       - name: Bauen
         run: |
           if [ "${{ matrix.platform }}" = android ]; then
-            flutter build apk --release
+            # Maven Central antwortet GitHub-Runnern gelegentlich mit 429 → bis zu 3 Versuche
+            for i in 1 2 3; do
+              flutter build apk --release && break
+              [ $i = 3 ] && exit 1
+              echo "::warning::APK-Build fehlgeschlagen (Versuch $i), neuer Versuch in 90 s"; sleep 90
+            done
           else
             flutter build ${{ matrix.platform }} --release
           fi
