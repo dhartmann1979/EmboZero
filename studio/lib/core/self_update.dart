@@ -154,7 +154,7 @@ Future<(String, List<String>)> writeUpdater({
   String q(String s) => "'${s.replaceAll("'", "'\\''")}'";
   // macOS: das neue Bundle bekommt seinen eigenen Namen (z. B. nach der Umbenennung von
   // „ESP32 Port Studio.app“ in „T-Embed Flipper Zero Studio.app“), das alte verschwindet.
-  final macDest = p.join(p.dirname(target), p.basename(newRoot));
+  final macDest = p.posix.join(p.posix.dirname(target), p.posix.basename(newRoot)); // Skript läuft nur auf macOS
   final copy = os == 'macos'
       ? [
           'rm -rf ${q('$target.old')}',
