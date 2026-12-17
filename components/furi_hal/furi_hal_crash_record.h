@@ -9,7 +9,7 @@
  * reboots". This module keeps the essentials (furi_crash message + task, the
  * panic type and PC) in RTC no-init RAM, snapshots them at boot and exposes
  * them through device info (firmware_esp32_reset_reason / _crash), where
- * ESP32 Port Studio picks them up.
+ * T-Embed Flipper Zero Studio picks them up.
  */
 
 #include <stdbool.h>

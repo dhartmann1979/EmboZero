@@ -75,6 +75,19 @@ uint16_t furi_hal_display_get_fg_color(void);
 void furi_hal_display_set_bg_color(uint16_t color);
 uint16_t furi_hal_display_get_bg_color(void);
 
+/** How the 128x64 framebuffer is upscaled onto a larger colour panel. */
+typedef enum {
+    FuriHalDisplayScaleSmooth = 0, /**< fill the panel, area-weighted (anti-aliased) */
+    FuriHalDisplayScaleSharp = 1, /**< largest integer factor, crisp square pixels */
+    FuriHalDisplayScaleClassic = 2, /**< fill the panel, nearest neighbour (old look) */
+    FuriHalDisplayScaleCount,
+} FuriHalDisplayScaleMode;
+
+/** Select the upscale mode; applied on the next frame commit. No-op on
+ * displays that show the framebuffer 1:1. */
+void furi_hal_display_set_scale_mode(FuriHalDisplayScaleMode mode);
+FuriHalDisplayScaleMode furi_hal_display_get_scale_mode(void);
+
 /** Get native panel dimensions (post swap_xy). Intended for full-screen
  * takeover apps (e.g. game emulators) that bypass the 128x64 framebuffer.
  */

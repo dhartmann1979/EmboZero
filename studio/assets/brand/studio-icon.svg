@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <!-- T-Embed Flipper Zero Studio – App-Icon (eigenes Design, kein offizielles Flipper-Logo). Kleine Größen: studio-icon-small.svg -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2A1608"/><stop offset="1" stop-color="#0B0704"/></linearGradient>
+    <radialGradient id="glow" cx="0.25" cy="0.15" r="0.9"><stop offset="0" stop-color="#FF8A1F" stop-opacity="0.5"/><stop offset="1" stop-color="#FF8A1F" stop-opacity="0"/></radialGradient>
+    <linearGradient id="lcd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFC46B"/><stop offset="1" stop-color="#FF8A1F"/></linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#bg)"/>
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#glow)"/>
+  <rect x="8.5" y="8.5" width="239" height="239" rx="55.5" fill="none" stroke="#FF8A1F" stroke-opacity="0.35"/>
+  <g transform="rotate(-8 128 140)">
+    <rect x="22" y="92" width="212" height="104" rx="52" fill="#141414" stroke="#4A3422" stroke-width="3"/>
+    <rect x="46" y="114" width="104" height="60" rx="7" fill="url(#lcd)"/>
+    <path d="M56 160 h8 v-8 h8 v-8 h8 v-8 h8 v8 h8 v8 h8 v-8 h8 v-8 h8 v-8 h8 v8 h8 v8 h4" fill="none" stroke="#1A0E00" stroke-width="7" stroke-linejoin="miter"/>
+    <circle cx="190" cy="144" r="27" fill="#0A0A0A" stroke="#2C2C2C" stroke-width="4"/>
+    <circle cx="190" cy="144" r="11" fill="#FF8A1F"/>
+  </g>
+  <g fill="none" stroke="#FF8A1F" stroke-linecap="round" stroke-width="8">
+    <path d="M188 70 a26 26 0 0 1 22 22" stroke-opacity="0.95"/>
+    <path d="M190 44 a52 52 0 0 1 46 46" stroke-opacity="0.5"/>
+  </g>
+</svg>

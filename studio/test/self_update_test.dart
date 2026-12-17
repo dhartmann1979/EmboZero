@@ -9,8 +9,8 @@ Release rel(String v, {bool app = true, bool versionFile = true}) => Release(
   v,
   assets: {
     'furi_esp32.bin': 'x',
-    if (app) 'PortStudio-linux-x86_64.tar.gz': 'x',
-    if (app) 'PortStudio-windows-x86_64.zip': 'x',
+    if (app) 'T-Embed-Flipper-Zero-Studio-linux-x86_64.tar.gz': 'x',
+    if (app) 'T-Embed-Flipper-Zero-Studio-windows-x86_64.zip': 'x',
     if (versionFile) fStudioVersion: v,
   },
 );
@@ -36,7 +36,7 @@ void main() {
     final u = await findAppUpdate(list, read, current: '0.3.0', os: 'linux');
     expect(u!.version, '0.4.0');
     expect(u.release.version, '2.0.0-dh4');
-    expect(u.asset, 'PortStudio-linux-x86_64.tar.gz');
+    expect(u.asset, 'T-Embed-Flipper-Zero-Studio-linux-x86_64.tar.gz');
     expect(await findAppUpdate(list, read, current: '0.4.0', os: 'linux'), isNull);
     expect(await findAppUpdate(list, read, current: '0.5.0', os: 'linux'), isNull);
     expect(await findAppUpdate([rel('1', versionFile: false)], read, current: '0.1.0', os: 'linux'), isNull);
@@ -46,8 +46,8 @@ void main() {
   test('Installationsziel je System', () {
     expect(installTarget('/opt/port-studio/port_studio', 'linux'), '/opt/port-studio');
     expect(
-      installTarget('/Applications/ESP32 Port Studio.app/Contents/MacOS/port_studio', 'macos'),
-      '/Applications/ESP32 Port Studio.app',
+      installTarget('/Applications/T-Embed Flipper Zero Studio.app/Contents/MacOS/port_studio', 'macos'),
+      '/Applications/T-Embed Flipper Zero Studio.app',
     );
   });
 
@@ -61,23 +61,23 @@ void main() {
     File(p.join(target.path, 'lib', 'alt.so')).writeAsStringSync('alt');
     Directory(p.join(target.path, 'data')).createSync();
     Directory(p.join(target.path, 'icons')).createSync(); // von install.sh – muss bleiben
-    // neues Paket wie im Release (Oberordner PortStudio-linux-x86_64)
-    final pkg = Directory(p.join(tmp.path, 'pkg', 'PortStudio-linux-x86_64'))..createSync(recursive: true);
+    // neues Paket wie im Release (Oberordner T-Embed-Flipper-Zero-Studio-linux-x86_64)
+    final pkg = Directory(p.join(tmp.path, 'pkg', 'T-Embed-Flipper-Zero-Studio-linux-x86_64'))..createSync(recursive: true);
     File(p.join(pkg.path, 'port_studio')).writeAsStringSync('neu');
     Directory(p.join(pkg.path, 'lib')).createSync();
     File(p.join(pkg.path, 'lib', 'neu.so')).writeAsStringSync('neu');
     Directory(p.join(pkg.path, 'data', 'flutter_assets')).createSync(recursive: true);
     File(p.join(pkg.path, 'install.sh')).writeAsStringSync('#');
     final work = Directory(p.join(tmp.path, 'work'))..createSync();
-    final archive = p.join(work.path, 'PortStudio-linux-x86_64.tar.gz');
+    final archive = p.join(work.path, 'T-Embed-Flipper-Zero-Studio-linux-x86_64.tar.gz');
     expect(
-      (await Process.run('tar', ['-czf', archive, '-C', p.dirname(pkg.path), 'PortStudio-linux-x86_64'])).exitCode,
+      (await Process.run('tar', ['-czf', archive, '-C', p.dirname(pkg.path), 'T-Embed-Flipper-Zero-Studio-linux-x86_64'])).exitCode,
       0,
     );
 
     await extractPackage(archive, p.join(work.path, 'neu'), os: 'linux');
     final root = packageRoot(p.join(work.path, 'neu'), os: 'linux');
-    expect(p.basename(root), 'PortStudio-linux-x86_64');
+    expect(p.basename(root), 'T-Embed-Flipper-Zero-Studio-linux-x86_64');
     // PID eines beendeten Prozesses → Skript läuft sofort los
     final dead = await Process.start('true', []);
     await dead.exitCode;
@@ -97,6 +97,22 @@ void main() {
     expect(Directory(p.join(target.path, 'icons')).existsSync(), isTrue);
     expect(work.existsSync(), isFalse); // räumt hinter sich auf
     await tmp.delete(recursive: true);
+  });
+
+  test('macOS: altes Bundle „ESP32 Port Studio.app“ wird durch das umbenannte ersetzt', () async {
+    final work = await Directory.systemTemp.createTemp('ps-mac');
+    final (_, args) = await writeUpdater(
+      newRoot: '/tmp/x/T-Embed Flipper Zero Studio.app',
+      target: '/Applications/ESP32 Port Studio.app',
+      pid: 1,
+      workDir: work.path,
+      os: 'macos',
+    );
+    final script = File(args.single).readAsStringSync();
+    expect(script, contains("mv '/Applications/ESP32 Port Studio.app' '/Applications/ESP32 Port Studio.app.old'"));
+    expect(script, contains("ditto '/tmp/x/T-Embed Flipper Zero Studio.app' '/Applications/T-Embed Flipper Zero Studio.app'"));
+    expect(script, contains("open '/Applications/T-Embed Flipper Zero Studio.app'"));
+    await work.delete(recursive: true);
   });
 
   test('Fork-Update-Kanal erst ab 2.0.0-dh3', () {

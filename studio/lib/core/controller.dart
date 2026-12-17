@@ -144,11 +144,11 @@ class AppController extends ChangeNotifier {
       final crashed = marker.existsSync();
       marker.writeAsStringSync('$pid $appVersion ${DateTime.now().toIso8601String()}');
       _runMarker = marker;
-      info('Port Studio $appVersion gestartet (${Platform.operatingSystem}), Protokoll: ${f.path}');
+      info('$appName $appVersion gestartet (${Platform.operatingSystem}), Protokoll: ${f.path}');
       if (crashed) {
         Future<void>.delayed(const Duration(seconds: 1), () {
           say(
-            'Port Studio wurde beim letzten Mal unerwartet beendet. Das Protokoll liegt unter ${f.path} – '
+            '$appName wurde beim letzten Mal unerwartet beendet. Das Protokoll liegt unter ${f.path} – '
             'bitte bei einem Fehlerbericht mitschicken.',
             error: true,
           );
@@ -525,14 +525,14 @@ class AppController extends ChangeNotifier {
     }
   }
 
-  /// Nach einer neueren Version von ESP32 Port Studio sehen (nur bei GitHub-Quellen).
+  /// Nach einer neueren Version von T-Embed Flipper Zero Studio sehen (nur bei GitHub-Quellen).
   Future<void> checkAppUpdate() async {
     final src = _source;
     if (!settings.appUpdates || src is! GitHubSource) return;
     try {
       final u = await findAppUpdate(releases, (r) async => String.fromCharCodes(await src.fetch(r, fStudioVersion)));
       appUpdate = (u != null && u.version != settings.skippedAppVersion) ? u : null;
-      if (appUpdate != null) info('Port Studio ${appUpdate!.version} verfügbar (installiert: $appVersion).');
+      if (appUpdate != null) info('$appName ${appUpdate!.version} verfügbar (installiert: $appVersion).');
       notifyListeners();
     } catch (e) {
       info('App-Update-Prüfung: $e');
@@ -567,7 +567,7 @@ class AppController extends ChangeNotifier {
       await launchUrl(Uri.parse(releasePage(u.release)));
       return;
     }
-    final ok = await run('Port Studio ${u.version}', (j) async {
+    final ok = await run('$appName ${u.version}', (j) async {
       final data = await fetch(u.asset, j, from: u.release);
       status(j, 'Entpacke …');
       final work = await Directory(p.join((await getTemporaryDirectory()).path, 'port-studio-update-${u.version}'))

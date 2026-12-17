@@ -19,7 +19,7 @@ class AppSettings {
   double scale = 1.0;
   bool effects = true;
   // Automatische Updates
-  bool appUpdates = true; // nach neuer Port-Studio-Version sehen
+  bool appUpdates = true; // nach neuer Studio-Version sehen
   bool firmwareNotice = true; // beim Verbinden auf neue Firmware hinweisen
   bool autoSync = true; // SD-Karte inkl. Apps beim Verbinden auf den Stand des Releases bringen
   String skippedAppVersion = '';

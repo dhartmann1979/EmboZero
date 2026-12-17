@@ -1,8 +1,8 @@
-# Handbuch ESP32 Port Studio
+# Handbuch T-Embed Flipper Zero Studio
 
 ![T-Embed Flipper Zero](../../docs/brand/banner-1280.png)
 
-ESP32 Port Studio verwaltet den Flipper-Zero-ESP32-Port auf dem LilyGo T-Embed CC1101 über USB: Firmware, SD-Karte,
+T-Embed Flipper Zero Studio verwaltet den Flipper-Zero-ESP32-Port auf dem LilyGo T-Embed CC1101 über USB: Firmware, SD-Karte,
 Apps und Dateien, dazu ein Live-Bild des Displays. Für den schnellen Einstieg siehe [Schnellstart](ANLEITUNG.md).
 
 **Inhalt:** [Oberfläche](#oberfläche) · [Gerät](#gerät) · [Dateien](#dateien) · [Apps](#apps) ·
@@ -158,13 +158,13 @@ Alles kommt aus den GitHub-Releases des Forks
 
 | Was | Wie | Wann |
 |---|---|---|
-| ESP32 Port Studio | Hinweis *Jetzt aktualisieren*: lädt das Paket für das eigene System (`PortStudio-…`), prüft die SHA-256-Prüfsumme aus dem Release, ersetzt die Programmdateien und startet neu | beim Start und alle 6 Stunden |
+| T-Embed Flipper Zero Studio | Hinweis *Jetzt aktualisieren*: lädt das Paket für das eigene System (`T-Embed-Flipper-Zero-Studio-…`), prüft die SHA-256-Prüfsumme aus dem Release, ersetzt die Programmdateien und startet neu | beim Start und alle 6 Stunden |
 | Firmware per USB | Hinweis beim Verbinden, *Firmware → Update installieren* (OTA über die SD-Karte) | beim Verbinden |
 | SD-Karte und Apps per USB | Abgleich wie oben unter [SD-Karte](#sd-karte) | beim Verbinden |
 | Firmware und SD per WLAN | am T-Embed: *Settings → Update Firmware* | Prüfung einmal pro Start nach dem WLAN-Connect |
 
 **App-Update:** Linux ersetzt `port_studio`, `lib/` und `data/` im Installationsordner (Symbole und
-Startmenü-Eintrag bleiben), Windows den Programmordner, macOS das Programm *ESP32 Port Studio.app*. Fehlen die
+Startmenü-Eintrag bleiben), Windows den Programmordner, macOS das Programm *T-Embed Flipper Zero Studio.app*. Fehlen die
 Schreibrechte – etwa nach `sudo ./install.sh` in `/opt/port-studio` –, öffnet die App die Release-Seite; dann das
 neue Paket wie beim ersten Mal installieren. *Später* blendet diese Version aus, bis eine neuere kommt.
 
@@ -192,7 +192,7 @@ git tag v2.0.0-dh1 && git push origin v2.0.0-dh1
 Der Workflow setzt die Version in die Firmware, baut sie mit ESP-IDF 5.4.1, baut die SD-Apps aus
 `applications_user/` gegen diese Firmware neu (`tools/rebuild_sd_apps.sh`, mit Symbolprüfung; schlägt eine App
 fehl, bleibt die vorgebaute Datei und die Release-Notizen nennen sie), erzeugt `sdcard.zip`, `files.txt` und
-`furi_esp32.bin.sha256`, baut die App für Linux, Windows und macOS (`PortStudio-version.txt` enthält ihre Version)
+`furi_esp32.bin.sha256`, baut die App für Linux, Windows und macOS (`T-Embed-Flipper-Zero-Studio-version.txt` enthält ihre Version)
 und legt alles in ein GitHub-Release. Zum Schluss füllt er den Update-Kanal (Branch `update`) für das WLAN-Update. Versionen mit Bindestrich
 (`-dh1`, `-rc1`) werden als Vorabversion markiert. Alternativ unter *Actions → Release → Run workflow* mit Version.
 
