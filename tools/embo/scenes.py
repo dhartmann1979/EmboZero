@@ -1,15 +1,50 @@
+from PIL import ImageFilter
 from props import *
 SC=0.92
+# Animation phase of the frame being drawn (set by produce.py): (i, N). With it
+# coon_at adds the small, continuous motion of a living animal: breathing,
+# a slow head sway, eye drift, eyelid blinks, an ear twitch, a soft shadow.
+LIFE=None
+def set_life(i,N): 
+    global LIFE; LIFE=(i,N)
+def set_life_off():
+    global LIFE; LIFE=None
+def _bump(p,at,w):
+    d=abs(((p-at)+0.5)%1.0-0.5)
+    return max(0.0,1-d/w)
+def life_kw(kw):
+    if LIFE is None: return kw
+    i,N=LIFE; p=(i/N)%1.0; T=2*math.pi
+    kw=dict(kw)
+    kw['headdy']=kw.get('headdy',0)+1.1*math.sin(T*2*p)          # breathing
+    kw['headtilt']=kw.get('headtilt',0)+1.6*math.sin(T*p+0.7)     # slow sway
+    lx,ly=kw.get('look',(0,0))
+    kw['look']=(lx+0.12*math.sin(T*p*3+1),ly+0.08*math.sin(T*p*2))
+    tw=_bump(p,0.62,0.05)                                          # ear twitch
+    e=kw.get('ear',(0,0)); kw['ear']=(e[0]+3*tw,e[1])
+    if not kw.get('blink'):
+        lid=max(_bump(p,0.18,0.035),_bump(p,0.71,0.035))         # two blinks per loop
+        if lid>0: kw['sleepy']=max(kw.get('sleepy',0),2.2*min(1,lid*1.6))
+    if kw.get('arms') in ('wave','wave2'):
+        kw['arms']='wave'; kw['wavep']=0.5+0.5*math.sin(T*4*p)     # smooth waving
+    return kw
 def coon_at(c,x,**kw):
     c.sc=SC; c.ox=x*(1-SC)+ (0); c.oy=8
     # raccoon(...,x,...) uses raw coords multiplied by sc; place so centre lands at x
     c.ox=x-x*SC
-    raccoon(c,x,0,**kw)
+    # soft contact shadow under the feet
+    m,d=c.mask(); X,Y=c.T((x,150)); R=48*c.sc*SS; r=8*c.sc*SS
+    d.ellipse((X-R,Y-r,X+R,Y+r),fill=int(255*0.38)); c.paint(m.filter(ImageFilter.GaussianBlur(r*0.9)),(10,8,14))
+    raccoon(c,x,0,**life_kw(kw))
 def reset(c): c.sc=1; c.ox=0; c.oy=0
 def P(c,x,y):
     """raccoon-local point -> screen point (for props held by Embo)"""
     return (x*c.sc+c.ox,y*c.sc+c.oy)
-def tail_of(i,n): return round(3*math.sin(i/n*2*math.pi*2))
+def ix(lst,i):
+    """lst[i] for a fractional frame index: linear in-between, wraps around."""
+    a=int(math.floor(i)); f=i-a; n=len(lst)
+    return lst[a%n]*(1-f)+lst[(a+1)%n]*f
+def tail_of(i,n): return 3*math.sin(i/n*2*math.pi*2)+0.8*math.sin(i/n*2*math.pi*3+1)
 
 # ---------------- scenes ----------------
 def s_signal(i,N=24):
@@ -125,8 +160,8 @@ def s_trash(i,N=24):
     # street lamp glow
     c.glow(270,40,50,hexc('ffd890'),0.22); c.fill('poly',[(266,30),(274,30),(276,38),(264,38)],hexc('ffe8a8'),None,None,OL,0.8)
     c.stroke([(270,38),(270,146)],2.4,hexc('20202a'),curve=False)
-    rise=[60,60,58,56,60,52,40,28,18,10,6,4,4,4,4,4,4,4,4,6,10,20,40,60][i]
-    shake=[0,0,2,-2,2,-2,1,0][i%8] if i<6 else 0
+    rise=ix([60,60,58,56,60,52,40,28,18,10,6,4,4,4,4,4,4,4,4,6,10,20,40,60],i)
+    shake=ix([0,0,2,-2,2,-2,1,0],i%8) if i<6 else 0
     cx=120
     if rise<60:
         coon_at(c,cx,blink=1 if i==15 else 0,look=(0.3,-0.3) if i<14 else (0.6,0.2),tail=0,mouth=1 if 10<=i<=18 else 0,
@@ -143,8 +178,8 @@ def s_trash_frame(i,N=24):
     base.fill('poly',[(-2,146),(322,146),(322,172),(-2,172)],hexc('2e2e36'),None,hexc('44444e'),OL,0.6)
     base.glow(270,40,50,hexc('ffd890'),0.22); base.fill('poly',[(266,30),(274,30),(276,38),(264,38)],hexc('ffe8a8'),None,None,OL,0.8)
     base.stroke([(270,38),(270,146)],2.4,hexc('20202a'),curve=False)
-    rise=[64,64,64,64,64,58,46,32,20,12,8,6,6,6,6,6,6,6,6,8,14,30,48,64][i]
-    lid=[0,6,-4,6,-4,14,24,30,30,30,30,30,30,30,30,30,30,30,30,30,30,24,14,0][i]
+    rise=ix([64,64,64,64,64,58,46,32,20,12,8,6,6,6,6,6,6,6,6,8,14,30,48,64],i)
+    lid=ix([0,6,-4,6,-4,14,24,30,30,30,30,30,30,30,30,30,30,30,30,30,30,24,14,0],i)
     cx=120; cy=84
     trash_can(base,cx,cy,front=False,lid=lid) if lid<=0 else None
     if rise<64:
@@ -184,7 +219,7 @@ def monitor(c,x,y,w,h,t,lines):
     r=random.Random(7)
     L=[r.randint(4,int(w/3.2)) for _ in range(40)]
     for k in range(int(h/6)):
-        idx=(k+t)%40; ind=r.Random if False else (idx%4)*3
+        idx=int(k+t)%40; ind=(idx%4)*3
         ln=L[idx]
         col=[hexc('50ff90'),hexc('ffb35c'),hexc('7ac8ff')][idx%3]
         c.stroke([(x+4+ind,y+5+k*6),(x+4+ind+min(ln*2.6,w-10-ind),y+5+k*6)],1.6,col,curve=False)
@@ -252,9 +287,9 @@ def s_music(i,N=24):
         on=(i//2+k)%3==0
         c.glow(x,20,40,hexc(col),0.25 if on else 0.08)
     c.fill('poly',[(-2,146),(322,146),(322,172),(-2,172)],hexc('2a1a34'),None,hexc('4a2a54'),OL,0.6)
-    bob=[0,2,3,2][i%4]
-    coon_at(c,120,blink=2,look=(0,0),tail=tail_of(i,N)*2,mouth=1 if (i//4)%2 else 0,arms='hold',headdy=bob,headtilt=[0,1,0,-1][(i//2)%4]*2,cheeks=1)
-    hx,hy=P(c,120+[0,1,0,-1][(i//2)%4]*2,58+bob)
+    bob=ix([0,2,3,2],i%4)
+    coon_at(c,120,blink=2,look=(0,0),tail=tail_of(i,N)*2,mouth=1 if (i//4)%2 else 0,arms='hold',headdy=bob,headtilt=ix([0,1,0,-1],(i/2)%4)*2,cheeks=1)
+    hx,hy=P(c,120+ix([0,1,0,-1],(i/2)%4)*2,58+bob)
     reset(c)
     # headphones in screen space (scaled)
     c.sc=SC; c.ox=0; c.oy=0
@@ -283,7 +318,7 @@ def s_nfc(i,N=24):
     # T-Embed on the desk
     tembed(c,150,118,1.0,wave=i*0.8 if i>=10 else 0)
     # card comes down from above in the right paw's direction
-    cy=[40,46,52,58,66,74,82,90,96,100,102,102,102,102,102,102,98,90,80,70,60,50,44,40][i]
+    cy=ix([40,46,52,58,66,74,82,90,96,100,102,102,102,102,102,102,98,90,80,70,60,50,44,40],i)
     cx=196
     card(c,cx,cy,-0.15)
     for sx in (-1,1): c.fill('ell',(96+sx*28,119,6.5,5.5),DARK,None,DARK_L,OL,1.0)
@@ -323,7 +358,7 @@ def s_tv(i,N=24,ir=True):
     c.fill('poly',[(-2,146),(322,146),(322,172),(-2,172)],hexc('3a2e30'),None,hexc('54443e'),OL,0.6)
     # sofa
     c.fill('blob',[[(20,152),(14,92),(40,84),(100,84)],[(100,84),(160,84),(186,92),(180,152)]],hexc('2d5d7c'),hexc('1a3a54'),hexc('4a86b0'),OL,1.2)
-    channel=[3,3,0,0,0,0,0,0,1,1,1,1,1,1,1,1,2,2,2,2,2,2,1,1][i] if ir else [1]*N
+    channel=[3,3,0,0,0,0,0,0,1,1,1,1,1,1,1,1,2,2,2,2,2,2,1,1][int(i)] if ir else [1]*N
     channel=channel[i] if not ir else channel
     zap=ir and i in (1,7,15,21)
     coon_at(c,96,blink=2 if (ir and 9<=i<=14) or ((not ir) and 10<=i<=13) else (1 if i==4 else 0),look=(1,-0.2),tail=tail_of(i,N),

@@ -3,11 +3,11 @@ from lib3 import *
 FUR=hexc('8d929c'); FUR_S=hexc('5e636e'); FUR_L=hexc('b9bec7')
 DARK=hexc('2a2c33'); DARK_L=hexc('454852')
 CREAM=hexc('eceae4'); CREAM_S=hexc('c4c1b8')
-OL=hexc('1b1a20')
+OL=hexc('27242c')  # soft dark outline (not pure black)
 ORANGE=hexc('ff8a1f'); ORANGE_S=hexc('c25a0c'); ORANGE_L=hexc('ffb35c')
 NOSE=hexc('1d1d22'); PINK=hexc('d98a8a')
 IRIS=hexc('ffa53a')
-def raccoon(c,x=0,y=0,blink=0,look=(0,0),ear=(0,0),tail=0,mouth=0,arms='hold',headtilt=0,brow=0,headdy=0,sleepy=0,cheeks=0,notail=False):
+def raccoon(c,x=0,y=0,blink=0,look=(0,0),ear=(0,0),tail=0,mouth=0,arms='hold',headtilt=0,brow=0,headdy=0,sleepy=0,cheeks=0,notail=False,wavep=None):
     """sitting raccoon, centered at x, ground y+150 (units at sc). front 3/4 view."""
     X=lambda a:a+x; Y=lambda b:b+y
     # --- tail (ringed), curling on the right
@@ -28,6 +28,9 @@ def raccoon(c,x=0,y=0,blink=0,look=(0,0),ear=(0,0),tail=0,mouth=0,arms='hold',he
     # --- body
     body=[[(X(-28),Y(146)),(X(-36),Y(116)),(X(-28),Y(92)),(X(0),Y(88))],[(X(0),Y(88)),(X(28),Y(92)),(X(36),Y(116)),(X(28),Y(146))],[(X(28),Y(146)),(X(10),Y(150)),(X(-10),Y(150)),(X(-28),Y(146))]]
     c.fill('blob',body,FUR,FUR_S,FUR_L)
+    for (a,b) in ((-30,104),(-32,114),(-30,124),(-28,134),(30,104),(32,114),(30,124),(28,134)):
+        sx=1 if a>0 else -1
+        c.stroke([(X(a-sx*4),Y(b)),(X(a-sx*1),Y(b+3)),(X(a+sx*1),Y(b+2))],0.8,FUR_S)
     belly=[[(X(-16),Y(146)),(X(-22),Y(120)),(X(-14),Y(100)),(X(0),Y(100))],[(X(0),Y(100)),(X(14),Y(100)),(X(22),Y(120)),(X(16),Y(146))],[(X(16),Y(146)),(X(6),Y(148)),(X(-6),Y(148)),(X(-16),Y(146))]]
     c.fill('blob',belly,CREAM,CREAM_S,None,None)
     # fur tufts on belly
@@ -119,7 +122,8 @@ def raccoon(c,x=0,y=0,blink=0,look=(0,0),ear=(0,0),tail=0,mouth=0,arms='hold',he
     if arms in ('wave','wave2'):
         c.fill('blob',[[(X(-26),Y(98)),(X(-36),Y(110)),(X(-30),Y(126)),(X(-20),Y(128))],[(X(-20),Y(128)),(X(-14),Y(122)),(X(-20),Y(112)),(X(-26),Y(98))]],FUR,FUR_S,FUR_L,OL,1.2)
         c.fill('ell',(X(-20),Y(127),7,5),DARK,None,DARK_L,OL,1.0)
-        tip=(46,58) if arms=='wave' else (54,66)
+        if wavep is None: wavep=0.0 if arms=='wave' else 1.0
+        tip=(46+8*wavep,58+8*wavep)
         c.fill('blob',[[(X(24),Y(98)),(X(40),Y(94)),(X(tip[0]),Y(tip[1]+18)),(X(tip[0]+2),Y(tip[1]+2))],[(X(tip[0]+2),Y(tip[1]+2)),(X(tip[0]-8),Y(tip[1])),(X(tip[0]-8),Y(tip[1]+20)),(X(22),Y(90))]],FUR,FUR_S,FUR_L,OL,1.2)
         c.fill('ell',(X(tip[0]-2),Y(tip[1]),7,6.5),DARK,None,DARK_L,OL,1.1)
         for k in (-3,0,3): c.stroke([(X(tip[0]-2+k),Y(tip[1]-6)),(X(tip[0]-2+k*1.3),Y(tip[1]-3))],0.7,DARK_L,curve=False)
