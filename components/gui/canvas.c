@@ -272,6 +272,7 @@ const CanvasFontParameters* canvas_get_font_params(const Canvas* canvas, Font fo
 void canvas_clear(Canvas* canvas) {
     furi_check(canvas);
     u8g2_ClearBuffer(&canvas->fb);
+    hdc_set_enabled(furi_hal_display_hd_available());
     hdc_frame_begin();
 }
 

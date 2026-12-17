@@ -52,6 +52,11 @@ void hdc_set_geometry(float ox, float oy, float sx, float sy) {
 }
 
 void hdc_frame_begin(void) {
+    suspended = false;
+    if(!hdc_enabled) {
+        frame_valid = false;
+        return;
+    }
     if(!cov) cov = HDC_ALLOC(HDC_W * HDC_H);
     if(!cov) {
         frame_valid = false;

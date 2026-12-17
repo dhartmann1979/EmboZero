@@ -542,14 +542,21 @@ static void ui_fg_color_changed(VariableItem* item) {
     notification_apply_ui_color(app->notification);     /* live preview */
     notification_message_save_settings(app->notification); /* persist */
 }
-#define UI_SCALE_COUNT 3
-const char* const ui_scale_text[UI_SCALE_COUNT] = {"Smooth", "Sharp 2x", "Classic"};
+#define UI_SCALE_COUNT 4
+/* Menu order; the value is the FuriHalDisplayScaleMode. */
+const char* const ui_scale_text[UI_SCALE_COUNT] = {"HD", "Smooth", "Sharp 2x", "Classic"};
+static const uint8_t ui_scale_value[UI_SCALE_COUNT] = {
+    FuriHalDisplayScaleHd,
+    FuriHalDisplayScaleSmooth,
+    FuriHalDisplayScaleSharp,
+    FuriHalDisplayScaleClassic,
+};
 
 static void ui_scale_changed(VariableItem* item) {
     NotificationAppSettings* app = variable_item_get_context(item);
     uint8_t index = variable_item_get_current_value_index(item);
     variable_item_set_current_value_text(item, ui_scale_text[index]);
-    notification_set_ui_scale_mode(app->notification, index); /* applies + persists */
+    notification_set_ui_scale_mode(app->notification, ui_scale_value[index]); /* applies + persists */
 }
 const char* const ui_menu_style_text[2] = {"Classic", "Native"};
 
@@ -619,9 +626,10 @@ static NotificationAppSettings* alloc_settings(void) {
     if(furi_hal_display_get_h_res() > 128) {
         item = variable_item_list_add(
             app->variable_item_list, "Screen Scaling", UI_SCALE_COUNT, ui_scale_changed, app);
-        value_index = app->notification->ui_scale_mode < UI_SCALE_COUNT ?
-                          app->notification->ui_scale_mode :
-                          0;
+        value_index = 0;
+        for(uint8_t i = 0; i < UI_SCALE_COUNT; i++) {
+            if(ui_scale_value[i] == app->notification->ui_scale_mode) value_index = i;
+        }
         variable_item_set_current_value_index(item, value_index);
         variable_item_set_current_value_text(item, ui_scale_text[value_index]);
 

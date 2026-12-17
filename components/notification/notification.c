@@ -29,7 +29,9 @@
  * layout (changing it would reset every user's settings). */
 #define UI_SCALE_SETTINGS_PATH    INT_PATH(".display_scale.settings")
 #define UI_SCALE_SETTINGS_MAGIC   0x53
-#define UI_SCALE_SETTINGS_VERSION 0x02
+#define UI_SCALE_SETTINGS_VERSION 0x03
+/* v2 had no HD mode; Smooth was its default and becomes HD on update. */
+#define UI_SCALE_SETTINGS_VERSION_V2 0x02
 
 typedef struct {
     uint8_t scale_mode; /* FuriHalDisplayScaleMode */
@@ -867,17 +869,26 @@ static void notification_save_ui_scale(NotificationApp* app) {
 }
 
 static void notification_load_ui_scale(NotificationApp* app) {
-    UiScaleSettings st = {.scale_mode = FuriHalDisplayScaleSmooth, .native_menus = 1};
+    UiScaleSettings st = {.scale_mode = FuriHalDisplayScaleHd, .native_menus = 1};
     if(!saved_struct_load(
            UI_SCALE_SETTINGS_PATH,
            &st,
            sizeof(st),
            UI_SCALE_SETTINGS_MAGIC,
            UI_SCALE_SETTINGS_VERSION)) {
-        st.scale_mode = FuriHalDisplayScaleSmooth;
-        st.native_menus = 1;
+        if(saved_struct_load(
+               UI_SCALE_SETTINGS_PATH,
+               &st,
+               sizeof(st),
+               UI_SCALE_SETTINGS_MAGIC,
+               UI_SCALE_SETTINGS_VERSION_V2)) {
+            if(st.scale_mode == FuriHalDisplayScaleSmooth) st.scale_mode = FuriHalDisplayScaleHd;
+        } else {
+            st.scale_mode = FuriHalDisplayScaleHd;
+            st.native_menus = 1;
+        }
     }
-    if(st.scale_mode >= FuriHalDisplayScaleCount) st.scale_mode = FuriHalDisplayScaleSmooth;
+    if(st.scale_mode >= FuriHalDisplayScaleCount) st.scale_mode = FuriHalDisplayScaleHd;
     app->ui_scale_mode = st.scale_mode;
     app->ui_native_menus = st.native_menus ? 1 : 0;
     furi_hal_display_set_scale_mode((FuriHalDisplayScaleMode)st.scale_mode);
@@ -886,7 +897,7 @@ static void notification_load_ui_scale(NotificationApp* app) {
 
 void notification_set_ui_scale_mode(NotificationApp* app, uint8_t mode) {
     if(!app) return;
-    if(mode >= FuriHalDisplayScaleCount) mode = FuriHalDisplayScaleSmooth;
+    if(mode >= FuriHalDisplayScaleCount) mode = FuriHalDisplayScaleHd;
     app->ui_scale_mode = mode;
     furi_hal_display_set_scale_mode((FuriHalDisplayScaleMode)mode);
     notification_save_ui_scale(app);
