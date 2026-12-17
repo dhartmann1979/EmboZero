@@ -372,7 +372,7 @@ static void sync_task(void* arg) {
         }
         ok = n > 0 && e >= 0;
         if(ok) {
-            snprintf(done_for_day, sizeof(done_for_day), "%04u-%02u-%02u", dt.year, dt.month, dt.day);
+            snprintf(done_for_day, sizeof(done_for_day), "%04u-%02u-%02u", (unsigned)(dt.year % 10000u), (unsigned)(dt.month % 100u), (unsigned)(dt.day % 100u));
             File* s = storage_file_alloc(storage);
             if(storage_file_open(s, CAL_STAMP, FSAM_WRITE, FSOM_CREATE_ALWAYS)) {
                 storage_file_write(s, done_for_day, strlen(done_for_day));
@@ -393,7 +393,7 @@ void embo_calendar_sync_poll(bool connected) {
     DateTime dt;
     furi_hal_rtc_get_datetime(&dt);
     char today[11];
-    snprintf(today, sizeof(today), "%04u-%02u-%02u", dt.year, dt.month, dt.day);
+    snprintf(today, sizeof(today), "%04u-%02u-%02u", (unsigned)(dt.year % 10000u), (unsigned)(dt.month % 100u), (unsigned)(dt.day % 100u));
     if(strcmp(today, done_for_day) == 0) return;
     sync_running = true;
     next_tick = 0;

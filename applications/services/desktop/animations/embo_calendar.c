@@ -273,7 +273,7 @@ void embo_calendar_apply_timezone(void) {
 /* holidays.txt: "YYYY-MM-DD Name" per line (from date.nager.at). */
 static void holidays_from_cache(Storage* storage, EmboCalendarNow* now) {
     char key[12];
-    snprintf(key, sizeof(key), "%04u-%02u-%02u", now->year, now->month, now->day);
+    snprintf(key, sizeof(key), "%04u-%02u-%02u", (unsigned)(now->year % 10000u), (unsigned)(now->month % 100u), (unsigned)(now->day % 100u));
     File* f = storage_file_alloc(storage);
     if(storage_file_open(f, EMBO_CALENDAR_HOLIDAYS, FSAM_READ, FSOM_OPEN_EXISTING)) {
         char line[96];
@@ -294,7 +294,7 @@ static void holidays_from_cache(Storage* storage, EmboCalendarNow* now) {
 /* events.txt: "YYYY-MM-DD Y|N summary" (Y = repeats yearly). */
 static void events_from_cache(Storage* storage, EmboCalendarNow* now) {
     char key[12];
-    snprintf(key, sizeof(key), "%04u-%02u-%02u", now->year, now->month, now->day);
+    snprintf(key, sizeof(key), "%04u-%02u-%02u", (unsigned)(now->year % 10000u), (unsigned)(now->month % 100u), (unsigned)(now->day % 100u));
     File* f = storage_file_alloc(storage);
     if(storage_file_open(f, EMBO_CALENDAR_EVENTS, FSAM_READ, FSOM_OPEN_EXISTING)) {
         char line[128];
@@ -347,7 +347,7 @@ void embo_calendar_get(EmboCalendarNow* now) {
         holidays_from_cache(storage, now);
         events_from_cache(storage, now);
         char md[6];
-        snprintf(md, sizeof(md), "%02u-%02u", now->month, now->day);
+        snprintf(md, sizeof(md), "%02u-%02u", (unsigned)(now->month % 100u), (unsigned)(now->day % 100u));
         if(cfg.birthday[0] && strncmp(cfg.birthday, md, 5) == 0) now->tags |= EmboTagBirthday;
     }
     furi_record_close(RECORD_STORAGE);
