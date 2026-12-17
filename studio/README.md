@@ -62,8 +62,11 @@ flutter analyze && flutter test
   `PORTSTUDIO_PYTHON` zeigt bei Bedarf auf den Interpreter) und gegen einen simulierten ESP32-S3-ROM.
 - Ohne Hardware testen: `python -m portstudio.emulator --root ./emu-sd` in `tools/portstudio` starten und in den
   Einstellungen als festen Anschluss `socket://127.0.0.1:7777` eintragen.
-- Symbole neu erzeugen (nach Änderung von `assets/brand/studio-icon.svg`): `tool/icons.sh`
-  (braucht `rsvg-convert` und Pillow).
+- Symbole neu erzeugen: `python3 tools/brand/embo_brand.py` im Repo-Wurzelverzeichnis (App-Symbol mit Embo,
+  Banner, Favicons, Icon-Set), danach hier `tool/icons.sh` (braucht `rsvg-convert` und Pillow). Die SVGs betten Embo
+  als PNG ein; in der App zeigt die Seitenleiste deshalb `assets/brand/studio-256.png`.
+- Screenshots für Handbuch und Release: `SCREENSHOTS=1 flutter test test/screenshots_test.dart --update-goldens`
+  (der Emulator zeigt im Live-Bild Embo).
 - Protobuf-Klassen (`lib/proto`) stammen aus `tools/portstudio/proto/src` (flipperzero-protobuf 0.25):
   `protoc --dart_out=lib/proto -I ../tools/portstudio/proto/src ../tools/portstudio/proto/src/*.proto`
 

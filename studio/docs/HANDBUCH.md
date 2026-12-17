@@ -14,7 +14,7 @@ Firmware, SD-Karte, Apps und Dateien, dazu ein Live-Bild des Displays. Es gibt d
 Die App ist dem T-Embed nachempfunden: dunkles Gehäuse, oranges Display und der LED-Ring des Drehrads als Anzeige
 für Akku, SD-Karte und Fortschritt.
 
-- **Seitenleiste** (breite Fenster): Logo, die sieben Seiten, unten der Verbindungszustand mit *Verbinden* bzw.
+- **Seitenleiste** (breite Fenster): Logo (Embo über dem T-Embed), die sieben Seiten, unten der Verbindungszustand mit *Verbinden* bzw.
   *Trennen*. Zahlen an den Seiten zeigen verfügbare App-Updates und eine neuere Firmware.
 - **Untere Leiste** (schmale Fenster und Android): dieselben Seiten; *Verbinden/Trennen* sitzt oben rechts.
 - **Statuszeile** oben: Seitentitel, Firmware, Board, freier SD-Speicher, Akku, das gewählte Release und der

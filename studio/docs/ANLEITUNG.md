@@ -5,6 +5,10 @@
 In fünf Schritten vom Download bis zur laufenden Firmware mit Apps. Danach hält sich alles selbst aktuell
 (Schritt 6).
 
+Nach dem Flashen begrüßt dich auf dem T-Embed **Embo**, der Waschbär, der hier den Flipper-Delfin ersetzt:
+
+![T-Embed mit Embo](../../docs/brand/embo/t-embed-embo-hallo.png)
+
 ## 1. App laden
 
 Auf [GitHub → Releases](https://github.com/dhartmann1979/FlipperZeroESP32Port/releases) das neueste Release öffnen und

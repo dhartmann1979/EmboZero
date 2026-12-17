@@ -5,7 +5,6 @@ import 'dart:ui';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../theme/n8_theme.dart';
 
@@ -176,7 +175,8 @@ class N8Logo extends StatelessWidget {
         borderRadius: BorderRadius.circular(size / 4),
         boxShadow: [BoxShadow(color: l.accent.withValues(alpha: .35), blurRadius: 12, offset: const Offset(0, 4))],
       ),
-      child: SvgPicture.asset('assets/brand/studio-icon.svg', width: size, height: size),
+      // Embo-Symbol als PNG (das SVG bettet Embo als Bild ein, das flutter_svg nicht zeichnet)
+      child: Image.asset('assets/brand/studio-256.png', width: size, height: size, filterQuality: FilterQuality.medium),
     );
   }
 }

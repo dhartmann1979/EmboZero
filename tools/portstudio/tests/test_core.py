@@ -130,7 +130,7 @@ def test_screen_stream_and_input(emu, dev):
     dev.screen_stop()
     rows = frame_to_rows(frames[0])
     assert len(rows) == 64 and len(rows[0]) == 128
-    assert rows[0][5] and rows[63][5]  # Rahmen oben/unten
+    assert sum(map(sum, rows)) > 200  # Embo-Standbild bzw. Balken
     dev.send_input("ok")
     assert len(emu.inputs) == 3
 

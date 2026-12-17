@@ -254,14 +254,20 @@ class Session:
 
     def _stream_frames(self):
         n = 0
+        embo = Path(__file__).with_name("data") / "embo_hello.bin"  # Embo-Standbild (128x64, 1 bit) für Screenshots
+        frames = embo.read_bytes() if embo.exists() else b""
         while self.streaming:
-            data = bytearray(1024)
-            for x in range(128):  # wandernder Balken + Rahmen
-                data[x] |= 1
-                data[7 * 128 + x] |= 0x80
-                if (x + n) % 32 < 4:
-                    for page in range(8):
-                        data[page * 128 + x] = 0xFF
+            if len(frames) >= 1024:
+                k = (n // 2) % (len(frames) // 1024)
+                data = bytearray(frames[k * 1024:(k + 1) * 1024])
+            else:
+                data = bytearray(1024)
+                for x in range(128):  # wandernder Balken + Rahmen
+                    data[x] |= 1
+                    data[7 * 128 + x] |= 0x80
+                    if (x + n) % 32 < 4:
+                        for page in range(8):
+                            data[page * 128 + x] = 0xFF
             m = PB.Main(command_id=0)
             m.gui_screen_frame.data = bytes(data)
             try:
