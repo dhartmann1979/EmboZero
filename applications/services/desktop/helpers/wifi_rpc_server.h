@@ -6,7 +6,7 @@
 extern "C" {
 #endif
 
-/** RPC über WLAN fuer T-Embed Flipper Zero Studio.
+/** RPC über WLAN fuer Embo Zero Studio.
  *
  *  Sobald das Geraet im WLAN ist, lauscht es auf TCP-Port WIFI_RPC_PORT und meldet
  *  sich per mDNS als Dienst "_tembed-rpc._tcp" (die App findet es so automatisch).

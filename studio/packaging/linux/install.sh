@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# T-Embed Flipper Zero Studio – Installation unter Linux (GNOME, KDE Plasma, XFCE, Cinnamon, MATE, LXQt, i3/sway …)
+# Embo Zero Studio – Installation unter Linux (GNOME, KDE Plasma, XFCE, Cinnamon, MATE, LXQt, i3/sway …)
 #   ./install.sh              für den aktuellen Benutzer nach ~/.local (ohne sudo)
 #   sudo ./install.sh         systemweit nach /opt/port-studio, inkl. udev-Regel für den USB-Zugriff
 #   ./install.sh --uninstall  entfernen (Einstellungen bleiben erhalten)
@@ -32,7 +32,7 @@ if [ "$MODE" = "--uninstall" ]; then
   find "$ICONS" \( -name "$ID.png" -o -name "$ID.svg" -o -name "$ID-symbolic.svg" \) -delete 2>/dev/null || true
   [ "$(id -u)" -eq 0 ] && rm -f /etc/udev/rules.d/99-port-studio.rules
   refresh
-  echo "T-Embed Flipper Zero Studio entfernt."
+  echo "Embo Zero Studio entfernt."
   exit 0
 fi
 
@@ -62,4 +62,4 @@ else
   fi
 fi
 refresh
-echo "T-Embed Flipper Zero Studio installiert: $DEST (Start: port-studio oder über das Startmenü)"
+echo "Embo Zero Studio installiert: $DEST (Start: port-studio oder über das Startmenü)"

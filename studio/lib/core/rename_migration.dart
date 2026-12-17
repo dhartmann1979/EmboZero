@@ -1,4 +1,5 @@
-// Übergang von „ESP32 Port Studio“ (bis App 0.4.3) zu „T-Embed Flipper Zero Studio“.
+// Übergang von den alten Namen „ESP32 Port Studio“ (bis App 0.4.3) und „T-Embed Flipper Zero Studio“
+// (bis zur Umbenennung des Projekts in „Embo Zero“) zu „Embo Zero Studio“.
 //
 // App-ID, Programmname (port_studio) und Installationsordner bleiben gleich, damit Selbstupdate,
 // Protokoll- und Einstellungspfade unter Linux und macOS weiter stimmen. Zwei Stellen hängen aber
@@ -14,6 +15,8 @@ import 'package:path_provider/path_provider.dart';
 
 import '../version.dart';
 
+/// Frühere Namen der App, neuester zuerst.
+const legacyAppNames = ['T-Embed Flipper Zero Studio', 'ESP32 Port Studio'];
 const legacyAppName = 'ESP32 Port Studio';
 const desktopId = 'de.dien8schicht.port_studio';
 
@@ -38,12 +41,19 @@ Future<void> migrateFromPortStudio() async {
   }
 }
 
-/// Kopiert den Inhalt des alten Windows-Datenordners (…\ESP32 Port Studio) in [newDir],
-/// solange dort noch keine Einstellungen liegen. Der alte Ordner bleibt unangetastet.
+/// Kopiert den Inhalt des jüngsten alten Windows-Datenordners (…\T-Embed Flipper Zero Studio bzw.
+/// …\ESP32 Port Studio) in [newDir], solange dort noch keine Einstellungen liegen. Alte Ordner bleiben unangetastet.
 Future<bool> migrateSupportDir(String newDir) async {
-  final oldDir = Directory(p.join(p.dirname(newDir), legacyAppName));
-  if (p.equals(oldDir.path, newDir) || !oldDir.existsSync()) return false;
   if (File(p.join(newDir, 'shared_preferences.json')).existsSync()) return false;
+  Directory? oldDir;
+  for (final name in legacyAppNames) {
+    final d = Directory(p.join(p.dirname(newDir), name));
+    if (!p.equals(d.path, newDir) && d.existsSync()) {
+      oldDir = d;
+      break;
+    }
+  }
+  if (oldDir == null) return false;
   await Directory(newDir).create(recursive: true);
   for (final e in oldDir.listSync(recursive: true)) {
     final rel = p.relative(e.path, from: oldDir.path);
@@ -64,8 +74,12 @@ bool renameInFile(String path) {
   try {
     if (!f.existsSync()) return false;
     final s = f.readAsStringSync();
-    if (!s.contains(legacyAppName)) return false;
-    f.writeAsStringSync(s.replaceAll(legacyAppName, appName));
+    var t = s;
+    for (final name in legacyAppNames) {
+      t = t.replaceAll(name, appName);
+    }
+    if (t == s) return false;
+    f.writeAsStringSync(t);
     return true;
   } catch (_) {
     return false; // z. B. systemweit installiert ohne Schreibrechte – nicht schlimm

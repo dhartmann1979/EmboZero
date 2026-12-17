@@ -1,6 +1,6 @@
-# Schnellstart: T-Embed mit T-Embed Flipper Zero Studio
+# Schnellstart: T-Embed mit Embo Zero Studio
 
-![T-Embed Flipper Zero](../../docs/brand/banner-1280.png)
+![Embo Zero](../../docs/brand/banner-1280.png)
 
 In fünf Schritten vom Download bis zur laufenden Firmware mit Apps. Danach hält sich alles selbst aktuell
 (Schritt 6).
@@ -16,10 +16,10 @@ die Datei für das eigene System laden:
 
 | System | Datei | Start |
 |---|---|---|
-| Windows | `T-Embed-Flipper-Zero-Studio-windows-x86_64.zip` | entpacken, `port_studio.exe` |
-| macOS | `T-Embed-Flipper-Zero-Studio-macos.zip` | entpacken, nach *Programme* ziehen, beim ersten Mal Rechtsklick → *Öffnen* |
-| Android | `T-Embed-Flipper-Zero-Studio-android.apk` | öffnen und installieren (Quelle einmal erlauben); T-Embed per USB-C, WLAN oder Bluetooth |
-| Linux | `T-Embed-Flipper-Zero-Studio-linux-x86_64.tar.gz` | entpacken, `sudo ./install.sh`, dann „T-Embed Flipper Zero Studio“ im Startmenü |
+| Windows | `Embo-Zero-Studio-windows-x86_64.zip` | entpacken, `port_studio.exe` |
+| macOS | `Embo-Zero-Studio-macos.zip` | entpacken, nach *Programme* ziehen, beim ersten Mal Rechtsklick → *Öffnen* |
+| Android | `Embo-Zero-Studio-android.apk` | öffnen und installieren (Quelle einmal erlauben); T-Embed per USB-C, WLAN oder Bluetooth |
+| Linux | `Embo-Zero-Studio-linux-x86_64.tar.gz` | entpacken, `sudo ./install.sh`, dann „Embo Zero Studio“ im Startmenü |
 
 Unter Linux richtet `sudo ./install.sh` auch die USB-Rechte ein. Ohne sudo: `./install.sh` und einmal
 `sudo usermod -aG dialout $USER` (danach ab- und wieder anmelden).
@@ -40,9 +40,9 @@ Seite **Firmware**:
   Bootloader, Partitionstabelle und Firmware. Klappt der automatische Wechsel in den Download-Modus nicht:
   **BOOT-Taste halten, USB einstecken, loslassen**, dann erneut *Komplett flashen*.
 
-**Umstieg auf den Fork:** Läuft auf dem T-Embed noch Upstream-Firmware oder ein Stand vor 2.0.0-dh3, holt das
-WLAN-Update am Gerät seine Dateien noch vom Original-Projekt. Dann einmal die Seite **Flasher** öffnen und auf
-*<Version> flashen* klicken. Danach kommen alle Updates aus dem Fork – per App und per WLAN.
+**Umstieg auf Embo Zero:** Läuft auf dem T-Embed noch die Firmware des Ursprungsprojekts oder ein Stand vor 2.0.0-dh3, holt das
+WLAN-Update am Gerät seine Dateien noch vom Ursprungsprojekt. Dann einmal die Seite **Flasher** öffnen und auf
+*<Version> flashen* klicken. Danach kommen alle Updates von Embo Zero – per App und per WLAN.
 
 ## 4. SD-Karte befüllen
 
@@ -59,7 +59,7 @@ der Download-Knopf an einer Karte installiert einzeln. Eigene `.fap`-Dateien üb
 
 ## 6. Automatisch aktuell bleiben
 
-- **App:** Gibt es eine neue Version von T-Embed Flipper Zero Studio, erscheint oben ein Hinweis – **Jetzt aktualisieren**
+- **App:** Gibt es eine neue Version von Embo Zero Studio, erscheint oben ein Hinweis – **Jetzt aktualisieren**
   lädt sie, ersetzt die Programmdateien und startet neu.
 - **Firmware:** Beim Verbinden meldet die App eine neuere Firmware (Hinweis oben, *Zur Firmware* → *Update
   installieren*).

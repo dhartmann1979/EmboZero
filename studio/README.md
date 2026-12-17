@@ -1,10 +1,10 @@
-# T-Embed Flipper Zero Studio
+# Embo Zero Studio
 
-![T-Embed Flipper Zero Studio](../docs/brand/studio/banner-1280.png)
+![Embo Zero Studio](../docs/brand/studio/banner-1280.png)
 
 **[Schnellstart](docs/ANLEITUNG.md) · [Handbuch](docs/HANDBUCH.md)**
 
-Desktop-App für den Flipper-Zero-ESP32-Port auf dem **LilyGo T-Embed CC1101** – für Windows, macOS und Linux,
+App für die Firmware Embo Zero auf dem **LilyGo T-Embed CC1101** – für Windows, macOS und Linux,
 gebaut mit Flutter im Die-N8schicht-Design (Farbprofil „T-Embed“ in Bernstein, weitere Profile wählbar).
 
 ![Gerät](docs/screenshots/geraet.png)
@@ -18,10 +18,10 @@ gebaut mit Flutter im Die-N8schicht-Design (Farbprofil „T-Embed“ in Bernstei
 | **Apps** | Katalog aus der `sdcard.zip` des Releases gegen die installierten Apps: *nicht installiert / installiert / Update verfügbar / nur auf dem Gerät*, mit Symbol, Kategorie und API-Version. Installieren, alle aktualisieren, entfernen, starten, eigene `.fap` mit Kategorie installieren |
 | **SD-Karte** | SD-Inhalt aus Release, ZIP oder Ordner mit der Karte abgleichen – wie das WLAN-Update des Geräts über `files.txt` (eigene Änderungen bleiben) oder per MD5, nur Fehlendes/Geändertes übertragen, beim Verbinden auch automatisch; ganze Karte sichern |
 | **Firmware** | Installierte Version gegen die Releases, Release-Notizen, **OTA-Update** über die SD-Karte, **Komplett flashen** (Bootloader + Partitionen + Firmware) über den ROM-Download-Modus – ohne esptool oder Python |
-| **Flasher** | Ein-Klick-Umstieg auf die neueste Fork-Firmware per USB (Bootloader + Partitionen + Firmware), erkennt den Download-Modus selbst, zeigt ob das WLAN-Update schon aus dem Fork kommt |
-| **Einstellungen** | Firmware-Quelle (eigener Fork, Upstream auf GitHub, Upstream-Server, eigene URL oder lokaler Build-Ordner), Vorabversionen, **automatische Updates** (App-Selbstupdate, Firmware-Hinweis, SD/Apps aktuell halten), automatisch verbinden, Aussehen, Protokoll |
+| **Flasher** | Ein-Klick-Umstieg auf die neueste Embo-Zero-Firmware per USB (Bootloader + Partitionen + Firmware), erkennt den Download-Modus selbst, zeigt ob das WLAN-Update schon aus dem Fork kommt |
+| **Einstellungen** | Firmware-Quelle (Embo Zero, Ursprung auf GitHub, eigene URL oder lokaler Build-Ordner), Vorabversionen, **automatische Updates** (App-Selbstupdate, Firmware-Hinweis, SD/Apps aktuell halten), automatisch verbinden, Aussehen, Protokoll |
 
-**Selbstupdate:** Ist in den Releases eine neuere App (`T-Embed-Flipper-Zero-Studio-version.txt`), zeigt die App oben *Jetzt
+**Selbstupdate:** Ist in den Releases eine neuere App (`Embo-Zero-Studio-version.txt`), zeigt die App oben *Jetzt
 aktualisieren*: Paket laden, SHA-256 prüfen, Programmdateien ersetzen, neu starten (`lib/core/self_update.dart`).
 
 Die App verbindet sich selbst: Sie weckt über die USB-Konsole die Flipper-Schnittstelle des Ports auf
@@ -40,10 +40,10 @@ git tag v2.0.0-dh1 && git push origin v2.0.0-dh1
 
 ## Installation
 
-- **Windows:** `T-Embed-Flipper-Zero-Studio-windows-x86_64.zip` entpacken, `port_studio.exe` starten.
-- **macOS:** `T-Embed-Flipper-Zero-Studio-macos.zip` entpacken, „T-Embed Flipper Zero Studio“ in *Programme* ziehen. Beim ersten Start
+- **Windows:** `Embo-Zero-Studio-windows-x86_64.zip` entpacken, `port_studio.exe` starten.
+- **macOS:** `Embo-Zero-Studio-macos.zip` entpacken, „Embo Zero Studio“ in *Programme* ziehen. Beim ersten Start
   Rechtsklick → *Öffnen* (nicht signiert).
-- **Linux:** `T-Embed-Flipper-Zero-Studio-linux-x86_64.tar.gz` entpacken und `./install.sh` ausführen. Das legt Startmenü-Eintrag,
+- **Linux:** `Embo-Zero-Studio-linux-x86_64.tar.gz` entpacken und `./install.sh` ausführen. Das legt Startmenü-Eintrag,
   Symbole in allen Größen (hicolor, scalable, symbolic – GNOME, KDE Plasma, XFCE, Cinnamon, MATE, LXQt) und die
   AppStream-Beschreibung an. `sudo ./install.sh` installiert systemweit und richtet die udev-Regel für den
   USB-Zugriff ein; ohne sudo den Benutzer in die Gruppe `dialout` aufnehmen.

@@ -1,10 +1,10 @@
 [Desktop Entry]
 Type=Application
 Version=1.5
-Name=T-Embed Flipper Zero Studio
+Name=Embo Zero Studio
 GenericName=Flipper-Port-Verwaltung
 GenericName[en]=Flipper port manager
-Comment=Firmware, SD-Karte und Apps für den Flipper-Zero-Port auf dem LilyGo T-Embed
+Comment=Firmware, SD-Karte und Apps für Embo Zero auf dem LilyGo T-Embed
 Comment[en]=Firmware, SD card and apps for the Flipper Zero port on the LilyGo T-Embed
 Exec=port-studio
 TryExec=port-studio

@@ -391,7 +391,7 @@ static void qflipper_bridge_run(UsbRpcSrv* srv) {
 
         case UsbRpcEventSessionReset:
             /* stop_session or decode error: start over with a fresh session so
-             * the host can keep talking (qFlipper/T-Embed Flipper Zero Studio just continue). */
+             * the host can keep talking (qFlipper/Embo Zero Studio just continue). */
             if(srv->session_open) {
                 FURI_LOG_W(TAG, "RPC session closed by RPC layer — reopening");
                 usb_rpc_session_close(srv);

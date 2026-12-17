@@ -1,8 +1,8 @@
-# Handbuch T-Embed Flipper Zero Studio
+# Handbuch Embo Zero Studio
 
-![T-Embed Flipper Zero Studio](../../docs/brand/studio/banner-1280.png)
+![Embo Zero Studio](../../docs/brand/studio/banner-1280.png)
 
-T-Embed Flipper Zero Studio verwaltet den Flipper-Zero-ESP32-Port auf dem LilyGo T-Embed CC1101 über USB, WLAN oder Bluetooth:
+Embo Zero Studio verwaltet die Firmware Embo Zero auf dem LilyGo T-Embed CC1101 über USB, WLAN oder Bluetooth:
 Firmware, SD-Karte, Apps und Dateien, dazu ein Live-Bild des Displays. Es gibt die App für Windows, macOS, Linux und Android. Für den schnellen Einstieg siehe [Schnellstart](ANLEITUNG.md).
 
 **Inhalt:** [Oberfläche](#oberfläche) · [Verbinden](#verbinden-usb-wlan-bluetooth) · [Android](#android) · [Gerät](#gerät) · [Dateien](#dateien) · [Apps](#apps) ·
@@ -43,7 +43,7 @@ für Akku, SD-Karte und Fortschritt.
 
 ![Android](screenshots/android-geraet.png)
 
-- **Installieren:** `T-Embed-Flipper-Zero-Studio-android.apk` aus dem Release laden und öffnen (einmalig
+- **Installieren:** `Embo-Zero-Studio-android.apk` aus dem Release laden und öffnen (einmalig
   „Apps aus dieser Quelle installieren“ erlauben).
 - **Update vor dem Verbinden:** Beim Start sieht die App zuerst nach einer neuen Version und installiert sie auf
   Wunsch (*Jetzt installieren*), erst danach verbindet sie sich mit dem T-Embed. *Später* überspringt das.
@@ -158,9 +158,8 @@ Delfin-Animationen werden dabei gelöscht, eigene Animationen bleiben erhalten.
 ![Einstellungen](screenshots/einstellungen.png)
 
 - **Firmware-Quelle:**
-  - *Mein Fork* – `dhartmann1979/FlipperZeroESP32Port` (Standard, mit SD-Inhalt und Apps)
-  - *Upstream (GitHub)* – `Sor3nt/Flipper-Zero-ESP32-Port`
-  - *Upstream-Server* – nur die aktuelle Firmware, ohne SD-Inhalt
+  - *Embo Zero* – `dhartmann1979/FlipperZeroESP32Port` (Standard, mit SD-Inhalt und Apps)
+  - *Ursprung* – `Sor3nt/Flipper-Zero-ESP32-Port`, der ESP32-Port, auf dem Embo Zero aufbaut (ohne Embo)
   - *Eigene Quelle* – `besitzer/repo`, eine URL mit `version.txt` und den Dateien, oder ein lokaler Ordner
 - *Vorabversionen anzeigen*, *App-Katalog automatisch laden*
 - **Automatische Updates:** *App selbst aktualisieren*, *Auf neue Firmware hinweisen*, *SD-Karte und Apps
@@ -177,14 +176,14 @@ Downloads werden mit ihrer SHA-256-Prüfsumme aus dem Release geprüft und zwisc
 
 ![Flasher](screenshots/flasher.png)
 
-Die Seite **Flasher** bringt den T-Embed per USB auf die neueste Firmware des Forks – ohne esptool, Python oder
-Web-Flasher. Sie ist der Umstiegsweg für Geräte mit Upstream-Firmware oder einem Fork-Stand vor 2.0.0-dh3 und die
+Die Seite **Flasher** bringt den T-Embed per USB auf die neueste Firmware von Embo Zero – ohne esptool, Python oder
+Web-Flasher. Sie ist der Umstiegsweg für Geräte mit der Firmware des Ursprungsprojekts oder einem Embo-Zero-Stand vor 2.0.0-dh3 und die
 Rettung nach einem fehlgeschlagenen Update.
 
 - Oben steht, was am USB hängt: *Verbunden* (mit Firmware-Version), *Gerät am USB erkannt* (Konsole oder
   Download-Modus) oder *Kein Gerät*. Die Liste aktualisiert sich alle 2 Sekunden selbst.
-- **WLAN-Update** zeigt, ob die installierte Firmware Updates schon aus dem Fork holt. Firmware vor 2.0.0-dh3 fragt
-  noch beim Original-Projekt nach; das Menü zeigt dann ein Abzeichen und der Hinweis oben führt hierher.
+- **WLAN-Update** zeigt, ob die installierte Firmware Updates schon von Embo Zero holt. Firmware vor 2.0.0-dh3 fragt
+  noch beim Ursprungsprojekt nach; das Menü zeigt dann ein Abzeichen und der Hinweis oben führt hierher.
 - **<Version> flashen** schreibt Bootloader, Partitionstabelle und Firmware des neuesten Releases (wie *Firmware →
   Komplett flashen*). Die App schickt ein verbundenes Gerät selbst in den Download-Modus. Reagiert es nicht:
   **BOOT halten, USB einstecken, loslassen** – dann erscheint *Gerät am USB erkannt*.
@@ -196,22 +195,22 @@ Rettung nach einem fehlgeschlagenen Update.
 
 ## Automatische Updates
 
-Alles kommt aus den GitHub-Releases des Forks
+Alles kommt aus den GitHub-Releases von Embo Zero
 ([Releases](https://github.com/dhartmann1979/FlipperZeroESP32Port/releases)).
 
 | Was | Wie | Wann |
 |---|---|---|
-| T-Embed Flipper Zero Studio | Hinweis *Jetzt aktualisieren*: lädt das Paket für das eigene System (`T-Embed-Flipper-Zero-Studio-…`), prüft die SHA-256-Prüfsumme aus dem Release, ersetzt die Programmdateien und startet neu | beim Start und alle 6 Stunden |
+| Embo Zero Studio | Hinweis *Jetzt aktualisieren*: lädt das Paket für das eigene System (`Embo-Zero-Studio-…`), prüft die SHA-256-Prüfsumme aus dem Release, ersetzt die Programmdateien und startet neu | beim Start und alle 6 Stunden |
 | Firmware per USB | Hinweis beim Verbinden, *Firmware → Update installieren* (OTA über die SD-Karte) | beim Verbinden |
 | SD-Karte und Apps per USB | Abgleich wie oben unter [SD-Karte](#sd-karte) | beim Verbinden |
 | Firmware und SD per WLAN | am T-Embed: *Settings → Update Firmware* | Prüfung einmal pro Start nach dem WLAN-Connect |
 
 **App-Update:** Linux ersetzt `port_studio`, `lib/` und `data/` im Installationsordner (Symbole und
-Startmenü-Eintrag bleiben), Windows den Programmordner, macOS das Programm *T-Embed Flipper Zero Studio.app*. Fehlen die
+Startmenü-Eintrag bleiben), Windows den Programmordner, macOS das Programm *Embo Zero Studio.app*. Fehlen die
 Schreibrechte – etwa nach `sudo ./install.sh` in `/opt/port-studio` –, öffnet die App die Release-Seite; dann das
 neue Paket wie beim ersten Mal installieren. *Später* blendet diese Version aus, bis eine neuere kommt.
 
-**WLAN-Update auf dem Gerät:** Die Firmware lädt aus dem Update-Kanal des Forks, den der Release-Workflow bei jedem
+**WLAN-Update auf dem Gerät:** Die Firmware lädt aus dem Update-Kanal von Embo Zero, den der Release-Workflow bei jedem
 Release füllt (Branch `update`, abgerufen über
 `https://raw.githubusercontent.com/dhartmann1979/FlipperZeroESP32Port/update/t-embed/latest/`):
 `version.txt`, `furi_esp32.bin`, `furi_esp32.bin.sha256`, `files.txt` und den entpackten SD-Inhalt.
@@ -235,7 +234,7 @@ git tag v2.0.0-dh1 && git push origin v2.0.0-dh1
 Der Workflow setzt die Version in die Firmware, baut sie mit ESP-IDF 5.4.1, baut die SD-Apps aus
 `applications_user/` gegen diese Firmware neu (`tools/rebuild_sd_apps.sh`, mit Symbolprüfung; schlägt eine App
 fehl, bleibt die vorgebaute Datei und die Release-Notizen nennen sie), erzeugt `sdcard.zip`, `files.txt` und
-`furi_esp32.bin.sha256`, baut die App für Linux, Windows und macOS (`T-Embed-Flipper-Zero-Studio-version.txt` enthält ihre Version)
+`furi_esp32.bin.sha256`, baut die App für Linux, Windows und macOS (`Embo-Zero-Studio-version.txt` enthält ihre Version)
 und legt alles in ein GitHub-Release. Zum Schluss füllt er den Update-Kanal (Branch `update`) für das WLAN-Update. Versionen mit Bindestrich
 (`-dh1`, `-rc1`) werden als Vorabversion markiert. Alternativ unter *Actions → Release → Run workflow* mit Version.
 
@@ -256,7 +255,7 @@ und legt alles in ein GitHub-Release. Zum Schluss füllt er den Update-Kanal (Br
 | App-Update: „Keine Schreibrechte …“ | Systemweit installiert (`/opt/port-studio`): neues Paket laden und `sudo ./install.sh` ausführen |
 | SD-Abgleich startet nicht von selbst | Firmware ist älter als das Release – erst *Firmware → Update installieren*, beim nächsten Verbinden folgt die Karte |
 | WLAN-Update: „checksum mismatch“ | Download beschädigt oder während eines Releases geladen – *Update Firmware* erneut starten |
-| WLAN-Update schlägt mit Firmware vor 2.0.0-dh3 fehl | Diese Firmware fragt noch beim Original-Projekt nach → einmal *Flasher → flashen*, danach kommen Updates aus dem Fork |
+| WLAN-Update schlägt mit Firmware vor 2.0.0-dh3 fehl | Diese Firmware fragt noch beim Ursprungsprojekt nach → einmal *Flasher → flashen*, danach kommen Updates von Embo Zero |
 | WLAN-Update: „version.txt: HTTP 404“ | Update-Kanal leer oder falsches Board – Release-Lauf prüfen, per USB aktualisieren |
 | WLAN-Update: „version.txt: ESP_ERR_…“ / „download: ESP_ERR_…“ | Keine Verbindung zu GitHub: WLAN ohne Internet, Captive Portal oder Zertifikat abgelehnt. Anderes WLAN probieren oder per USB (*Flasher*) |
 | WLAN-Update: „download: connection lost“ / „incomplete“ | Verbindung abgerissen – erneut starten, näher an den Router |

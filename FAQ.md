@@ -1,11 +1,11 @@
-**All information here are valid for Firmware >= 2.0.0, if you are using an older version you need to update the firmware first via WebFlasher!**
+**All information here is valid for Embo Zero (firmware >= 2.0.0). On an older version, run *Flasher → Komplett flashen* in Embo Zero Studio first.**
 
 # FAQ
 ## Common issues
-* The original **qFlipper** only gives you the remote display and file access. It cannot flash this firmware; use qT-Embed for updates.
+* The original **qFlipper** only gives you the remote display and file access. It cannot flash this firmware; use Embo Zero Studio for updates.
 * The **Flipper mobile app** (Android/iOS) works over Bluetooth, but apps from the official app store cannot be installed. They are built for the Flipper's ARM chip, not for the ESP32.
 * **Bluetooth and WiFi are mutually exclusive.** While WiFi is enabled, Bluetooth is off (and vice versa). Toggle them in the desktop menu (rotate the wheel to the left).
-* While qFlipper mode or USB storage is active, the device is not visible as a serial/esptool port. This is expected. qT-Embed leaves qFlipper mode automatically when you close the app.
+* While qFlipper mode or USB storage is active, the device is not visible as a serial/esptool port. This is expected. Embo Zero Studio leaves qFlipper mode automatically when you disconnect.
 
 
 ## SD card not detected
@@ -18,14 +18,14 @@
 > The firmware needs the contents of `sdcard.zip` on the SD card. You can get them there in several ways.
 
 **SD card reader on your PC**
-> Download `sdcard.zip` from the releases page (https://github.com/Sor3nt/Flipper-Zero-ESP32-Port/releases) and extract it to the **root** of the SD card.
+> Download `sdcard.zip` from the releases page (https://github.com/dhartmann1979/FlipperZeroESP32Port/releases) and extract it to the **root** of the SD card.
 
 **On the device**
 > Go to *Settings → Update Firmware*. This updates the firmware to the latest version **and** copies all required files to the SD card. The device needs a WiFi connection for this.
 
-**qT-Embed / qFlipper**
-> Open the file manager, go to *SD Card* and copy the contents of `sdcard.zip` there.
-> qT-Embed switches the device into qFlipper mode automatically. If you use the original qFlipper, enable it manually first: go to the desktop, rotate the wheel to the left and select *Enable qFlipper*.
+**Embo Zero Studio / qFlipper**
+> Embo Zero Studio fills the card on connect (or *SD-Karte → Aus Release → Prüfen → Dateien übertragen*); it copies the release content (including apps) to the card. In qFlipper open the file manager, go to *SD Card* and copy the contents of `sdcard.zip` there.
+> Embo Zero Studio switches the device into qFlipper mode automatically. If you use the original qFlipper, enable it manually first: go to the desktop, rotate the wheel to the left and select *Enable qFlipper*.
 
 **USB storage**
 > Go to the desktop, rotate the wheel to the left and select *USB-Storage*. The SD card shows up as a drive on your PC; copy the contents of `sdcard.zip` there. Leave the mode again when you are done.
@@ -52,10 +52,10 @@
 ## Updating the firmware
 There are three ways:
 * **On the device:** *Settings → Update Firmware* (needs WiFi). Updates the firmware and the SD card files.
-* **qT-Embed:** https://github.com/Sor3nt/qT-Embed — connect the device and press *Update*. The firmware is uploaded over USB and installed by the device. *Install from file* flashes a local `furi_esp32.bin`.
-* **Web flasher:** https://sor3nt.github.io/interface.html — flashes bootloader, partition table and firmware over USB in the browser (Chrome or Edge). Use this for the first installation or when the device does not boot anymore. If the device is not detected, hold the BOOT button while plugging it in.
+* **Embo Zero Studio, update:** connect the device and choose *Firmware → Update installieren*. The firmware is uploaded over USB and installed by the device.
+* **Embo Zero Studio, full flash:** *Flasher → Komplett flashen* writes bootloader, partition table and firmware over USB. Use this for the first installation or when the device does not boot anymore. If the device is not detected, hold the BOOT button while plugging it in.
 
-> If qT-Embed shows *Full flash* instead of *Update*, your device still uses the old single-app partition layout. Run *Full flash* once (or use the web flasher); after that regular OTA updates work.
+> If the app reports the old layout, your device still uses the old single-app partition layout. Run *Komplett flashen* once; after that regular OTA updates work.
 
 
 ## Firmware Offsets
@@ -65,7 +65,6 @@ There are three ways:
 
 
 ## Resources
-* Firmware: https://github.com/Sor3nt/Flipper-Zero-ESP32-Port
-* qT-Embed: https://github.com/Sor3nt/qT-Embed
-* Web flasher: https://sor3nt.github.io/interface.html
-* Releases / `sdcard.zip` / BIN Files: https://github.com/Sor3nt/Flipper-Zero-ESP32-Port/releases
+* Embo Zero (firmware, Embo Zero Studio, guides): https://github.com/dhartmann1979/FlipperZeroESP32Port
+* Releases / `sdcard.zip` / BIN files / app: https://github.com/dhartmann1979/FlipperZeroESP32Port/releases
+* Origin: Flipper-Zero-ESP32-Port by Sor3nt, https://github.com/Sor3nt/Flipper-Zero-ESP32-Port

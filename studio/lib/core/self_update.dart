@@ -1,13 +1,13 @@
-// Selbstupdate von T-Embed Flipper Zero Studio über die GitHub-Releases.
+// Selbstupdate von Embo Zero Studio über die GitHub-Releases.
 //
-// Jedes Release enthält das App-Paket für jedes System und `T-Embed-Flipper-Zero-Studio-version.txt` (App-Version aus
+// Jedes Release enthält das App-Paket für jedes System und `Embo-Zero-Studio-version.txt` (App-Version aus
 // pubspec.yaml). Ist dort eine neuere Version als [appVersion], lädt die App das Paket (SHA-256 aus der
 // GitHub-API wird geprüft), entpackt es in einen temporären Ordner und startet ein kleines Hilfsskript:
 // Es wartet, bis die App beendet ist, ersetzt die Programmdateien und startet die neue Version.
 //
-//   Linux:   T-Embed-Flipper-Zero-Studio-linux-x86_64.tar.gz → port_studio, lib/, data/ im Installationsordner
-//   Windows: T-Embed-Flipper-Zero-Studio-windows-x86_64.zip  → Inhalt des Programmordners
-//   macOS:   T-Embed-Flipper-Zero-Studio-macos.zip           → „T-Embed Flipper Zero Studio.app“
+//   Linux:   Embo-Zero-Studio-linux-x86_64.tar.gz → port_studio, lib/, data/ im Installationsordner
+//   Windows: Embo-Zero-Studio-windows-x86_64.zip  → Inhalt des Programmordners
+//   macOS:   Embo-Zero-Studio-macos.zip           → „Embo Zero Studio.app“
 //
 // Ist der Installationsordner nicht beschreibbar (z. B. /opt/port-studio nach `sudo ./install.sh`), meldet
 // die App das und öffnet stattdessen die Release-Seite.
@@ -19,13 +19,13 @@ import 'package:path/path.dart' as p;
 import '../firmware/releases.dart';
 import '../version.dart';
 
-const fStudioVersion = 'T-Embed-Flipper-Zero-Studio-version.txt';
+const fStudioVersion = 'Embo-Zero-Studio-version.txt';
 
 String? studioAssetName([String? os]) => switch (os ?? Platform.operatingSystem) {
-  'linux' => 'T-Embed-Flipper-Zero-Studio-linux-x86_64.tar.gz',
-  'windows' => 'T-Embed-Flipper-Zero-Studio-windows-x86_64.zip',
-  'macos' => 'T-Embed-Flipper-Zero-Studio-macos.zip',
-  'android' => 'T-Embed-Flipper-Zero-Studio-android.apk',
+  'linux' => 'Embo-Zero-Studio-linux-x86_64.tar.gz',
+  'windows' => 'Embo-Zero-Studio-windows-x86_64.zip',
+  'macos' => 'Embo-Zero-Studio-macos.zip',
+  'android' => 'Embo-Zero-Studio-android.apk',
   _ => null,
 };
 
@@ -37,7 +37,7 @@ class AppUpdate {
 }
 
 /// Sucht in [releases] (neueste zuerst) das neueste App-Paket für dieses System, das neuer ist als [current].
-/// [readVersion] liefert den Inhalt von T-Embed-Flipper-Zero-Studio-version.txt eines Releases.
+/// [readVersion] liefert den Inhalt von Embo-Zero-Studio-version.txt eines Releases.
 Future<AppUpdate?> findAppUpdate(
   List<Release> releases,
   Future<String> Function(Release r) readVersion, {
@@ -62,7 +62,7 @@ String installTarget([String? exe, String? os]) {
   exe ??= Platform.resolvedExecutable;
   final dir = p.dirname(exe);
   if ((os ?? Platform.operatingSystem) == 'macos') {
-    // …/T-Embed Flipper Zero Studio.app/Contents/MacOS/port_studio
+    // …/Embo Zero Studio.app/Contents/MacOS/port_studio
     return p.dirname(p.dirname(dir));
   }
   return dir;
@@ -137,7 +137,7 @@ Future<(String, List<String>)> writeUpdater({
     await script.writeAsString(
       [
         '@echo off',
-        'rem T-Embed Flipper Zero Studio – Update (wartet auf das Ende der App, kopiert, startet neu)',
+        'rem Embo Zero Studio – Update (wartet auf das Ende der App, kopiert, startet neu)',
         ':wait',
         'tasklist /FI "PID eq $pid" 2>nul | find "$pid" >nul',
         'if not errorlevel 1 (',
@@ -153,7 +153,7 @@ Future<(String, List<String>)> writeUpdater({
   }
   String q(String s) => "'${s.replaceAll("'", "'\\''")}'";
   // macOS: das neue Bundle bekommt seinen eigenen Namen (z. B. nach der Umbenennung von
-  // „ESP32 Port Studio.app“ in „T-Embed Flipper Zero Studio.app“), das alte verschwindet.
+  // „T-Embed Flipper Zero Studio.app“ in „Embo Zero Studio.app“), das alte verschwindet.
   final macDest = p.posix.join(p.posix.dirname(target), p.posix.basename(newRoot)); // Skript läuft nur auf macOS
   final copy = os == 'macos'
       ? [
@@ -180,7 +180,7 @@ Future<(String, List<String>)> writeUpdater({
   await script.writeAsString(
     [
       '#!/bin/sh',
-      '# T-Embed Flipper Zero Studio – Update (wartet auf das Ende der App, kopiert, startet neu)',
+      '# Embo Zero Studio – Update (wartet auf das Ende der App, kopiert, startet neu)',
       'set -e',
       'i=0',
       'while kill -0 $pid 2>/dev/null; do sleep 0.3; i=\$((i+1)); [ \$i -gt 200 ] && exit 1; done',

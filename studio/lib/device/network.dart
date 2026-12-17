@@ -69,7 +69,7 @@ Future<List<NetFound>> discoverNetwork({Duration time = const Duration(seconds: 
 Future<(ByteChannel, String?)> openNetwork(
   String target, {
   String? key,
-  String appName = 'T-Embed Studio',
+  String appName = 'Embo Zero Studio',
   void Function(String code)? onCode,
 }) async {
   final hp = target.substring('wifi:'.length);

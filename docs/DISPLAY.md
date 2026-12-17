@@ -25,7 +25,7 @@ Screens erscheint nur bei *Screen Scaling: Smooth*.
 ## Color Profile
 
 Mit einem Profil setzt du Hintergrund und Vordergrund in einem Schritt. Es gibt 12 Profile: *Classic* (das
-bisherige Schwarz auf Orange), die acht Profile der Desktop-App *T-Embed Flipper Zero Studio* (T-Embed, N8 Night,
+bisherige Schwarz auf Orange), die acht Profile der Desktop-App *Embo Zero Studio* (T-Embed, N8 Night,
 Ocean, Aurora, Ember, Violet, Graphite, Daylight) sowie *Terminal*, *Retro LCD* und *Contrast*.
 
 ![Farbprofile](display/farbprofile.png)

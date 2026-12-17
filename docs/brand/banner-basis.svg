@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 400" width="1280" height="400">
-  <!-- Banner „T-Embed Flipper Zero“ – eigenes Design für den Flipper-Zero-ESP32-Port (kein offizielles Flipper-Logo) -->
+  <!-- Banner „Embo Zero“ – eigenes Design (kein offizielles Flipper-Logo) -->
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#1E1006"/>
@@ -60,9 +60,9 @@
 
   <!-- Schrift -->
   <g font-family="IBM Plex Sans, sans-serif">
-    <text x="640" y="150" font-size="34" font-weight="600" fill="#FFB24A" letter-spacing="10">LILYGO</text>
-    <text x="636" y="236" font-size="104" font-weight="700" fill="url(#title)" letter-spacing="-2">T-Embed</text>
-    <text x="640" y="296" font-size="46" font-weight="600" fill="#FFF4E8" letter-spacing="2">Flipper Zero <tspan fill="#FF8A1F">·</tspan> ESP32 Port</text>
+    <text x="640" y="150" font-size="34" font-weight="600" fill="#FFB24A" letter-spacing="10">LILYGO T-EMBED</text>
+    <text x="636" y="236" font-size="104" font-weight="700" fill="url(#title)" letter-spacing="-2">Embo Zero</text>
+    <text x="640" y="296" font-size="46" font-weight="600" fill="#FFF4E8" letter-spacing="2">Firmware <tspan fill="#FF8A1F">·</tspan> ESP32-S3</text>
     <text x="640" y="338" font-size="20" font-weight="400" fill="#FFF4E8" fill-opacity="0.6" font-family="JetBrains Mono, monospace" letter-spacing="3">CC1101 · SUB-GHZ · NFC · IR · BLE · WIFI</text>
   </g>
   <rect x="640" y="356" width="120" height="4" rx="2" fill="#FF8A1F"/>

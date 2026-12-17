@@ -17,56 +17,15 @@ typedef DialogMessageButton (*AboutDialogScreen)(DialogsApp* dialogs, DialogMess
 static DialogMessageButton product_screen(DialogsApp* dialogs, DialogMessage* message) {
     DialogMessageButton result;
 
-    FuriString* screen_header = furi_string_alloc_printf(
-        "Product: %s\n"
-        "Model: %s",
-        furi_hal_version_get_model_name(),
-        furi_hal_version_get_model_code());
+    const char* screen_header = "Product: Embo Zero\n"
+                                "Model: T-Embed CC1101";
+    const char* screen_text = "ESP32-S3, 16 MB flash\n"
+                              "CC1101, NFC, IR, BLE";
 
-    FuriString* screen_text = furi_string_alloc_printf(
-        "FCC ID: %s\n"
-        "IC: %s",
-        furi_hal_version_get_fcc_id(),
-        furi_hal_version_get_ic_id());
-
-    dialog_message_set_header(
-        message, furi_string_get_cstr(screen_header), 0, 0, AlignLeft, AlignTop);
-    dialog_message_set_text(
-        message, furi_string_get_cstr(screen_text), 0, 26, AlignLeft, AlignTop);
+    dialog_message_set_header(message, screen_header, 0, 0, AlignLeft, AlignTop);
+    dialog_message_set_text(message, screen_text, 0, 26, AlignLeft, AlignTop);
     result = dialog_message_show(dialogs, message);
     dialog_message_set_header(message, NULL, 0, 0, AlignLeft, AlignTop);
-    dialog_message_set_text(message, NULL, 0, 0, AlignLeft, AlignTop);
-
-    furi_string_free(screen_header);
-    furi_string_free(screen_text);
-
-    return result;
-}
-
-static DialogMessageButton address_screen(DialogsApp* dialogs, DialogMessage* message) {
-    DialogMessageButton result;
-
-    const char* screen_text = "Flipper Devices Inc.\n"
-                              "Suite B #551, 2803\n"
-                              "Philadelphia Pike, Claymont\n"
-                              "DE, USA 19703\n";
-
-    dialog_message_set_text(message, screen_text, 0, 0, AlignLeft, AlignTop);
-    result = dialog_message_show(dialogs, message);
-    dialog_message_set_text(message, NULL, 0, 0, AlignLeft, AlignTop);
-
-    return result;
-}
-
-static DialogMessageButton compliance_screen(DialogsApp* dialogs, DialogMessage* message) {
-    DialogMessageButton result;
-
-    const char* screen_text = "For all compliance\n"
-                              "certificates, please visit:\n"
-                              "www.flipp.dev/compliance";
-
-    dialog_message_set_text(message, screen_text, 0, 0, AlignLeft, AlignTop);
-    result = dialog_message_show(dialogs, message);
     dialog_message_set_text(message, NULL, 0, 0, AlignLeft, AlignTop);
 
     return result;
@@ -75,7 +34,7 @@ static DialogMessageButton compliance_screen(DialogsApp* dialogs, DialogMessage*
 static DialogMessageButton unleashed_info_screen(DialogsApp* dialogs, DialogMessage* message) {
     DialogMessageButton result;
 
-    const char* screen_header = "Embo Firmware\n";
+    const char* screen_header = "Embo Zero\n";
 
     const char* screen_text = "by Tafkardarso\n"
                               "For the LilyGo T-Embed CC1101.\n"
@@ -95,8 +54,8 @@ static DialogMessageButton unleashed_info_screen2(DialogsApp* dialogs, DialogMes
     DialogMessageButton result;
 
     const char* screen_text =
-        "Based on Flipper Zero,\nUnleashed and the ESP32\nport by Sor3nt. Free and\n"
-        "Open Source: if you paid\nfor it, you got scammed.";
+        "Based on the ESP32 port\nby Sor3nt: github.com/\nSor3nt/Flipper-Zero-\nESP32-Port. Free and\n"
+        "open source (GPL-3.0).";
 
     dialog_message_set_text(message, screen_text, 0, 0, AlignLeft, AlignTop);
     result = dialog_message_show(dialogs, message);
@@ -196,8 +155,6 @@ const AboutDialogScreen about_screens[] = {
     unleashed_info_screen2,
     unleashed_info_screen3,
     product_screen,
-    compliance_screen,
-    address_screen,
     hw_version_screen,
     fw_version_screen};
 

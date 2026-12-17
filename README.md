@@ -1,31 +1,31 @@
-<p align="center"><img src="docs/brand/banner.png" alt="T-Embed Flipper Zero" width="100%"></p>
+<p align="center"><img src="docs/brand/banner.png" alt="Embo Zero" width="100%"></p>
 
 > [!CAUTION]
 > ## 🚨 SECURITY WARNING — DO NOT FLASH "L15Dev" FIRMWARE 🚨
 >
 > A firmware build distributed under the name **"L15Dev" / "Bitwire"** has been reported to contain **malware (a virus) and a backdoor**. **Do not download, flash, or run it under any circumstances.**
 >
-> Only use the official builds from this repository / the [web flasher](https://sor3nt.github.io/interface.html). If you already flashed an "L15Dev" image, re-flash a clean official build and treat any credentials/data on the device (WiFi passwords, captures) as compromised.
+> Only use the official builds from the [releases of this repository](https://github.com/dhartmann1979/FlipperZeroESP32Port/releases) (or Embo Zero Studio, which loads them). If you already flashed an "L15Dev" image, re-flash a clean official build and treat any credentials/data on the device (WiFi passwords, captures) as compromised.
 
 > WARNING: I do not take responsibility if you damage your board or property. This guide is for educational purposes only — proceed at your own risk.
 
-# Flipper Zero ESP32 Port
+# Embo Zero
 
-A port of the [Flipper Zero](https://flipperzero.one/) firmware to ESP32-based development boards. This project brings the Flipper Zero UI, services, and application framework to affordable ESP32 hardware — no Flipper Zero required.
+**Embo Zero** is a firmware for the LilyGo T-Embed CC1101 (and the other ESP32 boards below) with **Embo**, a
+full-colour raccoon mascot, a native 320×170 HD interface, its own apps and the companion app **Embo Zero Studio**.
 
-## T-Embed Flipper Zero Studio (desktop app)
+**Origin:** Embo Zero is based on the [Flipper-Zero-ESP32-Port by Sor3nt](https://github.com/Sor3nt/Flipper-Zero-ESP32-Port),
+which brings the Flipper Zero UI, services and application framework to ESP32 hardware. Licence: GPL-3.0, as the origin.
 
-[`studio/`](studio) contains **T-Embed Flipper Zero Studio**, a desktop app for Windows, macOS and Linux: flash the firmware
+## Embo Zero Studio (desktop app)
+
+[`studio/`](studio) contains **Embo Zero Studio**, a desktop app for Windows, macOS and Linux: flash the firmware
 over USB (OTA or full flash via download mode), sync the SD card with the release content, install FAP apps,
 manage files and mirror the screen live. Releases of this repository ship firmware, `sdcard.zip` and the app.
 Everything updates itself from this fork's GitHub releases: the app (one-click self-update), the firmware
 (notice on connect, OTA) and the SD card including all apps (synced on connect, apps rebuilt for every release).
-Mascot and firmware name: **Embo by Tafkardarso**, see [docs/EMBO.md](docs/EMBO.md).
+Mascot: **Embo**, firmware **Embo Zero by Tafkardarso**, see [docs/EMBO.md](docs/EMBO.md).
 German guides: [Schnellstart](studio/docs/ANLEITUNG.md) · [Handbuch](studio/docs/HANDBUCH.md). Logo and icon set: [`docs/brand`](docs/brand).
-
-## Discord
-
-Join the [Flipper Zero meets ESP32 - Discord](https://discord.gg/5DnAqFXaBC) for support and announcements.
 
 ## Supported Boards
 
@@ -45,7 +45,7 @@ Join the [Flipper Zero meets ESP32 - Discord](https://discord.gg/5DnAqFXaBC) for
 | **M5Stack Cardputer ADV** † | ESP32-S3FN8 (no PSRAM) | ST7789V2 240×135 | TCA8418 QWERTY keyboard | CC1101 + NRF24 † | PN532 (I2C) † | RMT TX + RX | SPI |
 
 
-> † **M5Stick S3 and Cardputer ADV are early bring-up** (added in #112). Display, input, IR and BLE work; the SubGHz / NFC / nRF24 subsystems are present in the board profile but not yet hardware-validated on these M5 devices.
+> † **M5Stick S3 and Cardputer ADV are early bring-up**. Display, input, IR and BLE work; the SubGHz / NFC / nRF24 subsystems are present in the board profile but not yet hardware-validated on these M5 devices.
 
 > ⚠️ **Waveshare ESP32-C6-LCD-1.47 — supported but barely usable.** The board builds, boots and the UI/touch work, but the ESP32-C6 has only **512 KB SRAM and no PSRAM**. RAM-heavy apps are effectively non-functional. In particular **WiFi**: a normal AP scan works, but **monitor mode / handshake capture fails** — by the time the app's buffers are allocated the WiFi driver can no longer allocate its DMA buffers (`esf_buf_setup_static: alloc eb fail` → `ESP_ERR_NO_MEM`), so no frames are received. Treat this board as usable only for lightweight apps until the WiFi app's memory footprint is reduced (it was designed for the PSRAM-equipped T-Embed).
 
@@ -55,11 +55,14 @@ Join the [Flipper Zero meets ESP32 - Discord](https://discord.gg/5DnAqFXaBC) for
 
 ## How to Flash
 
-The easiest way is the **web flasher** — no toolchain required, just a Chrome/Edge browser and a USB cable:
+The easiest way is **Embo Zero Studio** (Windows, macOS, Linux, Android) from the
+[latest release](https://github.com/dhartmann1979/FlipperZeroESP32Port/releases/latest): connect the T-Embed over USB and use
+*Flasher → Komplett flashen* (bootloader + partition table + firmware); the SD card is filled automatically on connect (or *SD-Karte → Aus Release → Prüfen → Dateien übertragen*). Step by step (German):
+[Schnellstart](studio/docs/ANLEITUNG.md).
 
-**[Flash via Browser](https://sor3nt.github.io/interface.html)**
-
-Connect your board, click flash, done. After flashing, copy the contents of [sdcard.zip](https://github.com/Sor3nt/Flipper-Zero-ESP32-Port/releases/latest/download/sdcard.zip) onto a FAT32 SD card and insert it — most apps need files there to function.
+Without the app: every release also contains `firmware-<board>-<version>.zip` with the images and esptool flash scripts.
+Copy the contents of [sdcard.zip](https://github.com/dhartmann1979/FlipperZeroESP32Port/releases/latest/download/sdcard.zip)
+onto a FAT32 SD card and insert it — most apps need files there to function.
 
 ## Firmware Update
 
@@ -71,16 +74,15 @@ Since **v2.0.0** the T-Embed can update itself — no PC toolchain or re-flashin
   `raw.githubusercontent.com`) over verified HTTPS, checks `furi_esp32.bin` against its SHA-256 and looks for a
   new version by itself once per boot after WiFi connects (menu entry then reads *Update -> &lt;version&gt;*;
   opt out with an empty `/ext/.no_update_check`).
-- **Over USB:** use the **[qT-Embed](https://github.com/Sor3nt/qT-Embed)** desktop companion (a
-  qFlipper-style app for this port) to stream the display, manage SD files and flash firmware over
-  USB — including a *Full flash* option (bootloader + partition table + firmware) to recover a device.
+- **Over USB, WiFi or Bluetooth:** **Embo Zero Studio** streams the display, manages SD files and apps and flashes
+  firmware — including *Komplett flashen* (bootloader + partition table + firmware) to recover a device.
 
 > Requires the dual-OTA partition layout. A device on the old single-app layout has to be flashed
-> once via the web flasher (or qT-Embed's *Full flash*) before wireless OTA updates work.
+> once with *Komplett flashen* in Embo Zero Studio before wireless OTA updates work.
 
 ## Display & Look
 
-Colour profiles (incl. the T-Embed Flipper Zero Studio looks), screen scaling (Smooth / Sharp 2x / Classic) and the new main-menu icons live under *Settings → Sound & Display*. Details and screenshots: [docs/DISPLAY.md](docs/DISPLAY.md).
+Colour profiles (incl. the Embo Zero Studio looks), screen scaling (Smooth / Sharp 2x / Classic) and the new main-menu icons live under *Settings → Sound & Display*. Details and screenshots: [docs/DISPLAY.md](docs/DISPLAY.md).
 
 ## Apps
 
@@ -189,7 +191,7 @@ RMT-based TX + RX.
 
 
 #### Passy *(FAP)*
-Biometric passport (MRTD) reader — reads and displays data groups from ePassports over NFC. Shipped as a prebuilt FAP in [sdcard.zip](https://github.com/Sor3nt/Flipper-Zero-ESP32-Port/releases/latest/download/sdcard.zip).
+Biometric passport (MRTD) reader — reads and displays data groups from ePassports over NFC. Shipped as a prebuilt FAP in [sdcard.zip](https://github.com/dhartmann1979/FlipperZeroESP32Port/releases/latest/download/sdcard.zip).
 
 #### TagTinker *(FAP)*
 Infrared ESL (Electronic Shelf Label) research toolkit. Transmits custom images/text to graphics tags via IR. RLE streaming, Android companion app for image editing, monochrome + accent-color support.
@@ -287,7 +289,7 @@ The [`sdcard/`](sdcard/) directory mirrors the root of an SD card and keeps file
 | [`sdcard/asset_packs/`](sdcard/asset_packs/) | `/asset_packs/` | 35 desktop animation packs from the supplied SD card; select them in Settings → Interface → Graphics → Asset Pack. |
 | [`sdcard/u2f/assets/`](sdcard/u2f/assets/) | `/u2f/assets/` | Matching `cert.der` and `cert_key.u2f` files required by U2F. On first use, firmware imports and encrypts the certificate key; see the [U2F guide](applications/main/u2f/README.md). |
 
-A complete starter kit is in [sdcard.zip](https://github.com/Sor3nt/Flipper-Zero-ESP32-Port/releases/latest/download/sdcard.zip) — extract it onto a FAT32 SD.
+A complete starter kit is in [sdcard.zip](https://github.com/dhartmann1979/FlipperZeroESP32Port/releases/latest/download/sdcard.zip) — extract it onto a FAT32 SD.
 
 The repository-side SD card files, including the FAP binaries required on the card, are documented in [`sdcard/README.md`](sdcard/README.md).
 
@@ -377,7 +379,7 @@ the option off for normal builds; it adds a small always-on callback.
 
 ## Porting Approach
 
-This port preserves the original Flipper Zero architecture as closely as possible:
+Embo Zero keeps the architecture of its origin (and of the Flipper Zero firmware it ports) as closely as possible:
 
 - **Furi OS** runs on FreeRTOS with the same thread/mutex/event/record API
 - **Services** (GUI, Input, Storage, Loader, Desktop, BT) use the same message-queue and record-system patterns

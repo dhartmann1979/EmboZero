@@ -2,8 +2,8 @@
 
 <p align="center"><img src="brand/embo/figur.png" alt="Embo, der Waschbär" width="420"></p>
 
-**Embo** ist der Waschbär, der im T-Embed den Flipper-Delfin ersetzt. Die Firmware heißt ebenfalls Embo
-(Einstellungen → About: „Embo Firmware by Tafkardarso“). Embo ist grau mit dunkler Maske, cremefarbenem Gesicht,
+**Embo** ist der Waschbär, der im T-Embed den Flipper-Delfin ersetzt. Nach ihm heißt die Firmware
+**Embo Zero** (Einstellungen → About: „Embo Zero by Tafkardarso“). Embo ist grau mit dunkler Maske, cremefarbenem Gesicht,
 bernsteinfarbenen Augen, orangem Halstuch und Ringelschwanz und hält meistens seinen T-Embed in den Pfoten.
 
 Alle Animationen sind in voller Farbe (RGB565, 16 Bit) und in der echten Auflösung des Displays (320×170)

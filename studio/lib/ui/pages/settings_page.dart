@@ -12,9 +12,8 @@ import '../common.dart';
 import '../widgets/n8_widgets.dart';
 
 const _sources = [
-  (defaultRepo, 'Mein Fork (GitHub)\n$defaultRepo'),
-  (upstreamRepo, 'Upstream (GitHub)\n$upstreamRepo'),
-  (upstreamServer, 'Upstream-Server\nsor3nt.github.io – nur aktuelle Version, ohne SD-Inhalt'),
+  (defaultRepo, 'Embo Zero (GitHub)\n$defaultRepo'),
+  (upstreamRepo, 'Ursprung: ESP32-Port von Sor3nt (GitHub)\n$upstreamRepo'),
 ];
 
 class SettingsPage extends StatefulWidget {

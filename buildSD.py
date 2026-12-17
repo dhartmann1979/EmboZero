@@ -9,10 +9,10 @@ Das Gerät lädt dieses Manifest (bei Versions-Mismatch), vergleicht jede
 Datei per SHA256 mit der lokalen Kopie auf der SD-Karte und lädt nur
 neue/geänderte Dateien einzeln nach (statt der kompletten sdcard.zip).
 
-Der sdcard/-Ordner wird gespiegelt unter
-https://sor3nt.github.io/release/t-embed/latest/ veröffentlicht, d.h. eine
-Datei `apps/foo.fap` ist erreichbar unter
-https://sor3nt.github.io/release/t-embed/latest/apps/foo.fap
+Der Release-Workflow spiegelt den sdcard/-Ordner in den Update-Kanal
+https://raw.githubusercontent.com/dhartmann1979/FlipperZeroESP32Port/update/t-embed/latest/,
+d.h. eine Datei `apps/foo.fap` ist erreichbar unter
+.../update/t-embed/latest/apps/foo.fap
 """
 
 import hashlib

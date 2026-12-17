@@ -1,12 +1,12 @@
-# Marke: T-Embed Flipper Zero mit Embo
+# Marke: Embo Zero mit Embo
 
-Eigenes Design für den Fork, kein offizielles Flipper-Logo. Maskottchen ist **Embo**, der Waschbär
+Eigenes Design für Embo Zero, kein offizielles Flipper-Logo. Maskottchen ist **Embo**, der Waschbär
 (statt des Flipper-Delfins, siehe [EMBO.md](../EMBO.md)).
 
 | Datei | Inhalt |
 |---|---|
-| `banner.svg/.png`, `banner-1280.png` | Banner „T-Embed · Flipper Zero ESP32 Port“, Embo im Display |
-| `studio/banner*` | Banner der App „T-Embed Flipper Zero Studio“ |
+| `banner.svg/.png`, `banner-1280.png` | Banner „Embo Zero“, Embo im Display |
+| `studio/banner*` | Banner der App „Embo Zero Studio“ |
 | `studio/studio-icon*.svg/.png`, `studio/favicon*` | App-Symbol: Embo über dem T-Embed, klein (16–32 px) nur der Kopf |
 | `iconset/` | dasselbe Symbol als PNG 16–1024, `.ico`, `.icns`, SVG |
 | `embo/` | Embo freigestellt (`embo-freigestellt.png`, `embo-kopf*.png`), Animations-Vorschauen, T-Embed-Bilder |

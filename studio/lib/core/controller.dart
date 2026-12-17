@@ -377,8 +377,8 @@ class AppController extends ChangeNotifier {
         say(
           hasForkUpdateChannel(dev.firmwareVersion)
               ? 'Neue Firmware ${r.version} verfügbar (installiert: ${dev.firmwareVersion}) – Firmware → Update installieren.'
-              : 'Firmware ${dev.firmwareVersion} holt WLAN-Updates noch vom Original-Projekt. '
-                    'Flasher → ${r.version} flashen stellt auf deinen Fork um.',
+              : 'Firmware ${dev.firmwareVersion} holt WLAN-Updates noch vom Ursprungsprojekt. '
+                    'Flasher → ${r.version} flashen stellt auf Embo Zero um.',
         );
       }
       unawaited(refreshCardVersion());
@@ -671,7 +671,7 @@ class AppController extends ChangeNotifier {
     }
   }
 
-  /// Nach einer neueren Version von T-Embed Flipper Zero Studio sehen (nur bei GitHub-Quellen).
+  /// Nach einer neueren Version von Embo Zero Studio sehen (nur bei GitHub-Quellen).
   Future<void> checkAppUpdate() async {
     final src = _source;
     if (!settings.appUpdates || src is! GitHubSource) return;

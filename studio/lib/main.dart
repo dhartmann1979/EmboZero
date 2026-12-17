@@ -1,4 +1,4 @@
-// T-Embed Flipper Zero Studio – Desktop-App für den Flipper-Zero-Port auf dem LilyGo T-Embed CC1101:
+// Embo Zero Studio – Desktop-App für Embo Zero auf dem LilyGo T-Embed CC1101:
 // Firmware flashen, SD-Karte abgleichen, Apps installieren, Dateien verwalten, Live-Bild.
 
 import 'dart:ui' show AppExitResponse, PlatformDispatcher;

@@ -14,7 +14,7 @@
     <!-- Selbstupdate: neue APK aus dem GitHub-Release installieren -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <application
-        android:label="T-Embed Studio"
+        android:label="Embo Zero Studio"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

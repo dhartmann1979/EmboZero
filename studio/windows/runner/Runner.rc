@@ -90,12 +90,12 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "Die N8schicht" "\0"
-            VALUE "FileDescription", "T-Embed Flipper Zero Studio" "\0"
+            VALUE "FileDescription", "Embo Zero Studio" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "port_studio" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 Die N8schicht" "\0"
             VALUE "OriginalFilename", "port_studio.exe" "\0"
-            VALUE "ProductName", "T-Embed Flipper Zero Studio" "\0"
+            VALUE "ProductName", "Embo Zero Studio" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

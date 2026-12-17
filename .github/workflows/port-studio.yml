@@ -1,4 +1,4 @@
-name: T-Embed Flipper Zero Studio (Tests)
+name: Embo Zero Studio (Tests)
 
 on:
   pull_request:

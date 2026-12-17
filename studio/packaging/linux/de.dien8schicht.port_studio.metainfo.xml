@@ -4,11 +4,11 @@
   <id>de.dien8schicht.port_studio</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0-only</project_license>
-  <name>T-Embed Flipper Zero Studio</name>
-  <summary xml:lang="de">Firmware, SD-Karte und Apps für den Flipper-Zero-Port auf dem T-Embed</summary>
+  <name>Embo Zero Studio</name>
+  <summary xml:lang="de">Firmware, SD-Karte und Apps für Embo Zero auf dem T-Embed</summary>
   <summary>Firmware, SD card and apps for the Flipper Zero port on the T-Embed</summary>
   <description>
-    <p xml:lang="de">Flasht die Firmware des Flipper-Zero-ESP32-Ports per USB (OTA-Update oder komplett über den
+    <p xml:lang="de">Flasht die Firmware Embo Zero per USB (OTA-Update oder komplett über den
     Download-Modus), gleicht die SD-Karte mit dem Release-Inhalt ab, installiert FAP-Apps, verwaltet Dateien und zeigt
     den Bildschirm live.</p>
     <p>Flashes the Flipper Zero ESP32 port firmware over USB (OTA update or full flash via download mode), syncs the SD

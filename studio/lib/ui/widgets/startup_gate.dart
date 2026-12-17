@@ -59,8 +59,8 @@ class StartupGate extends StatelessWidget {
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('T-Embed', style: TextStyle(color: l.text, fontWeight: FontWeight.w700, fontSize: 17)),
-                      Text('Flipper Zero Studio', style: TextStyle(color: l.accent2, fontWeight: FontWeight.w600, fontSize: 13)),
+                      Text('Embo Zero', style: TextStyle(color: l.text, fontWeight: FontWeight.w700, fontSize: 17)),
+                      Text('Studio', style: TextStyle(color: l.accent2, fontWeight: FontWeight.w600, fontSize: 13)),
                     ],
                   ),
                 ],

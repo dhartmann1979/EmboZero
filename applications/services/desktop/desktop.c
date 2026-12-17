@@ -949,7 +949,7 @@ int32_t desktop_srv(void* p) {
         furi_timer_start(desktop->qflipper_usj_timer, furi_ms_to_ticks(QFLIPPER_USJ_POLL_MS));
     }
 
-    /* T-Embed Flipper Zero Studio per WLAN (Kopplung + mDNS), siehe helpers/wifi_rpc_server.h */
+    /* Embo Zero Studio per WLAN (Kopplung + mDNS), siehe helpers/wifi_rpc_server.h */
     wifi_rpc_server_start();
 
     view_dispatcher_run(desktop->view_dispatcher);

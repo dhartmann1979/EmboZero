@@ -1,4 +1,4 @@
-# udev-Regeln für T-Embed Flipper Zero Studio (Linux):
+# udev-Regeln für Embo Zero Studio (Linux):
 #   sudo cp 99-port-studio.rules /etc/udev/rules.d/ && sudo udevadm control --reload && sudo udevadm trigger
 # Alternativ: Benutzer in die Gruppe "dialout" (bzw. "uucp" auf Arch) aufnehmen und neu anmelden.
 # ESP32-S3 USB-Serial/JTAG (Konsole, esptool)

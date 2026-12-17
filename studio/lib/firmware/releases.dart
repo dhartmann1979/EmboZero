@@ -18,7 +18,6 @@ import 'image.dart';
 
 const defaultRepo = 'dhartmann1979/FlipperZeroESP32Port';
 const upstreamRepo = 'Sor3nt/Flipper-Zero-ESP32-Port';
-const upstreamServer = 'https://sor3nt.github.io/release/t-embed/latest';
 
 const fFirmware = 'furi_esp32.bin', fBootloader = 'bootloader.bin', fPartitions = 'partition-table.bin';
 const fSdcard = 'sdcard.zip', fVersion = 'version.txt';

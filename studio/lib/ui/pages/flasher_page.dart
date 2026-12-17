@@ -1,7 +1,7 @@
-// USB-Flasher: bringt den T-Embed ohne esptool oder Web-Flasher auf den neuesten Stand des Forks.
+// USB-Flasher: bringt den T-Embed ohne esptool oder Web-Flasher auf den neuesten Stand von Embo Zero.
 //
 // Komplett-Flash (Bootloader + Partitionstabelle + Firmware) über den ROM-Bootloader des ESP32-S3. Das ist der
-// Umstiegsweg für Geräte mit Upstream- oder älterer Fork-Firmware, deren WLAN-Update noch beim Original-Projekt
+// Umstiegsweg für Geräte mit Upstream- oder älterer Fork-Firmware, deren WLAN-Update noch beim Ursprungsprojekt
 // nachfragt, und die Rettung, wenn ein Update schiefging. Die SD-Karte bleibt unberührt; nach dem Neustart gleicht
 // die App sie automatisch ab (Einstellung „SD-Karte aktuell halten“).
 
@@ -58,7 +58,7 @@ class _FlasherPageState extends State<FlasherPage> {
       'Bootloader, Partitionstabelle und Firmware ${r.version} werden per USB neu geschrieben'
           '${d != null ? ' (installiert: ${d.firmwareVersion})' : ''}. '
           'Die SD-Karte bleibt unberührt, Einstellungen im internen Speicher können zurückgesetzt werden.\n\n'
-          'Danach holt das Gerät Updates per WLAN direkt aus deinem Fork, und die App gleicht die SD-Karte ab.',
+          'Danach holt das Gerät Updates per WLAN direkt von Embo Zero, und die App gleicht die SD-Karte ab.',
       ok: 'Jetzt flashen',
       danger: true,
     )) {
@@ -97,7 +97,7 @@ class _FlasherPageState extends State<FlasherPage> {
             children: [
               const Hint(
                 'Flasht den T-Embed direkt aus der App, ganz ohne esptool oder Web-Flasher. Damit steigst du von '
-                'Upstream- oder älterer Firmware auf deinen Fork um, und es rettet ein Gerät nach einem '
+                'älterer Firmware oder der des Ursprungsprojekts auf Embo Zero um, und es rettet ein Gerät nach einem '
                 'fehlgeschlagenen Update.',
               ),
               const SizedBox(height: 12),
@@ -111,13 +111,13 @@ class _FlasherPageState extends State<FlasherPage> {
               if (d != null)
                 KV(
                   'WLAN-Update',
-                  fork ? 'aus deinem Fork (aktiv)' : 'fragt noch beim Original-Projekt – einmal per USB flashen',
+                  fork ? 'von Embo Zero (aktiv)' : 'fragt noch beim Ursprungsprojekt – einmal per USB flashen',
                 ),
               if (d != null && !fork) ...[
                 const SizedBox(height: 8),
                 const Hint(
-                  'Diese Firmware kennt den Update-Kanal deines Forks noch nicht. Ein WLAN-Update am Gerät lädt '
-                  'deshalb nicht deine Releases. Einmal hier flashen, danach laufen alle Updates über den Fork.',
+                  'Diese Firmware kennt den Update-Kanal von Embo Zero noch nicht. Ein WLAN-Update am Gerät lädt '
+                  'deshalb nicht deine Releases. Einmal hier flashen, danach laufen alle Updates über Embo Zero.',
                   icon: Icons.warning_amber_rounded,
                   tone: N8Tone.warn,
                 ),

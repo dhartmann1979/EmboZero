@@ -51,7 +51,7 @@ def svg(comment, body):
     return ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">\n'
             f'  <!-- {comment} -->\n{DEFS}\n{body}\n</svg>\n')
 
-ICON = svg('T-Embed Flipper Zero Studio – App-Symbol mit Embo (eigenes Design, kein offizielles Flipper-Logo). '
+ICON = svg('Embo Zero Studio – App-Symbol mit Embo (eigenes Design, kein offizielles Flipper-Logo). '
            'Erzeugt von tools/brand/embo_brand.py',
            BG + f'<g clip-path="url(#sq)">{img(HEAD, 50, 26, 150)}'
            f'<g transform="translate(0,34) rotate(-8 128 140)">{DEVICE}</g></g>' + ARCS + RIM)

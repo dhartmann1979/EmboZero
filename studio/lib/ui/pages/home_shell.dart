@@ -185,8 +185,8 @@ class _Sidebar extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('T-Embed', style: TextStyle(color: l.text, fontWeight: FontWeight.w700, fontSize: 15.5, height: 1.1)),
-                      Text('Flipper Zero Studio', style: TextStyle(color: l.accent2, fontWeight: FontWeight.w600, fontSize: 12.5)),
+                      Text('Embo Zero', style: TextStyle(color: l.text, fontWeight: FontWeight.w700, fontSize: 15.5, height: 1.1)),
+                      Text('Studio', style: TextStyle(color: l.accent2, fontWeight: FontWeight.w600, fontSize: 12.5)),
                     ],
                   ),
                 ),
@@ -462,7 +462,7 @@ class _UpdateBanner extends StatelessWidget {
                     Icons.memory,
                     oldFw
                         ? 'Firmware ${c.release!.version} verfügbar. Installiert ist ${c.device!.firmwareVersion}: '
-                              'einmal per USB flashen, danach kommen Updates aus deinem Fork.'
+                              'einmal per USB flashen, danach kommen Updates von Embo Zero.'
                         : 'Firmware ${c.release!.version} für den T-Embed verfügbar (installiert: ${c.device!.firmwareVersion}).',
                     [
                       N8Button(
