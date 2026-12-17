@@ -33,7 +33,7 @@ for (name,fn,n,fps,kw,kind,lv) in SCENES:
     from lib3 import save_gif
     save_gif(fr,f'{OUT}/gif/{name}.gif',ms=int(1000/fps),zoom=2)
     if kind=='sd':
-        d=f'{REPO}/sdcard/dolphin/{name}'; os.makedirs(d,exist_ok=True)
+        d=f'{REPO}/sdcard/embo/{name}'; os.makedirs(d,exist_ok=True)
         open(f'{d}/frames.tca','wb').write(data)
         open(f'{d}/meta.txt','w').write(f"""Filetype: Flipper Animation
 Version: 1
@@ -57,7 +57,7 @@ Bubble slots: 0
 m="Filetype: Flipper Animation Manifest\nVersion: 1\n"
 for name,(a,b) in sd_manifest:
     m+=f"\nName: {name}\nMin butthurt: 0\nMax butthurt: 14\nMin level: {a}\nMax level: {b}\nWeight: 3\n"
-open(f'{REPO}/sdcard/dolphin/manifest.txt','w').write(m)
+open(f'{REPO}/sdcard/embo/manifest.txt','w').write(m)
 def carr(name,b):
     lines=[]
     for k in range(0,len(b),24): lines.append('    '+','.join(f'0x{x:02x}' for x in b[k:k+24])+',')

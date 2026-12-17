@@ -78,11 +78,11 @@ void spoofing_settings_app_free(SpoofingSettingsApp* app) {
                                     app->device_name :
                                     furi_hal_version_get_name_ptr();
 
-            /* NAMECHANGER_PATH = /ext/dolphin/name.settings — the dolphin dir is
-             * not created anywhere on this port, so create it before writing.
+            /* NAMECHANGER_PATH = /ext/embo/name.settings — the folder may not
+             * exist yet on a fresh card, so create it before writing.
              * Persistence lives on the SD, never NVS (an nvs_commit() on a
              * PSRAM-stacked app thread double-faults into a TG1WDT reset). */
-            if(storage_simply_mkdir(storage, EXT_PATH("dolphin"))) {
+            if(storage_simply_mkdir(storage, EMBO_SD_DIR)) {
                 FlipperFormat* file = flipper_format_file_alloc(storage);
 
                 bool ok = false;

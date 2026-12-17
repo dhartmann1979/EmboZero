@@ -94,6 +94,7 @@ void desktop_settings_app_free(DesktopSettingsApp* app) {
         if(strcmp(app->device_name, "") == 0) {
             storage_simply_remove(storage, NAMECHANGER_PATH);
         } else {
+            storage_simply_mkdir(storage, EMBO_SD_DIR);
             FlipperFormat* file = flipper_format_file_alloc(storage);
 
             do {

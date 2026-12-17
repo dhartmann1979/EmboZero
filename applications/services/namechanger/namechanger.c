@@ -8,6 +8,78 @@
 
 #define TAG "NameChanger"
 
+/* Stock Flipper Zero dolphin animations (they were shipped in sdcard/dolphin
+ * before Embo replaced them). They are not moved along but removed. */
+static const char* const embo_stock_dolphin[] = {
+    "L1_Akira_128x64",        "L1_Boxing_128x64",          "L1_Cry_128x64",
+    "L1_Doom_128x64",         "L1_Furippa1_128x64",        "L1_Kaiju_128x64",
+    "L1_Laptop_128x51",       "L1_Leaving_sad_128x64",     "L1_Mad_fist_128x64",
+    "L1_Mods_128x64",         "L1_My_dude_128x64",         "L1_Painting_128x64",
+    "L1_Procrastinating_128x64", "L1_Read_books_128x64",   "L1_Recording_128x51",
+    "L1_Sad_song_128x64",     "L1_Senpai_128x64",          "L1_Showtime_128x64",
+    "L1_Sleep_128x64",        "L1_Waves_128x50",           "L2_Coding_in_the_shell_128x64",
+    "L2_Dj_128x64",           "L2_Furippa2_128x64",        "L2_Hacking_pc_128x64",
+    "L2_Secret_door_128x64",  "L2_Soldering_128x64",       "L2_Wake_up_128x64",
+    "L3_Freedom_2_dolphins_128x64", "L3_Furippa3_128x64",  "L3_Hijack_radio_128x64",
+    "L3_Intruder_alert_128x64", "L3_Lab_research_128x54",  "firstboot.bin",
+};
+
+static bool embo_is_stock_dolphin(const char* name) {
+    for(size_t i = 0; i < COUNT_OF(embo_stock_dolphin); i++) {
+        if(strcmp(name, embo_stock_dolphin[i]) == 0) return true;
+    }
+    return false;
+}
+
+#define EMBO_MIGRATE_MAX 96
+
+void embo_sd_migrate(Storage* storage) {
+    if(!storage || storage_sd_status(storage) != FSE_OK) return;
+    if(!storage_dir_exists(storage, EMBO_SD_LEGACY_DIR)) return;
+    storage_simply_mkdir(storage, EMBO_SD_DIR);
+
+    /* Collect the names first: renaming while a directory is open is not
+     * safe on every FS backend. */
+    char(*names)[64] = malloc(EMBO_MIGRATE_MAX * 64);
+    if(!names) return;
+    size_t count = 0;
+    File* dir = storage_file_alloc(storage);
+    if(storage_dir_open(dir, EMBO_SD_LEGACY_DIR)) {
+        FileInfo info;
+        char name[64];
+        while(count < EMBO_MIGRATE_MAX && storage_dir_read(dir, &info, name, sizeof(name))) {
+            if(strcmp(name, ".") == 0 || strcmp(name, "..") == 0) continue;
+            strlcpy(names[count++], name, 64);
+        }
+    }
+    storage_dir_close(dir);
+    storage_file_free(dir);
+
+    FuriString* src = furi_string_alloc();
+    FuriString* dst = furi_string_alloc();
+    size_t moved = 0, dropped = 0;
+    for(size_t i = 0; i < count; i++) {
+        furi_string_printf(src, "%s/%s", EMBO_SD_LEGACY_DIR, names[i]);
+        furi_string_printf(dst, "%s/%s", EMBO_SD_DIR, names[i]);
+        if(embo_is_stock_dolphin(names[i]) || strcmp(names[i], "manifest.txt") == 0 ||
+           storage_common_exists(storage, furi_string_get_cstr(dst))) {
+            /* stock dolphin, the old manifest (Embo brings its own) or
+             * already present in /ext/embo: the old copy goes */
+            storage_simply_remove_recursive(storage, furi_string_get_cstr(src));
+            dropped++;
+        } else if(storage_common_rename(storage, furi_string_get_cstr(src), furi_string_get_cstr(dst)) == FSE_OK) {
+            moved++;
+        }
+    }
+    furi_string_free(src);
+    furi_string_free(dst);
+    free(names);
+
+    /* Only an empty folder is removed; anything that failed to move stays. */
+    storage_simply_remove(storage, EMBO_SD_LEGACY_DIR);
+    FURI_LOG_I(TAG, "SD migrated to /ext/embo: %u moved, %u dropped", (unsigned)moved, (unsigned)dropped);
+}
+
 static bool namechanger_init() {
     Storage* storage = furi_record_open(RECORD_STORAGE);
 
@@ -23,6 +95,8 @@ static bool namechanger_init() {
             return false;
         }*/
     }
+
+    embo_sd_migrate(storage);
 
     FuriString* str = furi_string_alloc();
     FlipperFormat* file = flipper_format_file_alloc(storage);

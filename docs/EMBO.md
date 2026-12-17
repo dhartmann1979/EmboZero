@@ -20,7 +20,7 @@ gezeichnet, nicht hochskaliert aus 128×64.
 
 ![Alle Embo-Animationen](brand/embo/alle_animationen.png)
 
-### Leerlauf (SD-Karte, `/ext/dolphin/`)
+### Leerlauf (SD-Karte, `/ext/embo/`)
 
 | Ordner | Szene | Level |
 |---|---|---|
@@ -115,7 +115,7 @@ Der Generator liegt in [`tools/embo/`](../tools/embo) (Python 3, Pillow, NumPy, 
 | `scenes.py` | die Szenen |
 | `produce.py` | Liste `SCENES` und paralleles Rendern nach `out/frames` |
 | `tca.py` | TCA2-Encoder und Referenz-Decoder |
-| `pack.py` | schreibt `sdcard/dolphin/*`, `manifest.txt`, die C-Assets in `components/desktop/animations/` und GIF-Vorschauen |
+| `pack.py` | schreibt `sdcard/embo/*`, `manifest.txt`, die C-Assets in `components/desktop/animations/` und GIF-Vorschauen |
 
 ```sh
 cd tools/embo

@@ -14,9 +14,10 @@
 #include <assets_dolphin_internal.h>
 #include <assets_dolphin_blocking.h>
 #include "color_animation.h"
+#include <namechanger/namechanger.h>
 
 #define ANIMATION_META_FILE     "meta.txt"
-#define BASE_ANIMATION_DIR      EXT_PATH("dolphin")
+#define BASE_ANIMATION_DIR      EMBO_SD_DIR
 #define ANIMATION_DIR_MAX       64
 #define ANIMATION_MANIFEST_MAX  80
 #define TAG                     "AnimationStorage"
@@ -57,6 +58,10 @@ static void animation_storage_select_manifest(void) {
     }
 
     if(!use_asset_pack) {
+        /* A card written for an older firmware still has /ext/dolphin. */
+        Storage* storage = furi_record_open(RECORD_STORAGE);
+        embo_sd_migrate(storage);
+        furi_record_close(RECORD_STORAGE);
         furi_string_set(path, BASE_ANIMATION_DIR);
     }
     snprintf(animation_dir, sizeof(animation_dir), "%s", furi_string_get_cstr(path));

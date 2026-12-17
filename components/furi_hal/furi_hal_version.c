@@ -16,7 +16,7 @@
  * The name is selected from the table below using a mixing hash of all 6
  * MAC bytes.  Every device gets a consistent, unique-ish name at first boot
  * without any user interaction.  The user can still override it through the
- * Settings → Desktop → Name screen (stored in /dolphin/name.settings).
+ * Settings → Desktop → Name screen (stored in /embo/name.settings).
  * -------------------------------------------------------------------------*/
 
 static const char* const s_device_name_pool[] = {
@@ -48,7 +48,7 @@ typedef struct {
     uint8_t uid[6];
 } FuriHalVersionState;
 
-/* Persistence lives entirely on the SD card (/ext/dolphin/name.settings, via
+/* Persistence lives entirely on the SD card (/ext/embo/name.settings, via
  * the namechanger service). NVS is intentionally NOT used: an nvs_commit()
  * suspends the whole flash cache, and with task stacks placed PSRAM-first any
  * stack spill during that window double-faults into a TG1WDT reset with no
@@ -96,7 +96,7 @@ void furi_hal_version_init(void) {
     memcpy(furi_hal_version.ble_mac, furi_hal_version.uid, sizeof(furi_hal_version.uid));
 
     /* Effective name precedence (no NVS — see the note at the top of the file):
-     *   1. custom name loaded by namechanger (SD /ext/dolphin/name.settings),
+     *   1. custom name loaded by namechanger (SD /ext/embo/name.settings),
      *   2. stable name derived from the eFuse MAC.
      * The shell color stays at its default here and is applied later by the
      * namechanger service once the SD card is up. This runs very early in boot
