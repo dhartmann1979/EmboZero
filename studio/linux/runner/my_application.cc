@@ -39,7 +39,7 @@ static void my_application_activate(GApplication* application) {
         if (pb != nullptr) icons = g_list_append(icons, pb);
       }
       if (icons == nullptr) {
-        g_autofree gchar* p = g_build_filename(exe_dir, "data", "flutter_assets", "assets", "brand", "port-studio-256.png", nullptr);
+        g_autofree gchar* p = g_build_filename(exe_dir, "data", "flutter_assets", "assets", "brand", "studio-256.png", nullptr);
         GdkPixbuf* pb = gdk_pixbuf_new_from_file(p, nullptr);
         if (pb != nullptr) icons = g_list_append(icons, pb);
       }
@@ -58,7 +58,7 @@ static void my_application_activate(GApplication* application) {
   // gtk_header_bar_set_show_close_button(header_bar, TRUE);
   // gtk_window_set_titlebar(window, GTK_WIDGET(header_bar));
 
-  gtk_window_set_title(window, "ESP32 Port Studio");
+  gtk_window_set_title(window, "T-Embed Flipper Zero Studio");
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(

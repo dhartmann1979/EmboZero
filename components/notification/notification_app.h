@@ -48,6 +48,10 @@ typedef struct {
  * user-defined ui_custom_color" (chosen via the color picker). Sits one past
  * the Spectrum sentinel (UI_COLOR_SPECTRUM_INDEX = 10, defined in notification.c). */
 #define UI_COLOR_CUSTOM_INDEX 11
+/* Color profiles: profile n is stored as ui_color_index = BASE + 2n and
+ * ui_fg_color_index = BASE + 2n + 1 (see ui_profile_value[] in notification.c). */
+#define UI_COLOR_PROFILE_BASE  32
+#define UI_COLOR_PROFILE_COUNT 11
 /* Color the picker opens with before any custom color has been defined. */
 #define UI_CUSTOM_DEFAULT_RGB 0xFF8000u
 
@@ -114,6 +118,8 @@ struct NotificationApp {
     volatile bool led_off_pending;
     volatile bool led_rearm_pending;
     FuriTimer* ui_spectrum_timer;
+    /* FuriHalDisplayScaleMode, persisted separately (see notification.c). */
+    uint8_t ui_scale_mode;
     /* Auto Off LED USB (Settings > Power): 5 s USB re-check while the screen
      * is off, so plugging / unplugging USB is noticed without input. */
     FuriTimer* led_usb_check_timer;
@@ -144,6 +150,8 @@ void notification_apply_led_color(NotificationApp* app);
 /** Push settings.ui_color_index to the LCD foreground tint. For the Spectrum
  * index, starts/stops a periodic timer that cycles the hue. */
 void notification_apply_ui_color(NotificationApp* app);
+/* Screen scaling (FuriHalDisplayScaleMode): applies and persists. */
+void notification_set_ui_scale_mode(NotificationApp* app, uint8_t mode);
 
 /** Night-shift timer control (used by settings app). */
 void night_shift_timer_start(NotificationApp* app);

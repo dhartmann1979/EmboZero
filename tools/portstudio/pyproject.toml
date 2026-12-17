@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "portstudio"
 dynamic = ["version"]
-description = "Kommandozeile und Geräte-Emulator zu ESP32 Port Studio (Flipper-Zero-ESP32-Port über USB)"
+description = "Kommandozeile und Geräte-Emulator zu T-Embed Flipper Zero Studio (Flipper-Zero-ESP32-Port über USB)"
 readme = "README.md"
 license = "GPL-3.0-or-later"
 requires-python = ">=3.10"

@@ -1,6 +1,6 @@
-name: Release (Firmware + SD + ESP32 Port Studio)
+name: Release (Firmware + SD + T-Embed Flipper Zero Studio)
 
-# Erzeugt ein GitHub-Release, aus dem ESP32 Port Studio Firmware, sdcard.zip
+# Erzeugt ein GitHub-Release, aus dem T-Embed Flipper Zero Studio Firmware, sdcard.zip
 # und den App-Katalog lädt.
 #
 #   * Tag pushen:            git tag v2.0.0-dh1 && git push origin v2.0.0-dh1
@@ -147,7 +147,7 @@ jobs:
           # ELF zum Auswerten eines Core-Dumps (Neustart per BOOT+KEY schreibt einen)
           (cd "$BUILD_DIR" && zip -q -9 "$GITHUB_WORKSPACE/$OUT/furi_esp32-elf.zip" furi_esp32.elf)
 
-          # Image-Version muss zum Release passen (ESP32 Port Studio prüft das)
+          # Image-Version muss zum Release passen (T-Embed Flipper Zero Studio prüft das)
           python3 - "$OUT/furi_esp32.bin" "$VERSION" <<'PY'
           import sys
           data = open(sys.argv[1], "rb").read()
@@ -229,7 +229,7 @@ jobs:
           mkdir -p ../app_out
           case "${{ matrix.platform }}" in
             linux)
-              P=PortStudio-linux-x86_64
+              P=T-Embed-Flipper-Zero-Studio-linux-x86_64
               mkdir -p "$P"
               cp -a build/linux/x64/release/bundle/. "$P/"
               cp -a packaging/linux/icons "$P/"
@@ -238,10 +238,10 @@ jobs:
               tar czf "../app_out/$P.tar.gz" "$P" ;;
             windows)
               cd build/windows/x64/runner/Release
-              7z a -tzip "$GITHUB_WORKSPACE/app_out/PortStudio-windows-x86_64.zip" . >/dev/null ;;
+              7z a -tzip "$GITHUB_WORKSPACE/app_out/T-Embed-Flipper-Zero-Studio-windows-x86_64.zip" . >/dev/null ;;
             macos)
               cd build/macos/Build/Products/Release
-              ditto -c -k --keepParent "ESP32 Port Studio.app" "$GITHUB_WORKSPACE/app_out/PortStudio-macos.zip" ;;
+              ditto -c -k --keepParent "T-Embed Flipper Zero Studio.app" "$GITHUB_WORKSPACE/app_out/T-Embed-Flipper-Zero-Studio-macos.zip" ;;
           esac
           ls -l "$GITHUB_WORKSPACE/app_out"
       - uses: actions/upload-artifact@v7
@@ -272,10 +272,17 @@ jobs:
         with:
           name: notes-extra
           path: notes_extra
-      - name: App-Version für das Selbstupdate von ESP32 Port Studio
+      - name: App-Version für das Selbstupdate von T-Embed Flipper Zero Studio
         run: |
-          sed -n 's/^version:[ ]*\([^+ ]*\).*/\1/p' studio/pubspec.yaml | head -1 | tr -d '\n' > dist/PortStudio-version.txt
-          echo "Port Studio $(cat dist/PortStudio-version.txt)"
+          sed -n 's/^version:[ ]*\([^+ ]*\).*/\1/p' studio/pubspec.yaml | head -1 | tr -d '\n' > dist/T-Embed-Flipper-Zero-Studio-version.txt
+          echo "Studio $(cat dist/T-Embed-Flipper-Zero-Studio-version.txt)"
+          # Übergang: App-Versionen bis 0.4.3 („ESP32 Port Studio“) suchen noch die alten Dateinamen.
+          # Kopien unter altem Namen, damit sie sich einmal auf die umbenannte App aktualisieren.
+          cp dist/T-Embed-Flipper-Zero-Studio-version.txt dist/PortStudio-version.txt
+          for os in linux-x86_64.tar.gz windows-x86_64.zip macos.zip; do
+            [ -f "dist/T-Embed-Flipper-Zero-Studio-$os" ] && cp "dist/T-Embed-Flipper-Zero-Studio-$os" "dist/PortStudio-$os"
+          done
+          true
       - name: GitHub-Release anlegen
         env:
           GH_TOKEN: ${{ github.token }}
@@ -284,13 +291,13 @@ jobs:
           PRE: ${{ needs.meta.outputs.prerelease }}
         run: |
           ls -lh dist
-          for P in PortStudio-linux-x86_64.tar.gz PortStudio-windows-x86_64.zip PortStudio-macos.zip; do
+          for P in T-Embed-Flipper-Zero-Studio-linux-x86_64.tar.gz T-Embed-Flipper-Zero-Studio-windows-x86_64.zip T-Embed-Flipper-Zero-Studio-macos.zip; do
             [ -f "dist/$P" ] || echo "::warning::$P fehlt in diesem Release (Build nicht gelaufen)"
           done
           cat > notes.md <<EOF
           Firmware **${VERSION}** für LilyGo T-Embed CC1101 (${BOARD}).
 
-          **Installieren:** ESP32 Port Studio laden (\`PortStudio-…\` unten, Windows, macOS oder Linux), Gerät per USB
+          **Installieren:** T-Embed Flipper Zero Studio laden (\`T-Embed-Flipper-Zero-Studio-…\` unten, Windows, macOS oder Linux), Gerät per USB
           anschließen, *Firmware → Update installieren*. Neues Gerät oder altes Layout: *Komplett flashen*.
           Linux: Archiv entpacken und \`./install.sh\` ausführen (mit \`sudo\` inkl. USB-Rechten).
           Anleitung: [Schnellstart](https://github.com/${GITHUB_REPOSITORY}/blob/main/studio/docs/ANLEITUNG.md) · [Handbuch](https://github.com/${GITHUB_REPOSITORY}/blob/main/studio/docs/HANDBUCH.md)
@@ -298,9 +305,10 @@ jobs:
           - \`furi_esp32.bin\`, \`bootloader.bin\`, \`partition-table.bin\` – Images (0x10000 / 0x0 / 0x8000)
           - \`sdcard.zip\` – Inhalt der SD-Karte inkl. Apps (in der App: *SD-Karte* bzw. *Apps*)
           - \`firmware-${BOARD}-${VERSION}.zip\` – Images + Flash-Skripte für esptool
-          - \`furi_esp32.bin.sha256\`, \`PortStudio-version.txt\` – für die automatischen Updates
+          - \`furi_esp32.bin.sha256\`, \`T-Embed-Flipper-Zero-Studio-version.txt\` – für die automatischen Updates
+          - \`PortStudio-…\` – dieselben App-Pakete unter altem Namen, nur für das Update älterer Versionen (ESP32 Port Studio)
 
-          **Automatische Updates:** ESP32 Port Studio meldet neue App-, Firmware- und SD-Versionen selbst.
+          **Automatische Updates:** T-Embed Flipper Zero Studio meldet neue App-, Firmware- und SD-Versionen selbst.
           Auf dem Gerät: WLAN verbinden, dann *Settings → Update Firmware* (Firmware + SD-Karte aus diesem Release).
           EOF
           sed -i 's/^          //' notes.md

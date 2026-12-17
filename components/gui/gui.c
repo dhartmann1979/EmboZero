@@ -1,6 +1,7 @@
 #include "gui_i.h"
 #include "momentum_settings.h"
 #include <assets_icons.h>
+#include <furi_hal_power.h>
 
 #define TAG "GuiSrv"
 
@@ -611,6 +612,12 @@ int32_t gui_srv(void* p) {
     while(1) {
         uint32_t flags =
             furi_thread_flags_wait(GUI_THREAD_FLAG_ALL, FuriFlagWaitAny, FuriWaitForever);
+        /* With dynamic frequency scaling the CPU idles at 80 MHz and only runs
+         * at 240 MHz while a CPU_FREQ_MAX lock is held. Drawing the views,
+         * expanding the frame and handling input are CPU-bound, so hold the
+         * boost for exactly this work: animations and menu scrolling keep a
+         * steady frame time, and the CPU drops back to 80 MHz when idle. */
+        furi_hal_power_insomnia_enter();
         // Process and dispatch input
         if(flags & GUI_THREAD_FLAG_INPUT) {
             // Process till queue become empty
@@ -625,6 +632,7 @@ int32_t gui_srv(void* p) {
             furi_thread_flags_clear(GUI_THREAD_FLAG_DRAW);
             gui_redraw(gui);
         }
+        furi_hal_power_insomnia_exit();
     }
 
     return 0;

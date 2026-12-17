@@ -1,4 +1,4 @@
 // Wird vom Release-Workflow aus pubspec.yaml übernommen.
-const appVersion = '0.4.3';
-const appName = 'ESP32 Port Studio';
+const appVersion = '0.5.0';
+const appName = 'T-Embed Flipper Zero Studio';
 const appRepo = 'dhartmann1979/FlipperZeroESP32Port';
