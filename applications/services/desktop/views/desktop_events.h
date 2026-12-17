@@ -38,6 +38,8 @@ typedef enum {
     DesktopDebugEventToggleDebugMode,
     DesktopDebugEventExit,
 
+    DesktopEmboEventExit,
+
     DesktopLockMenuEventQflipperToggle,
     DesktopLockMenuEventUsbStorage,
     DesktopLockMenuEventBluetoothToggle,

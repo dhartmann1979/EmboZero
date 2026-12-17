@@ -188,7 +188,11 @@ bool desktop_scene_main_on_event(void* context, SceneManagerEvent event) {
             break;
         case DesktopAnimationEventInteractAnimation:
             if(!animation_manager_interact_process(desktop->animation_manager)) {
-                if(!desktop->settings.dummy_mode) {
+                if(!desktop->settings.dummy_mode &&
+                   desktop->settings.favorite_apps[FavoriteAppRightShort].name_or_path[0] == '\0') {
+                    /* no favourite set: Right opens Embo (instead of the old Passport) */
+                    scene_manager_next_scene(desktop->scene_manager, DesktopSceneEmbo);
+                } else if(!desktop->settings.dummy_mode) {
                     desktop_scene_main_open_app_or_profile(
                         desktop, &desktop->settings.favorite_apps[FavoriteAppRightShort]);
                 } else {

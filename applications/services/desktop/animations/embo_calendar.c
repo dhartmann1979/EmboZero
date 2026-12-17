@@ -169,6 +169,10 @@ static const struct {
     {"vacation", EmboTagHoliday},    {"birthday", EmboTagBirthday},    {"geburtstag", EmboTagBirthday},
     {"advent1", EmboTagAdvent1},     {"advent2", EmboTagAdvent2},      {"advent3", EmboTagAdvent3},
     {"advent4", EmboTagAdvent4},
+    {"happy", EmboTagHappy},         {"froh", EmboTagHappy},           {"gluecklich", EmboTagHappy},
+    {"hungry", EmboTagHungry},       {"hungrig", EmboTagHungry},       {"hunger", EmboTagHungry},
+    {"tired", EmboTagTired},         {"muede", EmboTagTired},          {"sad", EmboTagSad},
+    {"traurig", EmboTagSad},         {"beleidigt", EmboTagSad},
 };
 
 uint32_t embo_calendar_parse_tags(const char* list) {
@@ -196,7 +200,7 @@ uint32_t embo_calendar_weight(uint32_t base, uint32_t tags, const EmboCalendarNo
     if(!hit) return 0;
     /* An occasion (Christmas, a birthday ...) should dominate the day; a
      * matching time of day or season just shows up more often. */
-    if(hit & EMBO_TAG_OCCASIONS) return base * 12;
+    if(hit & (EMBO_TAG_OCCASIONS | EMBO_TAG_NEEDS)) return base * 12;
     return base * 3;
 }
 

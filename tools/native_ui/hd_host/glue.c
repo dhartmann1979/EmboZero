@@ -1,3 +1,4 @@
+#include <nui.h>
 #include <furi_hal_display.h>
 #include <furi.h>
 #include <u8g2.h>
@@ -51,12 +52,17 @@ void furi_hal_display_commit_hd(const uint8_t* cov, const uint8_t* mono) {
 }
 #include <assets_icons.h>
 static FILE* spr_log;
+static struct { const void* icon; const char* name; } reg[32];
+static int reg_n = 0;
+void hdc_sprites_register(const void* icon, const char* name) { if(reg_n < 32) { reg[reg_n].icon = icon; reg[reg_n].name = name; reg_n++; } }
 static bool spr_hook(const void* icon, int x, int y) {
     const char* n = NULL;
     if(icon == &I_DolphinSaved_92x58) n = "DolphinSaved_92x58";
     else if(icon == &I_Scanning_123x52) n = "Scanning_123x52";
     else if(icon == &I_NFC_manual_60x50) n = "NFC_manual_60x50";
     else if(icon == &I_WarningDolphin_45x42) n = "WarningDolphin_45x42";
+    for(int i = 0; !n && i < reg_n; i++)
+        if(reg[i].icon == icon) n = reg[i].name;
     if(!n) return false;
     char fn[256]; snprintf(fn, sizeof fn, "%s_sprites.txt", g_out);
     FILE* f = fopen(fn, "a"); fprintf(f, "%s %d %d\n", n, x, y); fclose(f);
@@ -66,3 +72,5 @@ void glue_sprites_on(void) { hdc_set_sprite_hook(spr_hook); }
 /* The firmware's SD sprite set is not part of the host build. */
 void hdc_sprites_init(void) {}
 void furi_hal_display_hd_set_sprites(const FuriHalDisplayHdSprite* s, size_t n) { (void)s; (void)n; }
+NuiSurface* nui_screen_begin(NuiTheme* t) { (void)t; return NULL; }
+void nui_screen_end(void) {}

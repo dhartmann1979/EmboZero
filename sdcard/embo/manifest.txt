@@ -196,3 +196,24 @@ Max butthurt: 14
 Min level: 1
 Max level: 3
 Weight: 3
+
+Name: L1_Embo_Hungry_320x170
+Min butthurt: 0
+Max butthurt: 14
+Min level: 1
+Max level: 3
+Weight: 3
+
+Name: L1_Embo_Tired_320x170
+Min butthurt: 0
+Max butthurt: 14
+Min level: 1
+Max level: 3
+Weight: 3
+
+Name: L1_Embo_Sulk_320x170
+Min butthurt: 0
+Max butthurt: 14
+Min level: 1
+Max level: 3
+Weight: 3

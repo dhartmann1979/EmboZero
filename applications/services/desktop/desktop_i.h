@@ -17,6 +17,7 @@
 #include "views/desktop_view_mesh_handshake.h"
 #include "views/desktop_view_debug.h"
 #include "views/desktop_view_slideshow.h"
+#include "views/desktop_view_embo.h"
 #include "helpers/mesh_config.h"
 #include "helpers/mesh_service.h"
 
@@ -50,6 +51,7 @@ typedef enum {
     DesktopViewIdPinInput,
     DesktopViewIdPinTimeout,
     DesktopViewIdSlideshow,
+    DesktopViewIdEmbo,
     DesktopViewIdTotal,
 } DesktopViewId;
 
@@ -80,6 +82,7 @@ struct Desktop {
     DesktopMainView* main_view;
     DesktopViewPinTimeout* pin_timeout_view;
     DesktopSlideshowView* slideshow_view;
+    DesktopEmboView* embo_view;
     DesktopViewPinInput* pin_input_view;
 
     ViewStack* main_view_stack;

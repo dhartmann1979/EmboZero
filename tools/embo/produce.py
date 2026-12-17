@@ -36,6 +36,10 @@ SCENES=[
  ('L1_Embo_Easter_320x170','scenes2.s_easter',48,6,{'stretch':32},'sd',(1,3)),
  ('L1_Embo_Birthday_320x170','scenes2.s_birthday',48,6,{'stretch':32},'sd',(1,3)),
  ('L1_Embo_Holiday_320x170','scenes2.s_holiday',48,6,{'stretch':32},'sd',(1,3)),
+ # needs (applications/services/desktop/embo_pet.c)
+ ('L1_Embo_Hungry_320x170','scenes2.s_hungry',48,6,{'stretch':32},'sd',(1,3)),
+ ('L1_Embo_Tired_320x170','scenes2.s_tired',48,6,{'stretch':32},'sd',(1,3)),
+ ('L1_Embo_Sulk_320x170','scenes2.s_sulk',48,6,{'stretch':32},'sd',(1,3)),
  ('L1_Tv_128x47','s_tv',12,6,{'ir':False},'internal',(1,3)),
  ('L1_BadBattery_128x47','s_battery',12,4,{},'internal',(1,3)),
  ('L1_NoSd_128x49','s_nosd',12,6,{},'internal',(1,3)),

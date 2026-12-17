@@ -1,5 +1,6 @@
 #include "desktop_i.h"
 #include "animations/embo_calendar.h"
+#include "embo_pet.h"
 
 #include <string.h>
 #include <esp_heap_caps.h>
@@ -582,6 +583,8 @@ static Desktop* desktop_alloc(void) {
     desktop->pin_input_view = desktop_view_pin_input_alloc();
     desktop->pin_timeout_view = desktop_view_pin_timeout_alloc();
     desktop->slideshow_view = desktop_view_slideshow_alloc();
+    desktop->embo_view = desktop_embo_view_alloc();
+    desktop_embo_view_register_sprites();
 
     desktop->main_view_stack = view_stack_alloc();
     desktop->main_view = desktop_main_alloc();
@@ -654,6 +657,10 @@ static Desktop* desktop_alloc(void) {
         desktop->view_dispatcher,
         DesktopViewIdSlideshow,
         desktop_view_slideshow_get_view(desktop->slideshow_view));
+    view_dispatcher_add_view(
+        desktop->view_dispatcher,
+        DesktopViewIdEmbo,
+        desktop_embo_view_get_view(desktop->embo_view));
 
     // Lock icon
     desktop->lock_icon_viewport = view_port_alloc();
@@ -873,6 +880,7 @@ int32_t desktop_srv(void* p) {
     /* Local time for the clock and the Embo calendar (default Europe/Berlin,
      * "Timezone:" in /ext/embo/calendar.txt). SNTP delivers UTC. */
     embo_calendar_apply_timezone();
+    embo_pet_init();
 
     Desktop* desktop = desktop_alloc();
 

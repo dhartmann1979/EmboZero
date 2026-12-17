@@ -40,6 +40,11 @@ typedef enum {
     EmboTagAutumn = 1u << 6, /* Sep-Nov */
     EmboTagWinter = 1u << 7, /* Dec-Feb */
     EmboTagWeekend = 1u << 8,
+    /* Embo's needs (embo_pet.c) */
+    EmboTagHappy = 1u << 9,
+    EmboTagHungry = 1u << 10,
+    EmboTagTired = 1u << 11,
+    EmboTagSad = 1u << 12,
     EmboTagAdvent = 1u << 16,
     EmboTagNikolaus = 1u << 17,
     EmboTagChristmas = 1u << 18,
@@ -58,6 +63,8 @@ typedef enum {
 } EmboTag;
 
 #define EMBO_TAG_OCCASIONS 0xFFFF0000u
+/* needs that should show strongly (hungry, tired, sulking) */
+#define EMBO_TAG_NEEDS (EmboTagHungry | EmboTagTired | EmboTagSad)
 
 typedef struct {
     bool time_valid; /* RTC holds a plausible date (set or synced) */
