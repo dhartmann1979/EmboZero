@@ -684,7 +684,7 @@ class AppController extends ChangeNotifier {
     return ok == true;
   }
 
-  /// Aus dem Flash-Modus normal starten (Reset über RTS, wie am Ende des Flashens).
+  /// Aus dem Flash-Modus normal starten (Reset per RTC-Watchdog, wie am Ende des Flashens).
   Future<bool> resetToFirmware() async {
     final ok = await run('Normal starten', (j) async {
       final console = findConsole();
@@ -692,6 +692,13 @@ class AppController extends ChangeNotifier {
       final ch = await ByteChannel.open(console.path, dtr: false, rts: false);
       final f = EspRomFlasher(ch);
       try {
+        // Erst mit dem ROM verbinden: der Neustart läuft per RTC-Watchdog (Registerzugriff), ein RTS-Reset
+        // würde den T-Embed wieder im Download-Modus starten.
+        try {
+          await f.connect(allowReset: false);
+        } on FlashError {
+          // ROM antwortet nicht – hardReset() fällt auf RTS zurück
+        }
         await f.hardReset();
       } finally {
         await f.dispose();

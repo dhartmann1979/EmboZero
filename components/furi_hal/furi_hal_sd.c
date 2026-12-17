@@ -122,6 +122,73 @@ static bool sd_buf_is_dma_capable(const void* buf) {
     return !esp_ptr_external_ram(buf);
 }
 
+/* ---- Sector caches for the FatFs path --------------------------------------
+ * The storage service, RPC (Port Studio) and md5 all move files in 512-byte
+ * steps. FatFs turns each step into a single-sector disk_read()/disk_write(),
+ * i.e. one CMD17/CMD24 per 512 bytes. Single-block writes are the slow case on
+ * SD cards (every CMD24 is its own program/busy cycle), and every call also
+ * pays a bus-lock round trip on the SPI bus shared with LCD and CC1101.
+ *
+ *  - Write combining: consecutive single-sector writes are collected (up to
+ *    SD_WC_SECTORS) and written with one CMD25 multi-block write. The buffer
+ *    is flushed before any non-contiguous write, any read that overlaps it,
+ *    on CTRL_SYNC (f_sync/f_close/f_unmount), and before raw access.
+ *  - Read-ahead: a single-sector read that continues the previous read fetches
+ *    SD_RA_SECTORS at once (CMD18) and serves the next reads from RAM. Random
+ *    reads (FAT, directories) are not affected. Any write invalidates it.
+ * Both buffers live in internal DMA-capable RAM, so no bounce copy is needed. */
+#define SD_WC_SECTORS 16 /* 8 KiB */
+#define SD_RA_SECTORS 16 /* 8 KiB */
+static uint8_t* sd_wc_buf = NULL;
+static DWORD sd_wc_start = 0;
+static UINT sd_wc_count = 0;
+static uint8_t* sd_ra_buf = NULL;
+static DWORD sd_ra_start = 0;
+static UINT sd_ra_count = 0;
+static DWORD sd_last_read_end = (DWORD)-1;
+
+static bool sd_cache_usable(void) {
+    if(!sd_card || sd_card->csd.sector_size != 512) return false;
+    if(!sd_wc_buf) {
+        sd_wc_buf = heap_caps_aligned_alloc(64, 512 * SD_WC_SECTORS, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
+    }
+    if(!sd_ra_buf) {
+        sd_ra_buf = heap_caps_aligned_alloc(64, 512 * SD_RA_SECTORS, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
+    }
+    return sd_wc_buf && sd_ra_buf;
+}
+
+static void sd_ra_invalidate(void) {
+    sd_ra_count = 0;
+    sd_last_read_end = (DWORD)-1;
+}
+
+static esp_err_t sd_wc_flush(void) {
+    if(!sd_wc_count || !sd_card) {
+        sd_wc_count = 0;
+        return ESP_OK;
+    }
+    furi_hal_spi_bus_lock();
+    const esp_err_t err = sdmmc_write_sectors(sd_card, sd_wc_buf, sd_wc_start, sd_wc_count);
+    furi_hal_spi_bus_unlock();
+    if(err != ESP_OK) {
+        ESP_LOGE(TAG, "SD write (combined %u sect @%lu) failed: %s", (unsigned)sd_wc_count,
+                 (unsigned long)sd_wc_start, esp_err_to_name(err));
+    }
+    sd_wc_count = 0;
+    return err;
+}
+
+static bool sd_ranges_overlap(DWORD a, UINT an, DWORD b, UINT bn) {
+    return an && bn && a < b + bn && b < a + an;
+}
+
+/* Drop/flush everything before raw access, unmount or host release. */
+static esp_err_t sd_cache_sync_all(void) {
+    sd_ra_invalidate();
+    return sd_wc_flush();
+}
+
 static bool sd_host_conflicts_with(const FuriHalSpiBus* bus) {
     if(!bus || !bus->initialized) return false;
 
@@ -512,10 +579,57 @@ static DSTATUS sd_fatfs_status(BYTE pdrv) {
     return ((pdrv == sd_pdrv) && (sd_card != NULL)) ? 0 : STA_NOINIT;
 }
 
+static DRESULT sd_fatfs_read_direct(BYTE* buff, DWORD sector, UINT count);
+
 static DRESULT sd_fatfs_read(BYTE pdrv, BYTE* buff, DWORD sector, UINT count) {
     if((pdrv != sd_pdrv) || (sd_card == NULL)) {
         return RES_PARERR;
     }
+    if(!sd_cache_usable()) return sd_fatfs_read_direct(buff, sector, count);
+
+    /* Pending combined writes must reach the card before we read them back. */
+    if(sd_ranges_overlap(sector, count, sd_wc_start, sd_wc_count) && sd_wc_flush() != ESP_OK) {
+        return RES_ERROR;
+    }
+
+    if(count == 1) {
+        if(sd_ra_count && sector >= sd_ra_start && sector < sd_ra_start + sd_ra_count) {
+            memcpy(buff, sd_ra_buf + (size_t)(sector - sd_ra_start) * 512, 512);
+            sd_last_read_end = sector + 1;
+            return RES_OK;
+        }
+        if(sector == sd_last_read_end) {
+            /* Sequential: fetch a whole read-ahead window in one CMD18. */
+            UINT n = SD_RA_SECTORS;
+            const DWORD capacity = (DWORD)sd_card->csd.capacity;
+            if(sector + n > capacity) n = capacity - sector;
+            if(n > 1) {
+                /* Pending writes inside the window would be read stale. */
+                if(sd_ranges_overlap(sector, n, sd_wc_start, sd_wc_count) && sd_wc_flush() != ESP_OK) {
+                    return RES_ERROR;
+                }
+                furi_hal_spi_bus_lock();
+                const esp_err_t err = sdmmc_read_sectors(sd_card, sd_ra_buf, sector, n);
+                furi_hal_spi_bus_unlock();
+                if(err == ESP_OK) {
+                    sd_ra_start = sector;
+                    sd_ra_count = n;
+                    memcpy(buff, sd_ra_buf, 512);
+                    sd_last_read_end = sector + 1;
+                    return RES_OK;
+                }
+                sd_ra_invalidate();
+                /* fall through to the plain read for a precise error/log */
+            }
+        }
+    }
+
+    const DRESULT res = sd_fatfs_read_direct(buff, sector, count);
+    sd_last_read_end = (res == RES_OK) ? sector + count : (DWORD)-1;
+    return res;
+}
+
+static DRESULT sd_fatfs_read_direct(BYTE* buff, DWORD sector, UINT count) {
 
     const int64_t op_start_us = esp_timer_get_time();
     int64_t lock_wait_us = 0;
@@ -587,10 +701,33 @@ static DRESULT sd_fatfs_read(BYTE pdrv, BYTE* buff, DWORD sector, UINT count) {
     return RES_OK;
 }
 
+static DRESULT sd_fatfs_write_direct(const BYTE* buff, DWORD sector, UINT count);
+
 static DRESULT sd_fatfs_write(BYTE pdrv, const BYTE* buff, DWORD sector, UINT count) {
     if((pdrv != sd_pdrv) || (sd_card == NULL)) {
         return RES_PARERR;
     }
+    if(!sd_cache_usable()) return sd_fatfs_write_direct(buff, sector, count);
+
+    if(sd_ranges_overlap(sector, count, sd_ra_start, sd_ra_count)) sd_ra_invalidate();
+
+    if(count < SD_WC_SECTORS) {
+        if(sd_wc_count && (sector != sd_wc_start + sd_wc_count || sd_wc_count + count > SD_WC_SECTORS)) {
+            if(sd_wc_flush() != ESP_OK) return RES_ERROR;
+        }
+        if(!sd_wc_count) sd_wc_start = sector;
+        memcpy(sd_wc_buf + (size_t)sd_wc_count * 512, buff, (size_t)count * 512);
+        sd_wc_count += count;
+        if(sd_wc_count == SD_WC_SECTORS && sd_wc_flush() != ESP_OK) return RES_ERROR;
+        return RES_OK;
+    }
+
+    /* Large write: keep ordering, then write directly. */
+    if(sd_wc_flush() != ESP_OK) return RES_ERROR;
+    return sd_fatfs_write_direct(buff, sector, count);
+}
+
+static DRESULT sd_fatfs_write_direct(const BYTE* buff, DWORD sector, UINT count) {
 
     const int64_t op_start_us = esp_timer_get_time();
     esp_err_t err = ESP_OK;
@@ -654,7 +791,7 @@ static DRESULT sd_fatfs_ioctl(BYTE pdrv, BYTE cmd, void* buff) {
 
     switch(cmd) {
     case CTRL_SYNC:
-        return RES_OK;
+        return sd_wc_flush() == ESP_OK ? RES_OK : RES_ERROR;
     case GET_SECTOR_COUNT:
         *((DWORD*)buff) = sd_card->csd.capacity;
         return RES_OK;
@@ -671,6 +808,7 @@ static DRESULT sd_fatfs_ioctl(BYTE pdrv, BYTE cmd, void* buff) {
 
         const DWORD start_sector = ((DWORD*)buff)[0];
         const DWORD end_sector = ((DWORD*)buff)[1];
+        if(sd_cache_sync_all() != ESP_OK) return RES_ERROR;
 
         furi_hal_spi_bus_lock();
         const esp_err_t err = sdmmc_erase_sectors(
@@ -734,6 +872,10 @@ static void sd_release_host(void) {
     }
 #endif
 
+    /* Pending combined writes were flushed by unmount/release; a release after
+     * a failed init has none. Never carry cached sectors to another card. */
+    sd_wc_count = 0;
+    sd_ra_invalidate();
     free(sd_card);
     sd_card = NULL;
     sd_initialized = false;
@@ -1028,6 +1170,7 @@ bool furi_hal_sd_unmount(void) {
     if(!sd_initialized) return true;
 #endif
 
+    sd_cache_sync_all();
     const FRESULT result = f_mount(NULL, SD_FATFS_DRIVE, 0);
     if(result != FR_OK) {
         ESP_LOGE(TAG, "FatFs unmount failed: %d", result);
@@ -1049,6 +1192,7 @@ bool furi_hal_sd_is_mounted(void) {
 bool furi_hal_sd_release_fatfs(void) {
     if(!sd_mounted) return true;
 
+    sd_cache_sync_all();
     const FRESULT result = f_mount(NULL, SD_FATFS_DRIVE, 0);
     if(result != FR_OK) {
         ESP_LOGE(TAG, "FatFs soft-unmount failed: %d", result);
@@ -1061,6 +1205,7 @@ bool furi_hal_sd_release_fatfs(void) {
 
 bool furi_hal_sd_read_sectors_raw(uint32_t sector, void* buf, uint32_t count) {
     if(!sd_initialized || sd_card == NULL || buf == NULL) return false;
+    if(sd_cache_sync_all() != ESP_OK) return false;
 
     esp_err_t err = ESP_OK;
     furi_hal_spi_bus_lock();
@@ -1091,6 +1236,7 @@ bool furi_hal_sd_read_sectors_raw(uint32_t sector, void* buf, uint32_t count) {
 
 bool furi_hal_sd_write_sectors_raw(uint32_t sector, const void* buf, uint32_t count) {
     if(!sd_initialized || sd_card == NULL || buf == NULL) return false;
+    if(sd_cache_sync_all() != ESP_OK) return false;
 
     esp_err_t err = ESP_OK;
     furi_hal_spi_bus_lock();

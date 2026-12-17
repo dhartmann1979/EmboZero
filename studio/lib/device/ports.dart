@@ -17,6 +17,9 @@ import 'channel.dart';
 import 'rpc.dart';
 
 const espressifVid = 0x303A, usjPid = 0x1001;
+// ROM-Download über USB-OTG (CDC): so meldet sich der ROM, wenn die Firmware vor dem Neustart den USB-PHY noch
+// auf TinyUSB stehen hatte (ältere Firmware beim „Reset in den Flash-Modus“).
+const romOtgPid = 0x0002;
 const bridgeVid = 0x0483, bridgePid = 0x5740;
 
 enum PortRole { bridge, console }
@@ -45,7 +48,7 @@ List<FoundPort> findPorts() {
       final vid = p.vendorId, pid = p.productId;
       if (vid == bridgeVid && pid == bridgePid) {
         out.add(FoundPort(name, PortRole.bridge, p.description ?? ''));
-      } else if (vid == espressifVid && pid == usjPid) {
+      } else if (vid == espressifVid && (pid == usjPid || pid == romOtgPid)) {
         out.add(FoundPort(name, PortRole.console, p.description ?? ''));
       }
     } catch (_) {

@@ -140,7 +140,7 @@ def flash(port: str, flash_set: FlashSet, status: StatusFn = None, progress: Pro
     plan = flash_set.plan()
     with tempfile.TemporaryDirectory(prefix="portstudio-flash-") as tmp:
         args = ["--chip", flash_set.chip, "--port", port, "--baud", "921600",
-                "--before", "default-reset", "--after", "hard-reset", "write-flash"]
+                "--before", "default-reset", "--after", "watchdog-reset", "write-flash"]
         if erase_all:
             args.append("--erase-all")
         for i, (offset, data, name) in enumerate(plan):

@@ -22,6 +22,9 @@
 #if CONFIG_IDF_TARGET_ESP32S3 || CONFIG_IDF_TARGET_ESP32S2
 #include <soc/soc.h>
 #include <soc/rtc_cntl_reg.h>
+#if CONFIG_IDF_TARGET_ESP32S3
+#include <hal/usb_serial_jtag_ll.h>
+#endif
 #define FW_OTA_HAVE_FORCE_DOWNLOAD_BOOT 1
 #else
 #define FW_OTA_HAVE_FORCE_DOWNLOAD_BOOT 0
@@ -316,6 +319,16 @@ static void fw_ota_download_mode_task(void* arg) {
     /* Das Bit wird vom ROM beim naechsten Boot ausgewertet (und geloescht):
      * der Chip bleibt im seriellen Bootloader und meldet sich per
      * USB-Serial-JTAG (303a:1001), esptool-kompatibel. */
+#if CONFIG_IDF_TARGET_ESP32S3
+    /* Im qFlipper-/Port-Studio-Bridge-Modus gehoert der interne USB-PHY dem
+     * TinyUSB-Composite (OTG). Der PHY-Mux liegt im RTC-Bereich und ueberlebt
+     * esp_restart(): der ROM-Download-Modus haette dann keinen USB-Serial-JTAG
+     * am Stecker, der Host saehe gar kein Geraet ("friert ein", Port Studio
+     * meldet "Bootloader antwortet nicht"). Deshalb vorher zurueck auf USJ. */
+    usb_serial_jtag_ll_phy_enable_external(false);
+    usb_serial_jtag_ll_phy_enable_pad(true);
+    vTaskDelay(pdMS_TO_TICKS(50));
+#endif
     REG_WRITE(RTC_CNTL_OPTION1_REG, RTC_CNTL_FORCE_DOWNLOAD_BOOT);
     esp_restart();
 }

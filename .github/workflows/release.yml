@@ -144,6 +144,8 @@ jobs:
           printf '%s' "$VERSION" > "$OUT/version.txt"
           # Prüfsumme für das WLAN-Update der Firmware (wird auf dem Gerät geprüft)
           (cd "$OUT" && sha256sum furi_esp32.bin | cut -d' ' -f1 > furi_esp32.bin.sha256)
+          # ELF zum Auswerten eines Core-Dumps (Neustart per BOOT+KEY schreibt einen)
+          (cd "$BUILD_DIR" && zip -q -9 "$GITHUB_WORKSPACE/$OUT/furi_esp32-elf.zip" furi_esp32.elf)
 
           # Image-Version muss zum Release passen (ESP32 Port Studio prüft das)
           python3 - "$OUT/furi_esp32.bin" "$VERSION" <<'PY'

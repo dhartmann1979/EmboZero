@@ -113,7 +113,7 @@ echo.
     --port   %PORT%     ^
     --baud   %ARG_BAUD% ^
     --before default_reset ^
-    --after  hard_reset    ^
+    --after  watchdog_reset ^
     write_flash            ^
         --flash_mode  dio  ^
         --flash_freq  80m  ^

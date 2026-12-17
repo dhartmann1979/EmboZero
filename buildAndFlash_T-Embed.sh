@@ -188,6 +188,13 @@ if [[ "${BUILD_ONLY}" -eq 1 ]]; then
 fi
 
 idf.py -B "${BUILD_DIR}" -DFLIPPER_BOARD="${BOARD}" "${SDK_OPTS[@]}" -p "${PORT}" reconfigure build flash
+# On the T-Embed the RTS reset that idf.py does after flashing lands in the ROM
+# download mode again ("boot:0x0 DOWNLOAD", black screen). The chip is still in
+# the ROM then: start the app with an RTC watchdog reset, which keeps the
+# strapping pins latched at power-on (esptool --after watchdog_reset).
+sleep 1
+python -m esptool --chip esp32s3 -p "${PORT}" --before no_reset --after watchdog_reset read_mac >/dev/null \
+    || echo "Hinweis: Watchdog-Reset fehlgeschlagen – Gerät einmal aus- und wieder einschalten."
 
 if [[ "${RUN_MONITOR}" -eq 1 ]]; then
     release_serial_port "${PORT}"

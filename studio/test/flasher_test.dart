@@ -20,6 +20,8 @@ class FakeRom implements ByteChannel {
   int _deflOffset = 0;
   final _comp = BytesBuilder();
   int corruptBlock = -1;
+  final regs = <int, int>{};
+  bool appStarted = false;
 
   FakeRom({this.inDownloadMode = false});
 
@@ -98,6 +100,16 @@ class FakeRom implements ByteChannel {
           _reply(op, ascii.encode(md5.convert(flash.sublist(addr, addr + size)).toString()));
         case Op.flashDeflEnd:
           _reply(op, []);
+        case Op.writeReg:
+          final addr = bbd.getUint32(0, Endian.little), value = bbd.getUint32(4, Endian.little);
+          final mask = bbd.getUint32(8, Endian.little);
+          regs[addr] = ((regs[addr] ?? 0) & ~mask) | (value & mask);
+          _reply(op, []);
+          // RTC-WDT eingeschaltet → Watchdog-Reset, die Firmware startet (Strapping-Pins vom Einschalten)
+          if (addr == 0x60008098 && value & (1 << 31) != 0) {
+            inDownloadMode = false;
+            appStarted = true;
+          }
         default:
           _reply(op, [], ok: false);
       }
@@ -182,6 +194,10 @@ void main() {
     }
     expect(last, regions.fold<int>(0, (s, r) => s + r.data.length));
     expect(rom.ops.first, Op.sync);
-    expect(rom.signals.last, 'dtr=false rts=false'); // Hard-Reset beendet
+    // Neustart per RTC-Watchdog, nicht per RTS (RTS landet beim T-Embed wieder im Download-Modus)
+    expect(rom.appStarted, isTrue);
+    expect(rom.regs[0x60008098]! & (1 << 31), isNot(0));
+    expect(rom.regs[0x6000812C] ?? 0, 0); // FORCE_DOWNLOAD_BOOT gelöscht
+    expect(rom.signals.length, 6); // nur die Reset-Sequenz in den Download-Modus, kein RTS-Reset danach
   });
 }

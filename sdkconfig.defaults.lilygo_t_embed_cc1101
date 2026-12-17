@@ -27,3 +27,13 @@ CONFIG_PARTITION_TABLE_FILENAME="partitions_ota_16mb.csv"
 # default 512-byte CDC TX ring every frame needed several blocking flush rounds
 # (and RPC replies waited behind them); 2 KB takes a whole frame at once.
 CONFIG_TINYUSB_CDC_TX_BUFSIZE=2048
+
+# Core dump to the coredump partition (0xBF2000, 128 KB). The BOOT+KEY reboot
+# combo goes through the panic handler when this is on, so a firmware hang
+# leaves a dump of every task behind (esp-coredump info_corefile with the
+# furi_esp32.elf from the release zip).
+CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH=y
+CONFIG_ESP_COREDUMP_DATA_FORMAT_ELF=y
+CONFIG_ESP_COREDUMP_CHECKSUM_CRC32=y
+CONFIG_ESP_COREDUMP_MAX_TASKS_NUM=64
+CONFIG_ESP_COREDUMP_STACK_SIZE=2048

@@ -81,6 +81,8 @@ static bool storage_file_open_internal(
     return S_RETURN_BOOL;
 }
 
+#define STORAGE_OPEN_WAIT_MS 15000
+
 static void storage_file_close_callback(const void* message, void* context) {
     const StorageEvent* storage_event = message;
 
@@ -104,12 +106,22 @@ bool storage_file_open(
     FuriPubSubSubscription* subscription = furi_pubsub_subscribe(
         storage_get_pubsub(file->storage), storage_file_close_callback, event);
 
+    /* Wait for the other handle to close, but not forever: a handle that is
+     * never closed (or is held by the calling thread itself, e.g. an RPC read
+     * left open by a dropped Port Studio session followed by an md5 of the same
+     * file) used to block this thread for good, and with it the RPC session.
+     * After the limit the caller gets FSE_ALREADY_OPEN like any other error. */
+    const uint32_t wait_limit = furi_get_tick() + furi_ms_to_ticks(STORAGE_OPEN_WAIT_MS);
     do {
         result = storage_file_open_internal(file, path, access_mode, open_mode);
 
         if(!result && file->error_id == FSE_ALREADY_OPEN) {
-            furi_event_flag_wait(
-                event, StorageEventFlagFileClose, FuriFlagWaitAny, FuriWaitForever);
+            const int32_t left = (int32_t)(wait_limit - furi_get_tick());
+            if(left <= 0) {
+                FURI_LOG_E(TAG, "open %s: still open elsewhere, giving up", path);
+                break;
+            }
+            furi_event_flag_wait(event, StorageEventFlagFileClose, FuriFlagWaitAny, (uint32_t)left);
         } else {
             break;
         }
@@ -349,12 +361,17 @@ bool storage_dir_open(File* file, const char* path) {
     FuriPubSubSubscription* subscription = furi_pubsub_subscribe(
         storage_get_pubsub(file->storage), storage_file_close_callback, event);
 
+    const uint32_t wait_limit = furi_get_tick() + furi_ms_to_ticks(STORAGE_OPEN_WAIT_MS);
     do {
         result = storage_dir_open_internal(file, path);
 
         if(!result && file->error_id == FSE_ALREADY_OPEN) {
-            furi_event_flag_wait(
-                event, StorageEventFlagFileClose, FuriFlagWaitAny, FuriWaitForever);
+            const int32_t left = (int32_t)(wait_limit - furi_get_tick());
+            if(left <= 0) {
+                FURI_LOG_E(TAG, "opendir %s: still open elsewhere, giving up", path);
+                break;
+            }
+            furi_event_flag_wait(event, StorageEventFlagFileClose, FuriFlagWaitAny, (uint32_t)left);
         } else {
             break;
         }

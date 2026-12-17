@@ -19,6 +19,7 @@
 #include <esp_err.h>
 #include <esp_log.h>
 #include <esp_rom_sys.h>
+#include <esp_system.h>
 #include <esp_timer.h>
 #include <soc/gpio_reg.h>
 #include <soc/rtc_cntl_reg.h>
@@ -64,7 +65,17 @@ static void IRAM_ATTR reboot_combo_timer_cb(void* arg) {
             if(++reboot_combo_count >= REBOOT_COMBO_HOLD_SAMPLES) {
                 /* BOOT/strap pins are not re-latched by this software reset. */
                 REG_CLR_BIT(RTC_CNTL_OPTION1_REG, RTC_CNTL_FORCE_DOWNLOAD_BOOT);
+#if CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH
+                /* The combo is mostly used when the firmware hangs. Go through
+                 * the panic handler instead of a bare reset: it writes a core
+                 * dump of every task to the coredump partition (read it with
+                 * esp-coredump + furi_esp32.elf) and the crash record names the
+                 * combo, then reboots as usual. The panic handler arms the RTC
+                 * watchdog, so a stuck dump still ends in a reset. */
+                esp_system_abort("RebootCombo: BOOT+KEY (Haenger-Dump)");
+#else
                 esp_rom_software_reset_system();
+#endif
             }
         } else {
             reboot_combo_count = 0;

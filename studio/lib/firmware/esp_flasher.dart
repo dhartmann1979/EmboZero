@@ -21,7 +21,7 @@ class FlashError implements Exception {
 }
 
 abstract final class Op {
-  static const flashBegin = 0x02, flashData = 0x03, flashEnd = 0x04, readReg = 0x0A, spiSetParams = 0x0B;
+  static const flashBegin = 0x02, flashData = 0x03, flashEnd = 0x04, writeReg = 0x09, readReg = 0x0A, spiSetParams = 0x0B;
   static const spiAttach = 0x0D, sync = 0x08, flashDeflBegin = 0x10, flashDeflData = 0x11, flashDeflEnd = 0x12;
   static const spiFlashMd5 = 0x13, getSecurityInfo = 0x14;
 }
@@ -267,11 +267,57 @@ class EspRomFlasher {
     if (got != want) throw FlashError('Prüfsumme von ${r.name} stimmt nicht (Flash $got, Datei $want)');
   }
 
-  /// Hard-Reset über RTS (EN) – startet die neue Firmware.
+  // ESP32-S3 RTC-Register (Werte wie esptool, targets/esp32s3.py).
+  static const _rtcWdtConfig0 = 0x60008098, _rtcWdtConfig1 = 0x6000809C, _rtcWdtProtect = 0x600080B0;
+  static const _rtcWdtKey = 0x50D83AA1;
+  static const _rtcSwdConf = 0x600080B4, _rtcSwdProtect = 0x600080B8, _rtcSwdKey = 0x8F1D312A;
+  static const _rtcOption1 = 0x6000812C; // Bit 0: FORCE_DOWNLOAD_BOOT
+
+  Future<void> writeReg(int addr, int value, {int mask = 0xFFFFFFFF}) =>
+      command(Op.writeReg, _u32s([addr, value, mask, 0]), timeout: const Duration(seconds: 1));
+
+  Future<int> readReg(int addr) async {
+    final r = await command(Op.readReg, _u32s([addr]), timeout: const Duration(seconds: 1));
+    return r.value;
+  }
+
+  /// Über USB-Serial/JTAG werden RTC-WDT und Super-Watchdog beim Reset in den Download-Modus nicht
+  /// zurückgesetzt; ein noch laufender WDT der alten Firmware würde mitten im Flashen resetten (esptool macht
+  /// dasselbe in disable_watchdogs()).
+  Future<void> disableWatchdogs() async {
+    try {
+      await writeReg(_rtcWdtProtect, _rtcWdtKey);
+      await writeReg(_rtcWdtConfig0, 0);
+      await writeReg(_rtcWdtProtect, 0);
+      await writeReg(_rtcSwdProtect, _rtcSwdKey);
+      await writeReg(_rtcSwdConf, 1 << 31, mask: 1 << 31); // Super-Watchdog automatisch füttern
+      await writeReg(_rtcSwdProtect, 0);
+    } on FlashError {
+      _queue.clear();
+    }
+  }
+
+  /// Startet die Firmware. Beim T-Embed (ESP32-S3 über USB-Serial/JTAG) landet ein Reset über RTS wieder im
+  /// ROM-Download-Modus („boot:0x0 DOWNLOAD“, schwarzer Bildschirm). Ein Reset per RTC-Watchdog übernimmt die
+  /// beim Einschalten gelatchten Strapping-Pins und startet die App – wie `esptool --after watchdog_reset`.
+  /// Nur wenn der ROM keine Registerzugriffe annimmt, bleibt RTS als Notlösung.
   Future<void> hardReset() async {
     try {
       await command(Op.flashDeflEnd, _u32s([1]), timeout: const Duration(seconds: 2)); // im Loader bleiben
-    } catch (_) {}
+    } catch (_) {
+      _queue.clear();
+    }
+    try {
+      await writeReg(_rtcOption1, 0, mask: 0x1); // erzwungenen Download-Modus löschen
+      await writeReg(_rtcWdtProtect, _rtcWdtKey);
+      await writeReg(_rtcWdtConfig1, 2000);
+      _send(Op.writeReg, _u32s([_rtcWdtConfig0, (1 << 31) | (5 << 28) | (1 << 8) | 2, 0xFFFFFFFF, 0]));
+      _send(Op.writeReg, _u32s([_rtcWdtProtect, 0, 0xFFFFFFFF, 0]));
+      await _sleep(600); // Watchdog löst nach ~2000 Takten aus; der Port verschwindet
+      return;
+    } catch (_) {
+      // Registerzugriff nicht möglich → RTS als Fallback
+    }
     // Der Reset lässt den USB-Port verschwinden; Fehler beim Setzen der Leitungen danach sind normal
     // und dürfen einen erfolgreichen Flash nicht als Fehler melden.
     try {
@@ -289,6 +335,7 @@ class EspRomFlasher {
     if (id != null && chipIds[id] != null && chipIds[id] != chip) {
       throw FlashError('Angeschlossen ist ein ${chipIds[id]}, die Firmware ist für $chip');
     }
+    await disableWatchdogs();
     await attachFlash(flashSize);
     final total = regions.fold<int>(0, (s, r) => s + r.data.length);
     var done = 0;
