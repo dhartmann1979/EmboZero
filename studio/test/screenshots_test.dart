@@ -29,6 +29,12 @@ void main() {
     await _font('JetBrainsMono', [for (final w in [400, 600, 700]) 'assets/fonts/JetBrainsMono-$w.ttf']);
     await _font('MaterialIcons', ['$sdk/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf']);
 
+    final tmp = Directory.systemTemp.createTempSync('shots');
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('plugins.flutter.io/path_provider'),
+      (call) async => tmp.path,
+    );
+    HttpOverrides.global = null; // echte Releases von GitHub laden (der Test-Binding blockt HTTP sonst)
     SharedPreferences.setMockInitialValues({'autoSync': false, 'appUpdates': false});
     final emu = await tester.runAsync(Emulator.start);
     final c = AppController();
@@ -36,6 +42,12 @@ void main() {
       await c.init();
       c.settings.manualPort = emu!.url;
       await c.connect();
+      await c.loadReleases();
+      await c.loadBundle();
+      for (var i = 0; i < 100 && c.catalog.isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+      }
+      await c.refreshInstalled();
       for (var i = 0; i < 40 && c.frame.value == null; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 100));
       }
@@ -57,6 +69,12 @@ void main() {
     }
 
     await shot('geraet', const Size(1280, 820));
+    await shot('dateien', const Size(1280, 820), page: 'Dateien');
+    await shot('apps', const Size(1280, 820), page: 'Apps');
+    await shot('sd-karte', const Size(1280, 820), page: 'SD-Karte');
+    await shot('firmware', const Size(1280, 820), page: 'Firmware');
+    await shot('flasher', const Size(1280, 820), page: 'Flasher');
+    await shot('einstellungen', const Size(1280, 820), page: 'Einstellungen');
     await shot('android-geraet', const Size(400, 860));
 
     await tester.runAsync(() async {
