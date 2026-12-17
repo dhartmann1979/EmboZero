@@ -24,6 +24,8 @@
 #include <soc/rtc_cntl_reg.h>
 #if CONFIG_IDF_TARGET_ESP32S3
 #include <hal/usb_serial_jtag_ll.h>
+#include <hal/clk_gate_ll.h>
+#include <soc/usb_serial_jtag_struct.h>
 #endif
 #define FW_OTA_HAVE_FORCE_DOWNLOAD_BOOT 1
 #else
@@ -320,14 +322,31 @@ static void fw_ota_download_mode_task(void* arg) {
      * der Chip bleibt im seriellen Bootloader und meldet sich per
      * USB-Serial-JTAG (303a:1001), esptool-kompatibel. */
 #if CONFIG_IDF_TARGET_ESP32S3
-    /* Im qFlipper-/Port-Studio-Bridge-Modus gehoert der interne USB-PHY dem
-     * TinyUSB-Composite (OTG). Der PHY-Mux liegt im RTC-Bereich und ueberlebt
-     * esp_restart(): der ROM-Download-Modus haette dann keinen USB-Serial-JTAG
-     * am Stecker, der Host saehe gar kein Geraet ("friert ein", Port Studio
-     * meldet "Bootloader antwortet nicht"). Deshalb vorher zurueck auf USJ. */
+    /* Im Bridge-Modus (Studio/qFlipper) gehoert der interne USB-PHY dem
+     * TinyUSB-Composite (OTG), und der PHY-Mux liegt im RTC-Bereich: er
+     * ueberlebt esp_restart(). Nur umschalten reicht nicht – der Host sieht
+     * kein Abmelden (kein SE0), behaelt das alte 0483:5740-Geraet und
+     * enumeriert den ROM-Downloader nie ("haengt am USB"). Deshalb wie
+     * Arduinos usb_switch_to_cdc_jtag():
+     *  1. USB-OTG anhalten (Takt aus, Reset), damit es die Pads loslaesst,
+     *  2. PHY zurueck an USB-Serial-JTAG, Mux-Steuerung an die Hardware,
+     *  3. D+/D- 200 ms per Pull-down auf SE0 ziehen = Abstecken fuer den Host,
+     *  4. Pulls freigeben: USJ meldet sich als 303a:1001 neu an, danach
+     *     uebernimmt der ROM-Downloader genau diese Schnittstelle. */
+    periph_ll_disable_clk_set_rst(PERIPH_USB_MODULE);
     usb_serial_jtag_ll_phy_enable_external(false);
     usb_serial_jtag_ll_phy_enable_pad(true);
-    vTaskDelay(pdMS_TO_TICKS(50));
+    CLEAR_PERI_REG_MASK(RTC_CNTL_USB_CONF_REG, RTC_CNTL_SW_HW_USB_PHY_SEL | RTC_CNTL_SW_USB_PHY_SEL);
+    USB_SERIAL_JTAG.conf0.dp_pullup = 0;
+    USB_SERIAL_JTAG.conf0.dm_pullup = 0;
+    USB_SERIAL_JTAG.conf0.dp_pulldown = 1;
+    USB_SERIAL_JTAG.conf0.dm_pulldown = 1;
+    USB_SERIAL_JTAG.conf0.pad_pull_override = 1;
+    vTaskDelay(pdMS_TO_TICKS(200));
+    USB_SERIAL_JTAG.conf0.dp_pulldown = 0;
+    USB_SERIAL_JTAG.conf0.dm_pulldown = 0;
+    USB_SERIAL_JTAG.conf0.pad_pull_override = 0;
+    vTaskDelay(pdMS_TO_TICKS(20));
 #endif
     REG_WRITE(RTC_CNTL_OPTION1_REG, RTC_CNTL_FORCE_DOWNLOAD_BOOT);
     esp_restart();

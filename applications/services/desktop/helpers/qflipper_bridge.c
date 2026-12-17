@@ -199,6 +199,10 @@ static void usb_rpc_session_open(UsbRpcSrv* srv) {
     rpc_session_set_send_bytes_callback(srv->session, usb_rpc_send_bytes);
     rpc_session_set_close_callback(srv->session, usb_rpc_session_closed);
     srv->session_open = true;
+    /* Auto light sleep stops the USB-OTG controller: with the screen off and
+     * VBUS misread as "battery", an active Studio session (file transfer, SD
+     * sync) froze mid-transfer. No light sleep while a session is open. */
+    furi_hal_power_light_sleep_inhibit_enter();
     FURI_LOG_I(TAG, "RPC session opened");
 }
 
@@ -208,6 +212,7 @@ static void usb_rpc_session_close(UsbRpcSrv* srv) {
     rpc_session_close(srv->session);
     srv->session = NULL;
     srv->session_open = false;
+    furi_hal_power_light_sleep_inhibit_exit();
     FURI_LOG_I(TAG, "RPC session closed");
 }
 

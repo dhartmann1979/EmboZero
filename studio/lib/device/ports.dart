@@ -18,9 +18,11 @@ import 'channel.dart';
 import 'rpc.dart';
 
 const espressifVid = 0x303A, usjPid = 0x1001;
-// ROM-Download über USB-OTG (CDC): so meldet sich der ROM, wenn die Firmware vor dem Neustart den USB-PHY noch
-// auf TinyUSB stehen hatte (ältere Firmware beim „Reset in den Flash-Modus“).
-const romOtgPid = 0x0002;
+// ROM-Download über USB-OTG (CDC): so meldet sich der ROM des ESP32-S3 (303a:0009), wenn die Firmware vor dem
+// Neustart den USB-PHY noch auf TinyUSB stehen hatte (Firmware bis 2.0.0-dh11 beim „Reset in den Flash-Modus“).
+// Gleiches esptool-Protokoll; RTS/DTR wirken dort nicht, der Neustart läuft per RTC-Watchdog. 0x0002 = ESP32-S2.
+const romOtgPid = 0x0009, romOtgPidS2 = 0x0002;
+bool isRomOtg(int vid, int pid) => vid == espressifVid && (pid == romOtgPid || pid == romOtgPidS2);
 const bridgeVid = 0x0483, bridgePid = 0x5740;
 
 enum PortRole { bridge, console }
@@ -35,7 +37,7 @@ class FoundPort {
 
 PortRole? roleOf(int vid, int pid) => vid == bridgeVid && pid == bridgePid
     ? PortRole.bridge
-    : vid == espressifVid && (pid == usjPid || pid == romOtgPid)
+    : vid == espressifVid && (pid == usjPid || pid == romOtgPid || pid == romOtgPidS2)
     ? PortRole.console
     : null;
 
@@ -62,7 +64,7 @@ List<FoundPort> findPorts() {
       final vid = p.vendorId, pid = p.productId;
       if (vid == bridgeVid && pid == bridgePid) {
         out.add(FoundPort(name, PortRole.bridge, p.description ?? ''));
-      } else if (vid == espressifVid && (pid == usjPid || pid == romOtgPid)) {
+      } else if (vid == espressifVid && (pid == usjPid || pid == romOtgPid || pid == romOtgPidS2)) {
         out.add(FoundPort(name, PortRole.console, p.description ?? ''));
       }
     } catch (_) {
