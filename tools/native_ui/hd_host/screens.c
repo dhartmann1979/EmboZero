@@ -5,7 +5,7 @@
 #include <assets_icons.h>
 extern const char* g_out;
 void scr_dialog(Canvas*); void scr_popup(Canvas*, int); void scr_text(Canvas*); void scr_byte(Canvas*);
-void scr_receiver(Canvas*); void scr_scanning(Canvas*);
+void scr_receiver(Canvas*); void scr_scanning(Canvas*); void scr_embo(Canvas*, int);
 static Canvas* c;
 void glue_sprites_on(void);
 static void go(const char* name) { g_out = name; canvas_commit(c); }
@@ -13,6 +13,12 @@ static void pre(const char* name) { char fn[256]; g_out = name; snprintf(fn, siz
 int main(int argc, char** argv) {
     c = canvas_init();
     canvas_frame_set(c, 0, 0, 128, 64);
+    if(argc > 1 && !strcmp(argv[1], "embo")) {
+        glue_sprites_on();
+        static const char* n[] = {"e_happy", "e_hungry", "e_pet", "e_sleep"};
+        for(int k = 0; k < 4; k++) { pre(n[k]); canvas_reset(c); scr_embo(c, k); go(n[k]); }
+        return 0;
+    }
     if(argc > 1 && !strcmp(argv[1], "icons")) {
         /* dump the mono pictures the Embo sprites replace (sprites.py --ref) */
         static const struct { const Icon* i; const char* n; } ic[] = {

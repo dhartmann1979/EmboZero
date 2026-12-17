@@ -69,7 +69,29 @@ Tags (deutsch oder englisch): `morning/morgen` 6–10, `day/tag` 10–17, `eveni
 22–6, `spring/fruehling`, `summer/sommer`, `autumn/herbst`, `winter`, `weekend/wochenende`, `advent`,
 `advent1`…`advent4`, `nikolaus`, `christmas/weihnachten`, `silvester`, `newyear/neujahr`,
 `valentine/valentinstag`, `carnival/karneval/fasching` (Weiberfastnacht bis Aschermittwoch), `easter/ostern`,
-`halloween`, `holiday/feiertag/urlaub/ferien`, `birthday/geburtstag`.
+`halloween`, `holiday/feiertag/urlaub/ferien`, `birthday/geburtstag`, `happy/froh`, `hungry/hungrig`,
+`tired/muede`, `sad/traurig/beleidigt`.
+
+## Embo als Haustier (Tamagotchi)
+
+Embo hat drei Werte von 0 bis 100. Sie laufen mit der Uhr weiter, auch wenn das Gerät aus ist:
+
+| Wert | sinkt | steigt |
+|---|---|---|
+| **Futter** | ca. 4 pro Stunde (in gut einem Tag leer) | **Füttern** +35 (über 90: „Ich bin satt!“) |
+| **Energie** | 6 pro Stunde, wenn das Gerät tagsüber an ist; Spielen −10 | nachts (22–6 Uhr) und bei ausgeschaltetem Gerät 14/h, **Schlafen** 25/h |
+| **Laune** | 2,5 pro Stunde, schneller bei Hunger (<25) oder Müdigkeit (<20), nachts kaum | jede Benutzung des Geräts (Sub-GHz, NFC, IR …, höchstens alle 2 Min.) +3, **Streicheln** +8, **Spielen** +15 |
+
+Auf dem Desktop öffnet **Rechts** den Embo-Bildschirm (wenn für Rechts keine Lieblings-App eingestellt ist; früher
+kam dort der Pass). Dort stehen die drei Werte und Füttern, Streicheln, Spielen, Schlafen/Aufwecken. Schlafend wacht
+Embo von allein auf, wenn er ausgeruht ist und es Tag ist. Embo stirbt nie und es geht nichts verloren; schlimmstenfalls
+ist er beleidigt.
+
+Die Werte wählen die Leerlauf-Animationen über die Tags `hungry` (Futter < 30), `tired` (Energie < 25 oder schläft),
+`sad` (Laune < 30) und `happy`; `hungry`, `tired` und `sad` zählen wie Anlässe ×12. Dazu gehören
+`L1_Embo_Hungry_320x170`, `L1_Embo_Tired_320x170` und `L1_Embo_Sulk_320x170`; `L1_Embo_Sleep_320x170` läuft auch bei
+`tired`. Zustand: `/int/.embo_pet.state`; Code: `applications/services/desktop/embo_pet.c`, Bildschirm
+`views/desktop_view_embo.c`, Bilder `tools/embo/sprites.py` (`EmboPet*`, Schwarzweiß-Ersatz per `--pet-c`).
 
 ## Kalender (`/ext/embo/calendar.txt`)
 

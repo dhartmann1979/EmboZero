@@ -131,6 +131,8 @@ bool hdc_place_sprite(const uint16_t* rgb, const uint8_t* alpha, int w, int h, i
 const HdcSprite* hdc_placed_sprites(size_t* n);
 /* Install the firmware's Embo picture set (hdc_sprites.c). */
 void hdc_sprites_init(void);
+/* Show /ext/embo/ui/<name>.hds instead of this mono icon on the HD canvas. */
+void hdc_sprites_register(const void* icon, const char* name);
 
 #ifdef __cplusplus
 }

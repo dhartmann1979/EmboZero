@@ -312,3 +312,53 @@ def s_holiday(i, N=32, title='Feiertag!'):
     reset(c)
     bubble(c, 104, 10, 112, title, 150, 12)
     return c.out()
+
+# ---------- Embo's needs (embo_pet.c: tags hungry, tired, sad) ----------
+def bowl(c, x, y, food=0.0):
+    c.fill('ell', (x, y, 24, 8), hexc('3a7ad8'), hexc('1e4a9a'), hexc('8ab8ff'), OL, 1.0)
+    c.fill('ell', (x, y - 3, 20, 4), hexc('1e3a6a'), None, None, None)
+    if food > 0:
+        c.fill('ell', (x, y - 4, 16 * food, 3 * food), hexc('c89a5a'), None, None, None)
+
+def s_hungry(i, N=32):
+    c = Canvas(); room_bg(c, i, hexc('241c2a'), hexc('342838')); window(c, i); desk(c)
+    look = (0.9, 0.9) if (i % 16) < 9 else (0.5, -0.6)
+    coon_at(c, 110, blink=0, look=look, tail=tail_of(i, N) * 0.4, arms='hold', mouth=0, brow=1, ear=(-3, -3), headdy=3)
+    reset(c)
+    bowl(c, 196, 140)
+    # tummy rumble
+    ph = (i % 8) / 8
+    if ph < 0.5:
+        for k in range(3):
+            a = -0.5 + k * 0.5; r = 30 + ph * 10
+            c.stroke([(110 + math.cos(a) * r * 0.9, 124 + math.sin(a) * r * 0.25), (110 + math.cos(a) * (r + 6), 124 + math.sin(a) * (r + 6) * 0.25)], 1.4, hexc('ffd27a'))
+    if 10 <= i <= 26:
+        bubble(c, 150, 18, 70, 'Hunger ...', 160, 11)
+        apple(c, 252, 30, r=6)
+    return c.out()
+
+def s_tired(i, N=32):
+    c = Canvas(); room_bg(c, i, hexc('1a1626'), hexc('282036')); window(c, i, moon_at=(276, 34)); desk(c)
+    # pillow
+    c.fill('ell', (206, 138, 34, 12), hexc('e8e2f4'), hexc('b8b0cc'), hexc('ffffff'), OL, 1.0)
+    yawn = 8 <= i <= 14
+    lid = 0.9 + 0.3 * math.sin(i / N * 2 * math.pi * 2)
+    coon_at(c, 110, blink=2 if 20 <= i <= 26 else 0, look=(0, 0.4), tail=tail_of(i, N) * 0.3, arms='hold',
+            mouth=1 if yawn else 0, sleepy=0 if 20 <= i <= 26 else lid, ear=(-2, -2), headdy=3 + (2 if 20 <= i <= 26 else 0))
+    reset(c)
+    if 18 <= i <= 30: zzz(c, i / 3, 150, 52)
+    return c.out()
+
+def s_sulk(i, N=32):
+    c = Canvas(); room_bg(c, i, hexc('1e1c26'), hexc('2a2834')); window(c, i); desk(c)
+    coon_at(c, 110, blink=0, look=(-0.6, 0.8), tail=tail_of(i, N) * 0.2, arms='hold', mouth=0, brow=2, ear=(-6, -6), headdy=5)
+    reset(c)
+    # small rain cloud above Embo
+    cx = 110 + math.sin(i / N * 2 * math.pi) * 4
+    for (dx, dy, r) in ((-12, 0, 10), (0, -6, 12), (13, 0, 10)):
+        c.fill('ell', (cx + dx, 12 + dy, r, r * 0.8), hexc('7a8094'), hexc('545a6c'), hexc('a0a6b8'), None)
+    for k in range(5):
+        y = 22 + ((i * 3 + k * 7) % 22)
+        c.stroke([(cx - 12 + k * 6, y), (cx - 13 + k * 6, y + 4)], 1.2, hexc('8ad0ff'), curve=False)
+    if 14 <= i <= 26: bubble(c, 170, 24, 60, 'Hmpf.', 178, 11)
+    return c.out()

@@ -12,6 +12,7 @@
 #include "animation_storage.h"
 #include "animation_manager.h"
 #include "embo_calendar.h"
+#include "../embo_pet.h"
 
 #define TAG "AnimationManager"
 
@@ -608,6 +609,7 @@ static StorageAnimation*
      * of built-in animations is read-only. */
     EmboCalendarNow today;
     embo_calendar_get(&today);
+    today.tags |= embo_pet_tags();
     EmboScheduleEntry* schedule = malloc(sizeof(EmboScheduleEntry) * EMBO_SCHEDULE_MAX);
     const size_t schedule_n = schedule ? embo_schedule_load(schedule, EMBO_SCHEDULE_MAX) : 0;
     const size_t list_size = StorageAnimationList_size(animation_list);

@@ -47,6 +47,18 @@ static HdsEntry entries[] = {
 #undef E
 #define N_ENTRIES (sizeof(entries) / sizeof(entries[0]))
 
+/* pictures registered by services (e.g. the Embo pet screen) */
+#define N_EXTRA 16
+static HdsEntry extra[N_EXTRA];
+static size_t extra_n = 0;
+
+void hdc_sprites_register(const void* icon, const char* name) {
+    for(size_t i = 0; i < extra_n; i++)
+        if(extra[i].icon == icon) return;
+    if(extra_n >= N_EXTRA) return;
+    extra[extra_n++] = (HdsEntry){(const Icon*)icon, name, NULL, 0, 0, 0};
+}
+
 static bool hds_load(HdsEntry* e) {
     if(!furi_record_exists(RECORD_STORAGE)) return false;
     Storage* storage = furi_record_open(RECORD_STORAGE);
@@ -78,10 +90,18 @@ static bool hds_load(HdsEntry* e) {
     return ok;
 }
 
+static HdsEntry* hds_find(const void* icon) {
+    for(size_t i = 0; i < N_ENTRIES; i++)
+        if(entries[i].icon == icon) return &entries[i];
+    for(size_t i = 0; i < extra_n; i++)
+        if(extra[i].icon == icon) return &extra[i];
+    return NULL;
+}
+
 static bool hds_hook(const void* icon, int x, int y) {
-    for(size_t i = 0; i < N_ENTRIES; i++) {
-        HdsEntry* e = &entries[i];
-        if(e->icon != icon) continue;
+    {
+        HdsEntry* e = hds_find(icon);
+        if(!e) return false;
         if(!e->data) {
             if(e->failed_tick &&
                furi_get_tick() - e->failed_tick < furi_ms_to_ticks(HDS_RETRY_MS))

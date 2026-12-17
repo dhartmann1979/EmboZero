@@ -2,6 +2,7 @@
 
 #include <furi_hal.h>
 #include <storage/storage.h>
+#include <desktop/embo_pet.h>
 
 #define TAG "Dolphin"
 
@@ -45,6 +46,9 @@ void dolphin_deed(DolphinDeed deed) {
     dolphin_event_send_async(dolphin, &event);
 
     furi_record_close(RECORD_DOLPHIN);
+
+    /* Embo likes being busy: every use of the device lifts his mood */
+    embo_pet_on_deed();
 }
 
 void dolphin_get_settings(Dolphin* dolphin, DolphinSettings* settings) {

@@ -42,12 +42,17 @@ bool furi_hal_display_hd_available(void) { return true; }
 void furi_hal_display_commit_hd(const uint8_t* cov, const uint8_t* mono) { dump(mono, cov); }
 #include <assets_icons.h>
 static FILE* spr_log;
+static struct { const void* icon; const char* name; } reg[32];
+static int reg_n = 0;
+void hdc_sprites_register(const void* icon, const char* name) { if(reg_n < 32) { reg[reg_n].icon = icon; reg[reg_n].name = name; reg_n++; } }
 static bool spr_hook(const void* icon, int x, int y) {
     const char* n = NULL;
     if(icon == &I_DolphinSaved_92x58) n = "DolphinSaved_92x58";
     else if(icon == &I_Scanning_123x52) n = "Scanning_123x52";
     else if(icon == &I_NFC_manual_60x50) n = "NFC_manual_60x50";
     else if(icon == &I_WarningDolphin_45x42) n = "WarningDolphin_45x42";
+    for(int i = 0; !n && i < reg_n; i++)
+        if(reg[i].icon == icon) n = reg[i].name;
     if(!n) return false;
     char fn[256]; snprintf(fn, sizeof fn, "%s_sprites.txt", g_out);
     FILE* f = fopen(fn, "a"); fprintf(f, "%s %d %d\n", n, x, y); fclose(f);
