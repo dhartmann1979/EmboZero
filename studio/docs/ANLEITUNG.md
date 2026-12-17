@@ -45,7 +45,8 @@ WLAN-Update am Gerät seine Dateien noch vom Original-Projekt. Dann einmal die S
 Passiert beim Verbinden von selbst, sobald die Firmware zum Release passt (Einstellung *SD-Karte und Apps automatisch
 aktuell halten*, ab Werk an). Von Hand: Seite **SD-Karte** → *Aus Release* → **Prüfen** → **Dateien übertragen**.
 Es kommt nur dazu, was fehlt oder sich im Release geändert hat; eigene Dateien und eigene Änderungen bleiben
-unangetastet. Vor dem ersten Abgleich lohnt sich *Ganze SD-Karte sichern*.
+unangetastet. Vor dem ersten Abgleich lohnt sich *Ganze SD-Karte sichern*. Danach zeigt der Leerlauf-Bildschirm
+den Waschbären Embo in Farbe ([Embo](../../docs/EMBO.md)).
 
 ## 5. Apps installieren
 

@@ -546,6 +546,10 @@ void furi_hal_display_backdrop_request(void) {
     if(backdrop_buf) backdrop_requested = true;
 }
 
+bool furi_hal_display_backdrop_is_requested(void) {
+    return backdrop_requested;
+}
+
 static inline uint16_t display_blend_swapped(uint16_t px, int kr, int kg, int kb, int v) {
     const uint16_t p = (uint16_t)((px << 8) | (px >> 8));
     const int pr = p >> 11, pg = (p >> 5) & 0x3F, pb = p & 0x1F;

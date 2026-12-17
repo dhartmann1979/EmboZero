@@ -13,6 +13,7 @@
 #include <momentum_settings.h>
 #include <m-array.h>
 #include <saved_struct.h>
+#include <nui_screen.h>
 
 /* Centered/aligned scrollable text line, using the port's _str helper
  * (same parameters as Momentum's elements_scrollable_text_line_centered). */
@@ -254,6 +255,42 @@ static void menu_draw_callback(Canvas* canvas, void* _model) {
         MenuItem* item;
         size_t shift_position;
         FuriString* name = furi_string_alloc();
+        NuiTheme theme;
+        NuiSurface* surface =
+            (menu_get_style() == MenuStyleList) ? nui_screen_begin(&theme) : NULL;
+        if(surface) {
+            /* Native 16-bit main menu: colour icons and IBM Plex text on the
+             * backdrop; the mono canvas stays empty. */
+            const size_t visible = nui_list_visible_rows(surface->h, true);
+            static size_t first = 0;
+            first = nui_list_scroll(first, position, items_count, visible);
+            NuiListItem rows[8];
+            FuriString* names[8];
+            const size_t n = visible < 8 ? visible : 8;
+            for(size_t r = 0; r < n; r++) {
+                names[r] = furi_string_alloc();
+                rows[r] = (NuiListItem){0};
+                if(first + r < items_count) {
+                    item = MenuItemArray_get(model->items, first + r);
+                    menu_get_name(item, names[r], false);
+                    rows[r].label = furi_string_get_cstr(names[r]);
+                    rows[r].icon = item->icon ? item->icon->icon : NULL;
+                }
+            }
+            const NuiList list = {
+                .title = "Main Menu",
+                .items = rows,
+                .items_offset = first,
+                .count = items_count,
+                .selected = position,
+                .first = first,
+            };
+            nui_list_draw(surface, &theme, &list);
+            nui_screen_end();
+            for(size_t r = 0; r < n; r++) furi_string_free(names[r]);
+            furi_string_free(name);
+            return;
+        }
         switch(menu_get_style()) {
         case MenuStyleList: {
             for(uint8_t i = 0; i < 3; i++) {
