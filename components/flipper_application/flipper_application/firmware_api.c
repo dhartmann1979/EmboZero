@@ -22,6 +22,7 @@
 #include <cli/cli_vcp.h>
 /* GPIO app (standalone .fap): the 5V OTG toggle on the start scene. */
 #include <power/power_service/power.h>
+#include <loader/loader.h>
 #include <furi_hal_bw16_guard.h>
 #include <furi_hal_bw16_i2c.h>
 /* External I2C bus API for FAPs (I2C Tools): the stock furi_hal_i2c_* calls plus the
@@ -1216,6 +1217,7 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0xb8e347e9, .address = (uint32_t)&gpio_ext_pc3 }, /* gpio_ext_pc3 */
     { .hash = 0xb8ea6245, .address = (uint32_t)furi_hal_nfc_field_detect_stop }, /* furi_hal_nfc_field_detect_stop */
     { .hash = 0xb8fef056, .address = (uint32_t)variable_item_list_reset }, /* variable_item_list_reset */
+    { .hash = 0xb95f11ed, .address = (uint32_t)loader_enqueue_launch }, /* loader_enqueue_launch */
     { .hash = 0xb9986c58, .address = (uint32_t)&gpio_ibutton }, /* gpio_ibutton */
     { .hash = 0xb9a2ae7d, .address = (uint32_t)bt_start_stack }, /* bt_start_stack */
     { .hash = 0xb9d4ae5e, .address = (uint32_t)mbedtls_sha1_update }, /* mbedtls_sha1_update */

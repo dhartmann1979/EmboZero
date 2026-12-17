@@ -1,4 +1,4 @@
-/* RF Spektrum: spectrum analyzer / waterfall for all radios of the T-Embed.
+/* SDR app, spectrum part: analyzer / waterfall for all radios of the T-Embed.
  *
  *   Sub-GHz (CC1101)      300-348, 387-464, 779-928 MHz, RSSI sweep
  *   2.4 GHz (nRF24)       2400-2525 MHz, RPD occupancy
@@ -12,17 +12,9 @@
 
 #include <gui/elements.h>
 #include <input/input.h>
-#include <esp_sdr/esp_sdr.h>
-#include <power/power_service/power.h>
 #include <string.h>
 
 #define TAG "RfSpectrum"
-
-typedef enum {
-    ViewMenu,
-    ViewSpectrum,
-    ViewDialog,
-} ViewId;
 
 static const SourceDriver* const drivers[SourceCount] = {
     [SourceCc1101] = &source_cc1101,
@@ -347,109 +339,31 @@ static bool spectrum_input(InputEvent* event, void* context) {
 
 static uint32_t spectrum_previous(void* context) {
     UNUSED(context);
-    return ViewMenu;
+    return SdrViewMenu;
 }
 
-/* ------------------------------------------------------------------- menu */
+/* ------------------------------------------------------------------ setup */
 
-static void dialog_result(DialogExResult result, void* context) {
-    RfSpectrumApp* app = context;
-    if(result == DialogExResultRight) {
-        esp_sdr_arm_for_next_boot();
-        Power* power = furi_record_open(RECORD_POWER);
-        power_reboot(power, PowerBootModeNormal);
-        furi_record_close(RECORD_POWER);
-    } else {
-        view_dispatcher_switch_to_view(app->view_dispatcher, ViewMenu);
-    }
-}
-
-static void menu_callback(void* context, uint32_t index) {
-    RfSpectrumApp* app = context;
-    if(index >= SourceCount) return;
-    app->source = (SourceId)index;
-    if((index == SourceEspSdr || index == SourceCombined24) &&
-       esp_sdr_get_state() == EspSdrStateNeedsReboot) {
-        dialog_ex_reset(app->dialog);
-        dialog_ex_set_header(app->dialog, "ESP32-SDR", 64, 2, AlignCenter, AlignTop);
-        dialog_ex_set_text(
-            app->dialog,
-            "Braucht 64 KB RAM bis\nzum naechsten Neustart.\nJetzt neu starten?",
-            64,
-            34,
-            AlignCenter,
-            AlignCenter);
-        dialog_ex_set_left_button_text(app->dialog, "Zurueck");
-        dialog_ex_set_right_button_text(app->dialog, "Neustart");
-        dialog_ex_set_result_callback(app->dialog, dialog_result);
-        dialog_ex_set_context(app->dialog, app);
-        view_dispatcher_switch_to_view(app->view_dispatcher, ViewDialog);
-        return;
-    }
-    view_dispatcher_switch_to_view(app->view_dispatcher, ViewSpectrum);
-}
-
-static uint32_t exit_previous(void* context) {
-    UNUSED(context);
-    return VIEW_NONE;
-}
-
-static uint32_t dialog_previous(void* context) {
-    UNUSED(context);
-    return ViewMenu;
-}
-
-int32_t rf_spectrum_app(void* p) {
-    UNUSED(p);
-    RfSpectrumApp* app = calloc(1, sizeof(RfSpectrumApp));
-    app->sdr_rate = EspSdrRate40M;
-
-    app->gui = furi_record_open(RECORD_GUI);
-    app->view_dispatcher = view_dispatcher_alloc();
-    view_dispatcher_attach_to_gui(app->view_dispatcher, app->gui, ViewDispatcherTypeFullscreen);
-
-    app->menu = submenu_alloc();
-    submenu_set_header(app->menu, "RF Spektrum");
-    for(uint32_t i = 0; i < SourceCount; i++) {
-        submenu_add_item(app->menu, drivers[i]->name, i, menu_callback, app);
-    }
-    view_set_previous_callback(submenu_get_view(app->menu), exit_previous);
-    view_dispatcher_add_view(app->view_dispatcher, ViewMenu, submenu_get_view(app->menu));
-
-    app->view = view_alloc();
-    view_allocate_model(app->view, ViewModelTypeLocking, sizeof(SpecModel));
-    view_set_context(app->view, app);
-    view_set_draw_callback(app->view, spectrum_draw);
-    view_set_input_callback(app->view, spectrum_input);
-    view_set_enter_callback(app->view, spectrum_enter);
-    view_set_exit_callback(app->view, spectrum_exit);
-    view_set_previous_callback(app->view, spectrum_previous);
+View* spectrum_view_alloc(RfSpectrumApp* app) {
+    View* view = view_alloc();
+    view_allocate_model(view, ViewModelTypeLocking, sizeof(SpecModel));
+    view_set_context(view, app);
+    view_set_draw_callback(view, spectrum_draw);
+    view_set_input_callback(view, spectrum_input);
+    view_set_enter_callback(view, spectrum_enter);
+    view_set_exit_callback(view, spectrum_exit);
+    view_set_previous_callback(view, spectrum_previous);
     with_view_model(
-        app->view,
+        view,
         SpecModel * m,
         {
             m->mode = DisplaySplit;
             m->marker = 64;
         },
         false);
-    view_dispatcher_add_view(app->view_dispatcher, ViewSpectrum, app->view);
+    return view;
+}
 
-    app->dialog = dialog_ex_alloc();
-    view_set_previous_callback(dialog_ex_get_view(app->dialog), dialog_previous);
-    view_dispatcher_add_view(app->view_dispatcher, ViewDialog, dialog_ex_get_view(app->dialog));
-
-    view_dispatcher_switch_to_view(app->view_dispatcher, ViewMenu);
-    view_dispatcher_run(app->view_dispatcher);
-
-    /* the exit callback has stopped the worker when leaving the view */
-    view_dispatcher_remove_view(app->view_dispatcher, ViewMenu);
-    view_dispatcher_remove_view(app->view_dispatcher, ViewSpectrum);
-    view_dispatcher_remove_view(app->view_dispatcher, ViewDialog);
-    submenu_free(app->menu);
-    view_free(app->view);
-    dialog_ex_free(app->dialog);
-    view_dispatcher_free(app->view_dispatcher);
-    furi_record_close(RECORD_GUI);
-    free(app);
-    return 0;
+const char* spectrum_source_name(SourceId source) {
+    return drivers[source]->name;
 }

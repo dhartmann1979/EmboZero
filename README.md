@@ -153,11 +153,13 @@ Pair cheap headless ESP32 boards (**buddies**) to the T-Embed (**master**) over 
 - **MouseJacker** — inject keystrokes into vulnerable wireless mice/keyboards
 - Also available as a FAP (`nRF24_jammer`)
 
-#### RF Spektrum *(FAP, all radios)*
+#### SDR *(FAP, all radios, formerly "RF Spektrum")*
 - One spectrum analyzer / waterfall for every radio: CC1101 (Sub-GHz bands and zoom windows), nRF24 (2.4 GHz
   occupancy), **ESP32-SDR** (FFT spectrum 2400–2484 MHz from the ESP32-S3's own Wi-Fi receiver, after
   [ESP-SDR](https://github.com/ESPARGOS/esp-sdr), GPL-3.0), SDR + nRF24 combined, Wi-Fi networks per channel
-- Live / peak hold / waterfall / split view, marker readout — see [docs/RF_SPEKTRUM.md](docs/RF_SPEKTRUM.md)
+- Decoders in an OpenWebRX-style message list with SD logging: **POCSAG** (CC1101, 512/1200/2400 baud, BCH
+  correction), **Meshtastic** and **MeshCore** (via an external LoRa node over Wi-Fi/TCP or UART)
+- Starts the rtl_433, weather station, wM-Bus, car key and Sub-GHz analyzer apps — see [docs/SDR.md](docs/SDR.md)
 
 #### Infrared
 RMT-based TX + RX.
