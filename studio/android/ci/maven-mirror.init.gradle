@@ -10,7 +10,12 @@ def addFirst = { RepositoryHandler repos ->
 }
 
 beforeSettings { settings ->
-    addFirst(settings.pluginManagement.repositories)
+    // Vor dem Settings-Skript eintragen, damit schon dessen plugins {}-Block den Spiegel nutzt.
+    // Weil die Liste dann nicht mehr leer ist, fällt Gradles Standard (Plugin-Portal) weg → selbst ergänzen.
+    def repos = settings.pluginManagement.repositories
+    addFirst(repos)
+    repos.google()
+    repos.gradlePluginPortal()
 }
 settingsEvaluated { settings ->
     if (settings.pluginManagement.repositories.findByName('MavenCentralMirror') == null) {
