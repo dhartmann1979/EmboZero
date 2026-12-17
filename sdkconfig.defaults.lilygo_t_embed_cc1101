@@ -27,9 +27,6 @@ CONFIG_PARTITION_TABLE_FILENAME="partitions_ota_16mb.csv"
 # default 512-byte CDC TX ring every frame needed several blocking flush rounds
 # (and RPC replies waited behind them); 2 KB takes a whole frame at once.
 CONFIG_TINYUSB_CDC_TX_BUFSIZE=2048
-# Uploads from the Studio now come in 4 KB requests: a 2 KB RX ring lets the
-# bridge take a whole USB burst per read instead of four 512-byte rounds.
-CONFIG_TINYUSB_CDC_RX_BUFSIZE=2048
 
 # Core dump to the coredump partition (0xBF2000, 128 KB). The BOOT+KEY reboot
 # combo goes through the panic handler when this is on, so a firmware hang

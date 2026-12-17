@@ -1,3 +1,4 @@
+#include "furi_internal_alloc.h"
 #include "event_flag.h"
 #include "common_defines.h"
 #include "check.h"
@@ -23,7 +24,7 @@ static_assert(offsetof(FuriEventFlag, container) == 0);
 FuriEventFlag* furi_event_flag_alloc(void) {
     furi_check(!FURI_IS_IRQ_MODE());
 
-    FuriEventFlag* instance = heap_caps_calloc(1, sizeof(FuriEventFlag), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    FuriEventFlag* instance = furi_internal_calloc(sizeof(FuriEventFlag));
 
     furi_check(xEventGroupCreateStatic(&instance->container) == (EventGroupHandle_t)instance);
 

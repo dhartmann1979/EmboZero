@@ -259,8 +259,14 @@ static void furi_hal_display_init_scale_lut(void) {
         scaled_w = SCALED_WIDTH;
         scaled_h = SCALED_HEIGHT;
     }
-    margin_x = (LCD_H_RES - scaled_w) / 2;
+    /* With the HD top bar the classic image must fit below it: shrink it
+     * (keeping 2:1) instead of letting it overwrite the bar rows. */
     const size_t avail = LCD_V_RES > topbar_h ? LCD_V_RES - topbar_h : 0;
+    if(topbar_h && scaled_h > avail && avail >= FB_HEIGHT) {
+        scaled_h = avail;
+        scaled_w = (avail * FB_WIDTH) / FB_HEIGHT;
+    }
+    margin_x = (LCD_H_RES - scaled_w) / 2;
     margin_y = scaled_h <= avail ? topbar_h + (avail - scaled_h) / 2 : (LCD_V_RES - scaled_h) / 2;
 
     for(size_t x = 0; x < scaled_w; x++) {
@@ -554,6 +560,14 @@ void furi_hal_display_backdrop_mark_dirty(uint16_t x0, uint16_t y0, uint16_t x1,
     if(y0 < bd_y0) bd_y0 = y0;
     if(x1 > bd_x1) bd_x1 = x1;
     if(y1 > bd_y1) bd_y1 = y1;
+}
+
+static uint32_t backdrop_owner = 0;
+
+bool furi_hal_display_backdrop_claim(uint32_t owner) {
+    const bool changed = backdrop_owner != owner;
+    backdrop_owner = owner;
+    return changed;
 }
 
 void furi_hal_display_backdrop_request(void) {

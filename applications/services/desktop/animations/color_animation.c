@@ -186,6 +186,9 @@ bool color_animation_show(ColorAnimation* a, uint8_t frame) {
     uint16_t* buf = furi_hal_display_backdrop_get();
     if(!buf) return false;
     if(!a->id) a->id = color_animation_next_id++;
+    /* Native lists paint the same buffer: after them only a full base image
+     * is correct, the per-frame diff would leave their pixels behind. */
+    if(furi_hal_display_backdrop_claim(0xE3B0A000u)) shown_id = 0;
 
     if(shown_id != a->id) {
         if(!base_buf) {

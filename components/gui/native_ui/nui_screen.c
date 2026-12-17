@@ -31,6 +31,7 @@ NuiSurface* nui_screen_begin(NuiTheme* theme) {
     if(w <= 128) return NULL; /* mono OLED boards: classic UI only */
     uint16_t* px = furi_hal_display_backdrop_get();
     if(!px) return NULL;
+    if(furi_hal_display_backdrop_claim(0x4E554900u)) nui_prev_valid = false;
     /* The status bar stays on top: native screens get the area below it. */
     uint16_t top = furi_hal_display_topbar_height();
     if(top >= h / 2) top = 0;

@@ -1,3 +1,4 @@
+#include "furi_internal_alloc.h"
 #include "mutex.h"
 
 #include <freertos/FreeRTOS.h>
@@ -23,7 +24,7 @@ FuriMutex* furi_mutex_alloc(FuriMutexType type) {
     furi_check(!FURI_IS_IRQ_MODE());
 
     /* FreeRTOS requires StaticSemaphore_t in internal RAM, not PSRAM */
-    FuriMutex* instance = heap_caps_calloc(1, sizeof(FuriMutex), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    FuriMutex* instance = furi_internal_calloc(sizeof(FuriMutex));
     if(!instance) return NULL;
 
     SemaphoreHandle_t hMutex;

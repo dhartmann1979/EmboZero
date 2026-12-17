@@ -14,6 +14,7 @@
 #include <toolbox/fw_version.h>
 #include <esp_ota_ops.h>
 #include <esp_app_desc.h>
+#include <esp_heap_caps.h>
 
 void furi_hal_info_get_api_version(uint16_t* major, uint16_t* minor) {
     if(major) *major = 0;
@@ -152,6 +153,18 @@ void furi_hal_info_get(PropertyValueCallback out, char sep, void* context) {
     if(furi_hal_crash_record_was_crash()) {
         property_value_out(
             &property_context, NULL, 3, "firmware", "esp32", "crash", furi_hal_crash_record_text());
+    }
+
+    /* Internal RAM (DMA, FreeRTOS objects): free now, lowest since boot and
+     * largest block. When it runs out the firmware resets. */
+    {
+        char heap[16];
+        snprintf(heap, sizeof(heap), "%u", (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
+        property_value_out(&property_context, NULL, 3, "firmware", "esp32", "heap_internal_free", heap);
+        snprintf(heap, sizeof(heap), "%u", (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL));
+        property_value_out(&property_context, NULL, 3, "firmware", "esp32", "heap_internal_min", heap);
+        snprintf(heap, sizeof(heap), "%u", (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL));
+        property_value_out(&property_context, NULL, 3, "firmware", "esp32", "heap_internal_largest", heap);
     }
 
     /* Radio/BLE information */
