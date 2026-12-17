@@ -1,16 +1,91 @@
-# RF Spektrum – Spektrum-Analyzer für alle Funkmodule
+# SDR – Empfänger für alle Funkmodule des T-Embed
 
-App für den LilyGo T-Embed CC1101 (`sdcard/apps/Misc/rf_spectrum.fap`, Quelltext in
-`applications_user/rf_spectrum/`). Sie zeigt das Spektrum und einen Wasserfall für jedes Funkmodul des Geräts und
-bindet das Projekt **ESP-SDR** ein: Der ESP32-S3 nutzt seinen eigenen WLAN-Empfänger als 2,4-GHz-SDR, und CC1101
-und nRF24 laufen als weitere Quellen im selben Analyzer.
+App für den LilyGo T-Embed CC1101 (`sdcard/apps/SubGhz/sdr.fap`, Quelltext in `applications_user/sdr/`, früher
+„RF Spektrum“). Aufgebaut wie ein kleines OpenWebRX+: Spektrum und Wasserfall für jedes Funkmodul, dazu Decoder, die
+Meldungen mit Uhrzeit untereinander auflisten und auf die SD-Karte schreiben.
 
-Start: *Apps → Misc → RF Spektrum*, dann eine Quelle wählen.
+Start: *Apps → Sub-GHz → SDR*.
 
-> Die Bilder unten sind mit der echten Zeichenroutine der App am PC gerendert (simulierte Signale), keine Fotos vom
-> Gerät. Die App ist noch nicht auf Hardware getestet.
+| Menüpunkt | Was es macht |
+|---|---|
+| Sub-GHz (CC1101), 2.4 GHz (nRF24), 2.4 GHz (ESP32-SDR), 2.4 GHz kombiniert, WLAN-Kanäle | Spektrum/Wasserfall, siehe unten |
+| **POCSAG-Pager** | Funkrufe dekodieren (CC1101) |
+| **Meshtastic (LoRa)** | Pakete eines Meshtastic-Knotens anzeigen |
+| **MeshCore (LoRa)** | Pakete eines MeshCore-Knotens anzeigen |
+| > rtl_433 Sensoren, > Wetterstationen, > wM-Bus Zähler, > Kfz-Funkschlüssel, > Sub-GHz Analyzer | startet die passende Decoder-App von der SD-Karte (SDR schließt sich, die App öffnet sich) |
+| Einstellungen | Verbindung zum LoRa-Knoten, SD-Protokoll |
+| Hilfe | Kurzanleitung auf dem Gerät |
 
-## Quellen
+> Noch nicht auf Hardware getestet. Die Decoder sind am PC mit erzeugten Signalen und Protokollrahmen geprüft
+> (`applications_user/sdr/tests/run.sh`).
+
+## Decoder
+
+Der Decoder-Bildschirm zeigt oben Name und Frequenz, rechts den Zustand (z. B. `1200Bd` während eines Funkrufs),
+darunter einen Pegelstreifen (Empfangsstärke über die Zeit, neueste rechts) und dann die Meldungen, neueste oben.
+
+| Eingabe | Wirkung |
+|---|---|
+| Drehen | durch die Meldungen blättern |
+| Kurz drücken | ganze Meldung anzeigen (Drehen scrollt), nochmal drücken oder Zurück: Liste |
+| Gedrückt halten + drehen | je nach Decoder: Frequenz bzw. neu verbinden |
+| Zurück | Menü |
+
+Jede Meldung wird außerdem in `apps_data/sdr/pocsag.csv`, `meshtastic.csv` bzw. `meshcore.csv` angehängt
+(Zeitstempel;Daten). Abschalten unter *Einstellungen → SD-Protokoll*.
+
+### POCSAG-Pager (CC1101)
+
+- CC1101 im 2-FSK-Modus (Hub 4,8 kHz, Filter 58 kHz), demodulierte Daten asynchron an GDO0.
+- 512, 1200 und 2400 Baud gleichzeitig; die Rate, die das Synchronwort findet, dekodiert. Polarität automatisch.
+- BCH(31,21)-Fehlerkorrektur: bis zu 2 Bitfehler pro Codewort. Nicht reparierbare Codewörter werden als
+  „[n Fehler]“ markiert (numerisch als `?`).
+- Anzeige: `RIC`, Funktion A–D, Text oder Ziffern (Funktion D bzw. lesbarer Inhalt → Text), reine Töne als „Nur Ton“.
+  Deutsche Umlaute des 7-Bit-Zeichensatzes ([ \ ] { | } ~) werden als Ae, Oe, Ue, ae, oe, ue, ss ausgegeben.
+- Frequenzen (Links/Rechts): DAPNET 439,9875 MHz (Amateurfunk-Funkruf), e*Message 466,075 und 466,230 MHz.
+  Gedrückt halten + drehen lang (Links/Rechts lang): ±12,5 kHz. Die zuletzt benutzte Frequenz bleibt gespeichert.
+- 466 MHz liegt knapp über dem im CC1101-Datenblatt genannten Bereich (bis 464 MHz), aber im Bereich der Firmware
+  (378–481 MHz). Die Empfindlichkeit kann dort geringer sein.
+
+### Meshtastic und MeshCore (LoRa)
+
+LoRa (Chirp-Spreizspektrum) kann weder der CC1101 noch der nRF24 empfangen – der T-Embed CC1101 hat kein LoRa-Funkteil.
+Die SDR-App liest deshalb einen vorhandenen LoRa-Knoten über dessen Client-Schnittstelle aus, wie es auch die
+Handy-Apps tun:
+
+| Verbindung | Meshtastic | MeshCore |
+|---|---|---|
+| **WLAN** (Standard) | TCP-Port 4403 des Knotens (Knoten mit WLAN, z. B. Heltec V3, T-Beam) | Firmware „Companion Radio (WiFi)“, TCP-Port 5000 |
+| **UART** (GPIO43 TX / GPIO44 RX) | Serial-Modul im Modus PROTO | Firmware „Companion Radio (USB/Serial)“ |
+
+- WLAN: Der T-Embed muss vorher über das WLAN-Menü der Firmware verbunden sein. Die IP-Adresse des Knotens unter
+  *Einstellungen → Meshtastic-IP* bzw. *MeshCore-IP* eintragen (optional mit `:Port`).
+- UART: Nur mit dem Firmware-Profil „externer UART“. Im normalen T-Embed-Build sind GPIO43/44 die Steuerleitungen des
+  nRF24; die App meldet dann „Kein UART-Anschluss“. Baudrate unter *Einstellungen → UART-Baud* (Standard 115200).
+- Meshtastic: Nach dem Verbinden lädt die App die Knotenliste (Kurznamen statt Nummern) und zeigt dann jedes Paket:
+  Textnachrichten, Positionen, Knoten-Infos, Telemetrie (Akku, Spannung, Kanalauslastung, Temperatur, Luftfeuchte,
+  Luftdruck), Wegpunkte, Traceroute u. a.; Pakete aus fremden Kanälen als „Verschlüsselt (Kanal-Hash)“. RSSI geht in
+  den Pegelstreifen, Hops und SNR stehen hinter dem Text. Alle 60 s ein Heartbeat hält die Verbindung offen.
+- MeshCore: Die App meldet sich als „T-Embed SDR“ an, zeigt Funkparameter des Knotens (z. B. 869,618 MHz, BW 62,5 kHz,
+  SF8), holt die Kontakte und dann wartende Direkt- und Kanalnachrichten. Zusätzlich erscheint jedes empfangene
+  Funkpaket roh: Typ (ADVERT, TXT, GRP_TXT, ACK, PATH …), Routing (Flood/Direkt), Hops, RSSI, SNR; bei Adverts Name,
+  Rolle (Chat, Repeater, Raum, Sensor) und Position.
+- Links/Rechts: sofort neu verbinden. Bricht die Verbindung ab, versucht es die App alle 5 s erneut.
+- Die App sendet nichts über LoRa; sie liest nur mit.
+
+### Weitere Decoder (eigene Apps)
+
+Für Sensoren und Fernbedienungen gibt es auf der SD-Karte bereits ausgereifte Decoder-Apps. Das SDR-Menü startet sie
+direkt (die Firmware öffnet sie, sobald SDR geschlossen ist): **rtl_433** (über 200 Sensor-Protokolle),
+**Wetterstationen**, **wM-Bus Zähler** (Wasser/Wärme/Strom, 868 MHz), **Kfz-Funkschlüssel** (ProtoPirate) und den
+**Sub-GHz Analyzer**. Fehlt eine App auf der Karte, meldet SDR das.
+
+Für die Spektrum-Ansicht gibt es passende CC1101-Fenster: **LoRa 869,4–869,7** (Meshtastic 869,525 / MeshCore
+869,618 MHz – zeigt LoRa-Aktivität als Energie, ohne Dekodierung), **POCSAG 466** und **DAPNET 439,99**.
+
+## Spektrum
+
+### Quellen
 
 | Quelle | Bereich | Messung | Einheit |
 |---|---|---|---|
@@ -25,7 +100,8 @@ Start: *Apps → Misc → RF Spektrum*, dann eine Quelle wählen.
 ![CC1101, Peak-Anzeige](rf_spectrum/cc1101_peak.png)
 
 Fenster (Taste gedrückt halten und drehen wechselt): 433,92 ±1 MHz, 433,92 ±5 MHz, 387–464 MHz, 315 ±1 MHz,
-300–348 MHz, 868,3 ±1 MHz, 868 ±5 MHz, 915 ±4 MHz, 779–928 MHz. Die App kalibriert jeden der 128 Messpunkte einmal und
+300–348 MHz, 868,3 ±1 MHz, 868 ±5 MHz, LoRa 869,35–869,75 MHz, POCSAG 465,9–466,4 MHz, DAPNET 439,9–440,1 MHz,
+915 ±4 MHz, 779–928 MHz. Die App kalibriert jeden der 128 Messpunkte einmal und
 stimmt danach nur noch um – wie der Sub-GHz-Spektrum-Worker der Firmware. Der HF-Umschalter des T-Embed wird pro
 Fenster passend gesetzt. Frequenzen außerhalb der CC1101-Bänder bleiben leer.
 
@@ -108,6 +184,12 @@ Durchläufe, neueste oben; die Graustufen sind gerastert, Schwarz beginnt wenige
 
 ## Für Entwickler
 
+Aufbau von `applications_user/sdr/`: `sdr_app.c` (Menü, Einstellungen, Start anderer Apps), `rf_spectrum.c` +
+`src_*.c` (Spektrum), `decoder_view.c` (Decoder-Bildschirm), `pocsag.c` (Decoder, ohne Furi-Abhängigkeiten) +
+`rx_pocsag.c` (CC1101), `mesh_proto.c` (Meshtastic-/MeshCore-Protokoll, ohne Furi) + `mesh_link.c` (TCP/UART) +
+`rx_mesh.c`. Host-Tests: `bash applications_user/sdr/tests/run.sh`. Für den Start anderer Apps exportiert die Firmware
+neu `loader_enqueue_launch` – sdr.fap braucht deshalb eine Firmware ab dieser Version.
+
 Firmware-API (`components/esp_sdr/esp_sdr.h`, für Apps exportiert): `esp_sdr_get_state`,
 `esp_sdr_arm_for_next_boot`, `esp_sdr_start`, `esp_sdr_tune`, `esp_sdr_rate_hz`, `esp_sdr_capture`, `esp_sdr_stop`;
 dazu neu exportiert `power_reboot`. Auf anderen Chips als dem ESP32-S3 meldet die API `EspSdrStateUnsupported`.
@@ -116,8 +198,14 @@ Den Speicherblock merkt sich die Firmware über eine Markierung im RTC-Speicher,
 
 ## Auf Hardware noch zu prüfen
 
+- POCSAG: Empfang auf 439,9875 MHz (DAPNET-Sender in der Nähe) und 466,075 MHz; Polarität und Baudrate werden
+  automatisch erkannt.
+- Meshtastic über WLAN (Port 4403) und MeshCore WiFi-Companion (Port 5000).
+
 - ESP32-SDR: kommt die Aufnahme mit dem normalen WLAN-Empfangspfad zustande? Falls nicht, schaltet die Firmware
   beim ersten Timeout Empfänger und Wandlertakt über die ROM-Funktionen ein (wie ESP-SDR) und versucht es noch einmal.
   Erscheint „Messung fehlgeschlagen“, bitte das Protokoll (`EspSdr`) schicken.
 - Lage der Frequenzen (z. B. WLAN-Router auf Kanal 6 → Buckel um 2437 MHz), Pegel der AGC.
 - CC1101-Fenster und nRF24 gegen die eingebauten Analyzer der Firmware vergleichen.
+- Quellen der Protokolldetails: meshtastic/protobufs (mesh.proto, portnums.proto, telemetry.proto),
+  meshcore-dev/MeshCore (examples/companion_radio/MyMesh.cpp, src/Packet.h, AdvertDataHelpers).

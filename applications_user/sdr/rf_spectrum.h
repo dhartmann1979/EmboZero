@@ -6,6 +6,9 @@
 #include <gui/view_dispatcher.h>
 #include <gui/modules/submenu.h>
 #include <gui/modules/dialog_ex.h>
+#include <gui/modules/text_input.h>
+#include <gui/modules/variable_item_list.h>
+#include <gui/modules/widget.h>
 
 /* One value per screen column. */
 #define SPEC_W     128
@@ -71,12 +74,62 @@ typedef struct {
     void (*stop)(RfSpectrumApp* app);
 } SourceDriver;
 
+/* Views of the SDR app. */
+typedef enum {
+    SdrViewMenu,
+    SdrViewSpectrum,
+    SdrViewDialog,
+    SdrViewDecoder,
+    SdrViewSettings,
+    SdrViewTextInput,
+    SdrViewHelp,
+} SdrViewId;
+
+/* Decoders of the SDR app (menu entries after the spectrum sources). */
+typedef enum {
+    DecoderPocsag,
+    DecoderMeshtastic,
+    DecoderMeshcore,
+    DecoderCount,
+} DecoderId;
+
+/* How the external LoRa node (Meshtastic / MeshCore) is reached. */
+typedef enum {
+    MeshLinkWifi, /* TCP over the Wi-Fi the T-Embed is connected to */
+    MeshLinkUart, /* GPIO43/44 header (external-UART firmware profile) */
+    MeshLinkCount,
+} MeshLink;
+
+#define SDR_HOST_LEN 40
+
+/* Saved settings (apps_data/sdr/sdr.conf). */
+typedef struct {
+    uint32_t pocsag_hz;
+    uint8_t mesh_link;
+    uint8_t mesh_baud; /* index into the baud table */
+    char meshtastic_host[SDR_HOST_LEN];
+    char meshcore_host[SDR_HOST_LEN];
+    bool log_to_sd;
+} SdrSettings;
+
 struct RfSpectrumApp {
     Gui* gui;
     ViewDispatcher* view_dispatcher;
     Submenu* menu;
     DialogEx* dialog;
     View* view;
+    View* decoder_view;
+    VariableItemList* settings_list;
+    TextInput* text_input;
+    Widget* help;
+    char text_buf[SDR_HOST_LEN];
+    uint8_t text_target; /* DecoderMeshtastic / DecoderMeshcore */
+
+    SdrSettings settings;
+    DecoderId decoder;
+    FuriThread* dec_worker;
+    volatile bool dec_run;
+    volatile int8_t dec_key; /* Left/Right request for the worker: -1 / +1, +-2 = long */
 
     FuriThread* worker;
     volatile bool worker_run;
@@ -96,8 +149,25 @@ extern const SourceDriver source_espsdr;
 extern const SourceDriver source_combined24;
 extern const SourceDriver source_wifi;
 
+View* spectrum_view_alloc(RfSpectrumApp* app);
+const char* spectrum_source_name(SourceId source);
+
 /* CC1101 window table (shared with the help text). */
 uint8_t cc1101_preset_count(void);
+
+/* Decoders (decoder worker thread entry points). */
+int32_t pocsag_worker(void* context);
+int32_t mesh_worker(void* context);
+const char* pocsag_preset_name(uint32_t hz);
+uint32_t sdr_mesh_baud(uint8_t index);
+uint8_t sdr_mesh_baud_count(void);
+
+/* Settings and SD log (sdr_settings.c). */
+void sdr_settings_load(SdrSettings* s);
+void sdr_settings_save(const SdrSettings* s);
+void sdr_log(RfSpectrumApp* app, const char* file, const char* line);
+/* "HH:MM" of the RTC. */
+void sdr_clock(char* out, size_t len);
 
 /* Radix-2 complex FFT, in place. n = 2^k <= 2048. */
 void rf_fft(float* re, float* im, uint16_t n);

@@ -1,5 +1,9 @@
 name: Native Tools host regressions
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'applications_user/sdr/**'
   pull_request:
     paths:
       - 'applications_user/**'
@@ -29,6 +33,7 @@ jobs:
         run: |
           python3 tests/run_t_embed_features.py
           bash applications_user/rtl433/tests/run.sh
+          bash applications_user/sdr/tests/run.sh
           python3 tests/walkie_talkie/test_controls.py
           python3 tests/walkie_talkie/test_pcm.py
       - name: Preserve per-suite feature results

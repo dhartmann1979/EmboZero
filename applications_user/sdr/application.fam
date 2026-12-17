@@ -1,0 +1,13 @@
+App(
+    appid="sdr",
+    name="SDR",
+    apptype=FlipperAppType.EXTERNAL,
+    entry_point="sdr_app",
+    stack_size=4 * 1024,
+    fap_icon="icon.png",
+    fap_category="Sub-GHz",
+    fap_version="2.0",
+    fap_description="Empfaenger fuer alle Funkmodule: Spektrum/Wasserfall (CC1101, nRF24, ESP32-SDR, WLAN), POCSAG, Meshtastic, MeshCore, Start von rtl_433 und weiteren Decodern.",
+    fap_author="dhartmann1979",
+    fap_weburl="https://github.com/dhartmann1979/flipperzeroesp32port",
+)
