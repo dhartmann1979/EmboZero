@@ -49,7 +49,7 @@ def sp_scanning(c):  # 300 x 127
     raccoon(c, 80, 0, look=(1, -0.3), ear=(4, 4), brow=1, tail=1)
     reset(c)
     tembed(c, 70, 84, 0.95, wave=1.5)
-    radio_waves(c, 150, 92, 3, -0.8, 0.5, 4, 7, 90, bg=(0, 0, 0), w=2.4)
+    waves(c, 150, 92, 3, -0.8, 0.5, 4, 7, 90, bg=(0, 0, 0), w=2.4)
 
 def sp_nfc(c):  # 146 x 122
     c.fill('poly', [(14, 70), (126, 64), (132, 114), (20, 120)], hexc('f2efe6'), hexc('c9c4b6'), None, OL, 1.2)
@@ -70,20 +70,159 @@ def sp_warning(c):  # 110 x 102
     c.stroke([(92, 15), (92, 27)], 3.4, OL, curve=False)
     c.fill('ell', (92, 32.5, 2.0, 2.0), OL, None, None, None)
 
+
+def waves(c, cx, cy, t, a0, a1, n=3, speed=6, maxr=40, bg=None, w=2.0, col=ORANGE_L):
+    """Radio waves for sprites: fade by width, not towards a background colour
+    (sprites sit on any background)."""
+    for k in range(n):
+        r = ((t * speed + k * maxr / n) % maxr) + 5
+        f = 1 - 0.55 * r / (maxr + 6)
+        pts = [(cx + r * math.cos(a), cy + r * math.sin(a)) for a in [a0 + (a1 - a0) * i / 10 for i in range(11)]]
+        c.stroke(pts, w * f, col, curve=False)
+
+def chip(c, x, y, r=13):
+    c.fill('poly', [(x - r, y - r), (x + r, y - r), (x + r, y + r), (x - r, y + r)], hexc('2b2d35'), hexc('15161b'), hexc('5a5e6c'), OL, 1.1)
+    c.fill('poly', [(x - r * 0.5, y - r * 0.5), (x + r * 0.5, y - r * 0.5), (x + r * 0.5, y + r * 0.5), (x - r * 0.5, y + r * 0.5)], hexc('d8b14a'), hexc('a8842c'), hexc('f3d57a'), None)
+    for k in (-0.6, 0, 0.6):
+        for sx in (-1, 1):
+            c.stroke([(x + sx * r, y + k * r), (x + sx * (r + 5), y + k * r)], 1.6, hexc('b8bcc8'), curve=False)
+            c.stroke([(x + k * r, y + sx * r), (x + k * r, y + sx * (r + 5))], 1.6, hexc('b8bcc8'), curve=False)
+
+def rays(c, x, y, r0, r1, n=8, col=hexc('ffd23a'), w=2.0, a0=0.0):
+    for k in range(n):
+        a = a0 + k * 2 * math.pi / n
+        c.stroke([(x + math.cos(a) * r0, y + math.sin(a) * r0), (x + math.cos(a) * r1, y + math.sin(a) * r1)], w, col, curve=False)
+
+def ibutton(c, x, y, r=12):
+    c.stroke([(x - r * 0.2, y + r), (x - r * 0.4, y + r * 3.2)], 4.0, hexc('6a6f7c'), curve=False)
+    c.fill('ell', (x, y, r, r), hexc('c9cdd6'), hexc('80858f'), hexc('f4f6fa'), OL, 1.2)
+    c.fill('ell', (x, y, r * 0.62, r * 0.62), hexc('a3a8b3'), hexc('6d727d'), hexc('e6e9ef'), None)
+
+def fedora(c, x):
+    c.fill('ell', (x, 24, 60, 9), hexc('3b3f48'), hexc('1e2026'), hexc('5d6370'), OL, 1.2)
+    c.fill('blob', [[(x - 34, 24), (x - 34, -6), (x - 12, -14), (x, -8)], [(x, -8), (x + 12, -14), (x + 34, -6), (x + 34, 24)]],
+           hexc('3b3f48'), hexc('1e2026'), hexc('5d6370'), OL, 1.2)
+    c.fill('poly', [(x - 35, 12), (x + 35, 12), (x + 35, 21), (x - 35, 21)], ORANGE, ORANGE_S, None, OL, 0.9)
+
+def sp_done(c):  # 195 x 141: Embo cheering with a check mark
+    place(c, 20, 4, 0.84)
+    raccoon(c, 100, 0, look=(0.3, -0.2), mouth=1, arms='wave', tail=2, cheeks=1)
+    reset(c)
+    check(c, 172, 34, 14)
+
+def sp_mafia(c):  # 290 x 151: deleted, Embo in a fedora drops it in the bin
+    place(c, 6, 2, 0.92)
+    raccoon(c, 80, 0, look=(1, 0.5), mouth=1, arms='hold', tail=1)
+    sunglasses(c, 80)
+    fedora(c, 80)
+    reset(c)
+    scenes.trash_can(c, 222, 76)
+    scenes.trash_can(c, 222, 76, front=False, lid=-14)
+    scenes.card(c, 214, 50, 0.5)
+    for k in range(3):
+        c.stroke([(196 + k * 10, 30 - k * 3), (198 + k * 10, 38 - k * 3)], 1.8, hexc('e8e2d4'), curve=False)
+
+def sp_reading_ok(c):  # 144 x 154: surprised and happy
+    place(c, -8, 6, 0.94)
+    raccoon(c, 80, 0, look=(0.2, -0.4), mouth=1, arms='up', ear=(5, 5), cheeks=1, notail=True)
+    reset(c)
+    rays(c, 120, 22, 8, 17, 6, hexc('ffd23a'), 2.2, -0.4)
+
+def sp_success(c):  # 222 x 134: holding a shining chip
+    place(c, 0, 4, 0.8)
+    raccoon(c, 70, 0, look=(1, -0.1), mouth=1, arms='wave2', tail=2, cheeks=1)
+    reset(c)
+    chip(c, 178, 38, 15)
+    rays(c, 178, 38, 26, 34, 10, hexc('ffd23a'), 1.8)
+
+def sp_wait(c):  # 144 x 132: waiting with a mug
+    place(c, -4, 8, 0.82)
+    raccoon(c, 88, 0, look=(0.6, -0.8), sleepy=1, arms='hold', tail=1, notail=True)
+    reset(c)
+    mug(c, 72, 108)
+    for k in range(3):
+        c.fill('ell', (118 + k * 9, 24 - k * 9, 2.4 + k * 0.8, 2.4 + k * 0.8), hexc('e8e2d4'), None, None, None)
+
+def sp_nfc_emu(c):  # 124 x 156: Embo holds the T-Embed up, NFC waves go out
+    place(c, -6, 14, 0.9)
+    raccoon(c, 70, 0, look=(0.4, -0.7), arms='up', mouth=1, notail=True)
+    reset(c)
+    tembed(c, 50, 4, 0.9, wave=1.2)
+    waves(c, 108, 16, 3, -1.4, 0.2, 3, 6, 30, bg=(0, 0, 0), w=2.0)
+
+def _rfid(c, send):  # 236 x 149
+    place(c, 0, 6, 0.86)
+    raccoon(c, 64, 0, look=(1, 0), mouth=1 if send else 0, brow=0 if send else 1, arms='hold', notail=True)
+    reset(c)
+    tembed(c, 34, 102, 0.9, wave=2)
+    chip(c, 200, 56, 15)
+    if send:
+        waves(c, 112, 70, 3, -0.6, 0.6, 3, 6, 70, bg=(0, 0, 0), w=2.4)
+    else:
+        waves(c, 186, 56, 3, math.pi - 0.6, math.pi + 0.6, 3, 6, 60, bg=(0, 0, 0), w=2.4)
+
+def sp_rfid_send(c): _rfid(c, True)
+def sp_rfid_recv(c): _rfid(c, False)
+
+def sp_ibutton_ok(c):  # 224 x 134
+    place(c, 0, 4, 0.8)
+    raccoon(c, 70, 0, look=(1, -0.1), mouth=1, arms='wave2', tail=2, cheeks=1)
+    reset(c)
+    ibutton(c, 176, 34, 13)
+    rays(c, 176, 34, 24, 32, 10, hexc('9ae6ff'), 1.8)
+
+def flipped(fn):
+    def draw(c):
+        fn(c)
+    draw.flip = True
+    return draw
+
+from scenes2 import sunglasses, mug
+
 SPRITES = {
     # mono icon it replaces: (function, mono w, mono h)
     'DolphinSaved_92x58': (sp_saved, 92, 58),
     'Scanning_123x52': (sp_scanning, 123, 52),
     'NFC_manual_60x50': (sp_nfc, 60, 50),
     'WarningDolphin_45x42': (sp_warning, 45, 42),
+    'WarningDolphinFlip_45x42': (flipped(sp_warning), 45, 42),
+    'DolphinDone_80x58': (sp_done, 80, 58),
+    'DolphinMafia_119x62': (sp_mafia, 119, 62),
+    'DolphinReadingSuccess_59x63': (sp_reading_ok, 59, 63),
+    'DolphinSuccess_91x55': (sp_success, 91, 55),
+    'DolphinWait_59x54': (sp_wait, 59, 54),
+    'NFC_dolphin_emulation_51x64': (sp_nfc_emu, 51, 64),
+    'RFIDDolphinSend_97x61': (sp_rfid_send, 97, 61),
+    'RFIDDolphinReceive_97x61': (sp_rfid_recv, 97, 61),
+    'iButtonDolphinVerySuccess_92x55': (sp_ibutton_ok, 92, 55),
 }
 
 def render(name):
     fn, w, h = SPRITES[name]
-    return matte(fn, round(w * S), round(h * S))
+    im = matte(fn, round(w * S), round(h * S))
+    if getattr(fn, 'flip', False):
+        im = im.transpose(Image.FLIP_LEFT_RIGHT)
+    return im
+
+def write_hds(im, path):
+    """HDS1 for the firmware (components/gui/hd_canvas/hdc_sprites.c)."""
+    a = np.asarray(im).astype(np.uint16)
+    r, g, b, al = a[..., 0], a[..., 1], a[..., 2], a[..., 3]
+    v = ((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3)
+    with open(path, 'wb') as f:
+        f.write(b'HDS1' + int(im.width).to_bytes(2, 'little') + int(im.height).to_bytes(2, 'little'))
+        f.write(v.astype('>u2').tobytes())  # panel byte order
+        f.write(al.astype(np.uint8).tobytes())
 
 if __name__ == '__main__':
+    # sprites.py OUTDIR [--hds]  (--hds: firmware files, e.g. sdcard/embo/ui)
     out = sys.argv[1] if len(sys.argv) > 1 else 'sprites'
+    hds = '--hds' in sys.argv
+    only = [a for a in sys.argv[2:] if not a.startswith('--')]
     os.makedirs(out, exist_ok=True)
     for name in SPRITES:
-        im = render(name); im.save(os.path.join(out, name + '.png')); print(name, im.size)
+        if only and name not in only: continue
+        im = render(name)
+        if hds: write_hds(im, os.path.join(out, name + '.hds'))
+        else: im.save(os.path.join(out, name + '.png'))
+        print(name, im.size)

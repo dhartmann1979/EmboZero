@@ -117,6 +117,21 @@ typedef bool (*HdcSpriteHook)(const void* icon, int x, int y);
 void hdc_set_sprite_hook(HdcSpriteHook hook);
 bool hdc_sprite(const void* icon, int x, int y);
 
+/* Colour pictures placed in this frame (panel pixels); the display lays them
+ * over the mixed frame. rgb is byte-swapped RGB565, alpha 8-bit. */
+typedef struct {
+    const uint16_t* rgb;
+    const uint8_t* alpha;
+    int16_t x, y;
+    uint16_t w, h;
+} HdcSprite;
+#define HDC_SPRITES_MAX 8
+/* Place a picture whose top-left corner sits at mono (x, y). */
+bool hdc_place_sprite(const uint16_t* rgb, const uint8_t* alpha, int w, int h, int x, int y);
+const HdcSprite* hdc_placed_sprites(size_t* n);
+/* Install the firmware's Embo picture set (hdc_sprites.c). */
+void hdc_sprites_init(void);
+
 #ifdef __cplusplus
 }
 #endif

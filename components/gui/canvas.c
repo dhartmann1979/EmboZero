@@ -138,6 +138,7 @@ Canvas* canvas_init(void) {
     // Setup u8g2 - use ESP32 glue callbacks
     u8g2_Setup_st756x_flipper(&canvas->fb, U8G2_R0, u8x8_hw_spi_esp32, u8g2_gpio_and_delay_esp32);
     canvas->orientation = CanvasOrientationHorizontal;
+    hdc_sprites_init();
     canvas->hd_font = FontSecondary;
     // Initialize display
     u8g2_InitDisplay(&canvas->fb);
@@ -194,6 +195,15 @@ void canvas_commit(Canvas* canvas) {
 
     if(hdc_frame_valid() && canvas->orientation == CanvasOrientationHorizontal &&
        furi_hal_display_hd_available()) {
+        size_t n = 0;
+        const HdcSprite* sp = hdc_placed_sprites(&n);
+        FuriHalDisplayHdSprite out[FURI_HAL_DISPLAY_HD_SPRITES_MAX];
+        if(n > FURI_HAL_DISPLAY_HD_SPRITES_MAX) n = FURI_HAL_DISPLAY_HD_SPRITES_MAX;
+        for(size_t i = 0; i < n; i++) {
+            out[i] = (FuriHalDisplayHdSprite){
+                sp[i].rgb, sp[i].alpha, sp[i].x, sp[i].y, sp[i].w, sp[i].h};
+        }
+        furi_hal_display_hd_set_sprites(out, n);
         furi_hal_display_commit_hd(hdc_coverage(), buf);
     } else {
         furi_hal_display_commit(buf, buf_size);

@@ -719,6 +719,73 @@ static inline uint16_t hd_mix(uint16_t px, int kr, int kg, int kb, int a) {
     return (uint16_t)((o << 8) | (o >> 8));
 }
 
+/* Colour pictures over the HD frame: the ones for the next commit and the
+ * ones the panel shows now (to repaint their area when they move or go). */
+static FuriHalDisplayHdSprite hd_spr[FURI_HAL_DISPLAY_HD_SPRITES_MAX];
+static size_t hd_spr_n = 0;
+static FuriHalDisplayHdSprite hd_spr_shown[FURI_HAL_DISPLAY_HD_SPRITES_MAX];
+static size_t hd_spr_shown_n = 0;
+
+void furi_hal_display_hd_set_sprites(const FuriHalDisplayHdSprite* sprites, size_t n) {
+    if(n > FURI_HAL_DISPLAY_HD_SPRITES_MAX) n = FURI_HAL_DISPLAY_HD_SPRITES_MAX;
+    if(n) memcpy(hd_spr, sprites, n * sizeof(*sprites));
+    hd_spr_n = n;
+}
+
+static void hd_spr_union(
+    const FuriHalDisplayHdSprite* s,
+    size_t* x0,
+    size_t* x1,
+    size_t* y0,
+    size_t* y1) {
+    int l = s->x, t = s->y, r = s->x + s->w, b = s->y + s->h;
+    if(l < 0) l = 0;
+    if(t < 0) t = 0;
+    if(r > LCD_H_RES) r = LCD_H_RES;
+    if(b > LCD_V_RES) b = LCD_V_RES;
+    if(l >= r || t >= b) return;
+    if((size_t)l < *x0) *x0 = l;
+    if((size_t)r > *x1) *x1 = r;
+    if((size_t)t < *y0) *y0 = t;
+    if((size_t)b > *y1) *y1 = b;
+}
+
+static inline uint16_t hd_over(uint16_t dst, uint16_t src, int a) {
+    const uint16_t d = (uint16_t)((dst << 8) | (dst >> 8));
+    const uint16_t s = (uint16_t)((src << 8) | (src >> 8));
+    const int dr = d >> 11, dg = (d >> 5) & 0x3F, db = d & 0x1F;
+    const int sr = s >> 11, sg = (s >> 5) & 0x3F, sb = s & 0x1F;
+    const int r = dr + ((sr - dr) * a + 127) / 255;
+    const int g = dg + ((sg - dg) * a + 127) / 255;
+    const int b = db + ((sb - db) * a + 127) / 255;
+    const uint16_t o = (uint16_t)((r << 11) | (g << 5) | b);
+    return (uint16_t)((o << 8) | (o >> 8));
+}
+
+/* Lay the sprites over one output row (panel row y, columns x0..x0+w). */
+static void hd_spr_row(uint16_t* dst, size_t y, size_t x0, size_t w) {
+    for(size_t k = 0; k < hd_spr_n; k++) {
+        const FuriHalDisplayHdSprite* s = &hd_spr[k];
+        const int sy = (int)y - s->y;
+        if(sy < 0 || sy >= s->h) continue;
+        int l = s->x > (int)x0 ? s->x : (int)x0;
+        int r = s->x + s->w < (int)(x0 + w) ? s->x + s->w : (int)(x0 + w);
+        const uint16_t* srgb = &s->rgb[(size_t)sy * s->w];
+        const uint8_t* sa = &s->alpha[(size_t)sy * s->w];
+        for(int x = l; x < r; x++) {
+            const int a = sa[x - s->x];
+            if(!a) continue;
+            uint16_t* p = &dst[x - (int)x0];
+            *p = a == 255 ? srgb[x - s->x] : hd_over(*p, srgb[x - s->x], a);
+        }
+    }
+}
+
+static bool hd_spr_same(void) {
+    return hd_spr_n == hd_spr_shown_n &&
+           (hd_spr_n == 0 || memcmp(hd_spr, hd_spr_shown, hd_spr_n * sizeof(*hd_spr)) == 0);
+}
+
 bool furi_hal_display_hd_available(void) {
     return panel_handle && rgb565_buf && scale_mode_pending == FuriHalDisplayScaleHd &&
            LCD_H_RES == 320 && LCD_V_RES == 170;
@@ -772,6 +839,19 @@ void furi_hal_display_commit_hd(const uint8_t* cov, const uint8_t* mono) {
             if(bd_y0 < ay0) ay0 = bd_y0;
             if(bd_y1 > ay1) ay1 = bd_y1;
         }
+        if(!hd_spr_same()) {
+            for(size_t k = 0; k < hd_spr_shown_n; k++)
+                hd_spr_union(&hd_spr_shown[k], &ax0, &ax1, &ay0, &ay1);
+            for(size_t k = 0; k < hd_spr_n; k++) hd_spr_union(&hd_spr[k], &ax0, &ax1, &ay0, &ay1);
+        } else if(ax0 < ax1 && ay0 < ay1) {
+            /* Sprites over a changed area are drawn again in full. */
+            for(size_t k = 0; k < hd_spr_n; k++) {
+                const FuriHalDisplayHdSprite* q = &hd_spr[k];
+                if(q->x < (int)ax1 && q->x + q->w > (int)ax0 && q->y < (int)ay1 &&
+                   q->y + q->h > (int)ay0)
+                    hd_spr_union(q, &ax0, &ax1, &ay0, &ay1);
+            }
+        }
         if(ax0 >= ax1 || ay0 >= ay1) return; /* nothing changed */
         x0 = ax0, x1 = ax1, y0 = ay0, y1 = ay1;
     }
@@ -799,6 +879,7 @@ void furi_hal_display_commit_hd(const uint8_t* cov, const uint8_t* mono) {
             } else {
                 for(size_t i = 0; i < win_w; i++) dst[i] = hd_lut[c[i]];
             }
+            if(hd_spr_n) hd_spr_row(dst, y, x0, win_w);
         }
         if(!furi_hal_spi_bus_lock_timeout(DISPLAY_BUS_LOCK_TIMEOUT_MS)) {
             frame_sent = false;
@@ -821,6 +902,9 @@ void furi_hal_display_commit_hd(const uint8_t* cov, const uint8_t* mono) {
     } else {
         hd_shadow_valid = false;
     }
+    hd_spr_shown_n = hd_spr_n;
+    if(hd_spr_n) memcpy(hd_spr_shown, hd_spr, hd_spr_n * sizeof(*hd_spr));
+    hd_spr_n = 0;
     hd_active = true;
     /* The classic paths must repaint everything when they take over again. */
     backdrop_active = false;

@@ -99,6 +99,20 @@ bool furi_hal_display_hd_available(void);
  * the 128x64 frame the mask was drawn from (kept for the classic fallback). */
 void furi_hal_display_commit_hd(const uint8_t* coverage, const uint8_t* mono);
 
+/** A colour picture laid over the next HD frame (panel pixels). `rgb` holds
+ * byte-swapped RGB565 (panel order), `alpha` 8-bit opacity, both w*h. */
+typedef struct {
+    const uint16_t* rgb;
+    const uint8_t* alpha;
+    int16_t x, y;
+    uint16_t w, h;
+} FuriHalDisplayHdSprite;
+
+#define FURI_HAL_DISPLAY_HD_SPRITES_MAX 8
+
+/** Set the colour pictures of the next commit_hd (copied; n may be 0). */
+void furi_hal_display_hd_set_sprites(const FuriHalDisplayHdSprite* sprites, size_t n);
+
 /** Get native panel dimensions (post swap_xy). Intended for full-screen
  * takeover apps (e.g. game emulators) that bypass the 128x64 framebuffer.
  */

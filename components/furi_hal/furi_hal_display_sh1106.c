@@ -199,3 +199,8 @@ void furi_hal_display_commit_hd(const uint8_t* coverage, const uint8_t* mono) {
     (void)coverage;
     furi_hal_display_commit(mono, 1024);
 }
+
+void furi_hal_display_hd_set_sprites(const FuriHalDisplayHdSprite* sprites, size_t n) {
+    (void)sprites;
+    (void)n;
+}

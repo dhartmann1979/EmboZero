@@ -33,6 +33,26 @@ bool hdc_sprite(const void* icon, int x, int y) {
     return frame_valid && cov && sprite_hook && sprite_hook(icon, x, y);
 }
 
+static HdcSprite placed[HDC_SPRITES_MAX];
+static size_t placed_n = 0;
+
+bool hdc_place_sprite(const uint16_t* rgb, const uint8_t* alpha, int w, int h, int x, int y) {
+    if(placed_n >= HDC_SPRITES_MAX) return false;
+    HdcSprite* s = &placed[placed_n++];
+    s->rgb = rgb;
+    s->alpha = alpha;
+    s->x = (int16_t)lroundf(g_ox + x * g_sx);
+    s->y = (int16_t)lroundf(g_oy + y * g_sy);
+    s->w = (uint16_t)w;
+    s->h = (uint16_t)h;
+    return true;
+}
+
+const HdcSprite* hdc_placed_sprites(size_t* n) {
+    *n = frame_valid ? placed_n : 0;
+    return placed;
+}
+
 void hdc_set_enabled(bool enabled) {
     hdc_enabled = enabled;
 }
@@ -53,6 +73,7 @@ void hdc_set_geometry(float ox, float oy, float sx, float sy) {
 
 void hdc_frame_begin(void) {
     suspended = false;
+    placed_n = 0;
     if(!hdc_enabled) {
         frame_valid = false;
         return;

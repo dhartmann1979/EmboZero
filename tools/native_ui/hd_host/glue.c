@@ -1,3 +1,4 @@
+#include <furi_hal_display.h>
 #include <furi.h>
 #include <u8g2.h>
 #include <stdio.h>
@@ -53,3 +54,6 @@ static bool spr_hook(const void* icon, int x, int y) {
     return true;
 }
 void glue_sprites_on(void) { hdc_set_sprite_hook(spr_hook); }
+/* The firmware's SD sprite set is not part of the host build. */
+void hdc_sprites_init(void) {}
+void furi_hal_display_hd_set_sprites(const FuriHalDisplayHdSprite* s, size_t n) { (void)s; (void)n; }

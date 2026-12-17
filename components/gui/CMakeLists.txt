@@ -59,6 +59,7 @@ idf_component_register(
         "native_ui/nui_assets.c"
         "hd_canvas/hdc.c"
         "hd_canvas/hdc_fonts.c"
+        "hd_canvas/hdc_sprites.c"
     INCLUDE_DIRS "." "modules" "modules/widget_elements" "native_ui" "hd_canvas"
     REQUIRES furi furi_hal u8g2 toolbox input notification assets mlib datetime storage
 )
