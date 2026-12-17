@@ -28,5 +28,13 @@
 	<string>MainMenu</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Verbindung zum T-Embed über Bluetooth.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>T-Embed im selben Netzwerk finden.</string>
+	<key>NSBonjourServices</key>
+	<array>
+		<string>_tembed-rpc._tcp</string>
+	</array>
 </dict>
 </plist>

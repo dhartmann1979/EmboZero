@@ -201,6 +201,8 @@ jobs:
             platform: windows
           - os: macos-latest
             platform: macos
+          - os: ubuntu-24.04
+            platform: android
     runs-on: ${{ matrix.os }}
     defaults:
       run:
@@ -208,8 +210,26 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v5
+      - name: Android-Signatur
+        if: matrix.platform == 'android'
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PW: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          # Immer derselbe Schlüssel, sonst kann sich die Android-App nicht selbst aktualisieren.
+          if [ -z "$KS" ] || [ -z "$KS_PW" ]; then
+            echo "::warning::Secrets ANDROID_KEYSTORE_BASE64/ANDROID_KEYSTORE_PASSWORD fehlen – kein Android-Paket in diesem Release"
+            exit 1
+          fi
+          echo "$KS" | base64 -d > android/upload.jks
+          printf 'storeFile=upload.jks\nstorePassword=%s\nkeyAlias=tembed-studio\nkeyPassword=%s\n' "$KS_PW" "$KS_PW" > android/key.properties
+      - uses: actions/setup-java@v5
+        if: matrix.platform == 'android'
+        with:
+          distribution: temurin
+          java-version: '17'
       - name: Linux-Werkzeuge
-        if: runner.os == 'Linux'
+        if: matrix.platform == 'linux'
         run: |
           sudo apt-get update || true
           sudo apt-get install -y libgtk-3-dev ninja-build clang cmake pkg-config
@@ -223,7 +243,12 @@ jobs:
           cache: true
       - run: flutter pub get
       - name: Bauen
-        run: flutter build ${{ matrix.platform }} --release
+        run: |
+          if [ "${{ matrix.platform }}" = android ]; then
+            flutter build apk --release
+          else
+            flutter build ${{ matrix.platform }} --release
+          fi
       - name: Paket schnüren
         run: |
           mkdir -p ../app_out
@@ -239,6 +264,8 @@ jobs:
             windows)
               cd build/windows/x64/runner/Release
               7z a -tzip "$GITHUB_WORKSPACE/app_out/T-Embed-Flipper-Zero-Studio-windows-x86_64.zip" . >/dev/null ;;
+            android)
+              cp build/app/outputs/flutter-apk/app-release.apk ../app_out/T-Embed-Flipper-Zero-Studio-android.apk ;;
             macos)
               cd build/macos/Build/Products/Release
               ditto -c -k --keepParent "T-Embed Flipper Zero Studio.app" "$GITHUB_WORKSPACE/app_out/T-Embed-Flipper-Zero-Studio-macos.zip" ;;
@@ -291,13 +318,13 @@ jobs:
           PRE: ${{ needs.meta.outputs.prerelease }}
         run: |
           ls -lh dist
-          for P in T-Embed-Flipper-Zero-Studio-linux-x86_64.tar.gz T-Embed-Flipper-Zero-Studio-windows-x86_64.zip T-Embed-Flipper-Zero-Studio-macos.zip; do
+          for P in T-Embed-Flipper-Zero-Studio-linux-x86_64.tar.gz T-Embed-Flipper-Zero-Studio-windows-x86_64.zip T-Embed-Flipper-Zero-Studio-macos.zip T-Embed-Flipper-Zero-Studio-android.apk; do
             [ -f "dist/$P" ] || echo "::warning::$P fehlt in diesem Release (Build nicht gelaufen)"
           done
           cat > notes.md <<EOF
           Firmware **${VERSION}** für LilyGo T-Embed CC1101 (${BOARD}).
 
-          **Installieren:** T-Embed Flipper Zero Studio laden (\`T-Embed-Flipper-Zero-Studio-…\` unten, Windows, macOS oder Linux), Gerät per USB
+          **Installieren:** T-Embed Flipper Zero Studio laden (\`T-Embed-Flipper-Zero-Studio-…\` unten, Windows, macOS, Linux oder Android-APK), Gerät per USB
           anschließen, *Firmware → Update installieren*. Neues Gerät oder altes Layout: *Komplett flashen*.
           Linux: Archiv entpacken und \`./install.sh\` ausführen (mit \`sudo\` inkl. USB-Rechten).
           Anleitung: [Schnellstart](https://github.com/${GITHUB_REPOSITORY}/blob/main/studio/docs/ANLEITUNG.md) · [Handbuch](https://github.com/${GITHUB_REPOSITORY}/blob/main/studio/docs/HANDBUCH.md)

@@ -23,6 +23,9 @@ class AppSettings {
   bool firmwareNotice = true; // beim Verbinden auf neue Firmware hinweisen
   bool autoSync = true; // SD-Karte inkl. Apps beim Verbinden auf den Stand des Releases bringen
   String skippedAppVersion = '';
+  // WLAN/Bluetooth: Schlüssel gekoppelter T-Embeds (Host → Schlüssel) und zuletzt genutztes Funk-Ziel
+  Map<String, String> wifiKeys = {};
+  String lastWireless = '';
 
   Future<void> load() async {
     _p = await SharedPreferences.getInstance();
@@ -41,6 +44,11 @@ class AppSettings {
     firmwareNotice = _p.getBool('firmwareNotice') ?? firmwareNotice;
     autoSync = _p.getBool('autoSync') ?? autoSync;
     skippedAppVersion = _p.getString('skippedAppVersion') ?? skippedAppVersion;
+    wifiKeys = {
+      for (final e in _p.getStringList('wifiKeys') ?? const <String>[])
+        if (e.contains('=')) e.substring(0, e.lastIndexOf('=')): e.substring(e.lastIndexOf('=') + 1),
+    };
+    lastWireless = _p.getString('lastWireless') ?? lastWireless;
   }
 
   Future<void> save() async {
@@ -59,5 +67,7 @@ class AppSettings {
     await _p.setBool('firmwareNotice', firmwareNotice);
     await _p.setBool('autoSync', autoSync);
     await _p.setString('skippedAppVersion', skippedAppVersion);
+    await _p.setStringList('wifiKeys', [for (final e in wifiKeys.entries) '${e.key}=${e.value}']);
+    await _p.setString('lastWireless', lastWireless);
   }
 }

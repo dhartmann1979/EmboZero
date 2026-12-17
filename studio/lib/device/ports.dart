@@ -13,6 +13,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_libserialport/flutter_libserialport.dart';
 
+import 'android_usb.dart';
 import 'channel.dart';
 import 'rpc.dart';
 
@@ -32,8 +33,21 @@ class FoundPort {
   String get label => '$path (${role == PortRole.bridge ? 'RPC-Bridge' : 'Konsole/Flashen'})';
 }
 
+PortRole? roleOf(int vid, int pid) => vid == bridgeVid && pid == bridgePid
+    ? PortRole.bridge
+    : vid == espressifVid && (pid == usjPid || pid == romOtgPid)
+    ? PortRole.console
+    : null;
+
 List<FoundPort> findPorts() {
   final out = <FoundPort>[];
+  if (AndroidUsb.supported) {
+    for (final d in AndroidUsb.devices) {
+      final r = roleOf(d.vid, d.pid);
+      if (r != null) out.add(FoundPort(d.target, r, d.product));
+    }
+    return out;
+  }
   List<String> names;
   try {
     names = SerialPort.availablePorts;
@@ -81,6 +95,8 @@ final _rpcStart = ascii.encode('start_rpc_session\r');
 
 /// Öffnet die Bridge (Pfad oder socket://host:port) und startet die RPC-Sitzung.
 Future<RpcClient> openRpc(String target, {Duration timeout = const Duration(seconds: 5)}) async {
+  // Bluetooth und Netzwerk (WLAN): Das Gerät startet die RPC-Sitzung selbst, es gibt keine Konsole davor.
+  if (target.startsWith('ble:')) return RpcClient(await ByteChannel.open(target));
   final ch = await ByteChannel.open(target, baud: 230400, dtr: true, rts: false);
   final buf = ChannelBuffer(ch);
   try {

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- App-Updates (APK) werden im Cache abgelegt und von hier an den Paketinstaller gegeben -->
+    <cache-path name="updates" path="." />
+    <files-path name="files" path="." />
+</paths>

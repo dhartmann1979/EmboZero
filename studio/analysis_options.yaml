@@ -7,3 +7,4 @@ analyzer:
     - macos/**
     - linux/**
     - lib/proto/**
+    - android/**

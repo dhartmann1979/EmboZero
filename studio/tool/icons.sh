@@ -4,6 +4,7 @@
 #     MATE, LXQt und Fenstermanager wie i3/sway (über das Fenstersymbol des Programms)
 #   – Windows: windows/runner/resources/app_icon.ico (16–256 px)
 #   – macOS: macos/Runner/Assets.xcassets/AppIcon.appiconset (16–1024 px)
+#   – Android: android/app/src/main/res/mipmap-*/ic_launcher.png
 # Benötigt rsvg-convert (librsvg2-bin) und Python 3 mit Pillow; optipng optional.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -32,6 +33,11 @@ for s in 16 32 64 128 256 512 1024; do
   rsvg-convert -w $s -h $s "$(src_for $s)" -o "$MAC/app_icon_$s.png"
 done
 
+# Android (Launcher-Symbole)
+for d in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
+  rsvg-convert -w ${d#*:} -h ${d#*:} "$SRC" -o "android/app/src/main/res/mipmap-${d%%:*}/ic_launcher.png"
+done
+
 # Windows (.ico mit mehreren Größen)
 TMP=$(mktemp -d)
 for s in 16 24 32 48 64 128 256; do rsvg-convert -w $s -h $s "$(src_for $s)" -o "$TMP/$s.png"; done
@@ -45,5 +51,5 @@ imgs[-1].save(out, format="ICO", sizes=[(s, s) for s in sizes], append_images=im
 PY
 rm -rf "$TMP"
 
-command -v optipng >/dev/null && optipng -quiet -o2 $(find "$OUT" "$MAC" -name '*.png') assets/brand/studio-256.png || true
+command -v optipng >/dev/null && optipng -quiet -o2 $(find "$OUT" "$MAC" android/app/src/main/res -name '*.png') assets/brand/studio-256.png || true
 echo "Symbole erzeugt: $(find "$OUT" -type f | wc -l) Linux-Dateien, macOS-Iconset, Windows-ICO"

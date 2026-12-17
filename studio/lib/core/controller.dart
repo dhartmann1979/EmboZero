@@ -10,7 +10,9 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../content/sd_content.dart';
 import '../device/channel.dart';
+import '../device/android_usb.dart';
 import '../device/device.dart';
+import '../device/network.dart';
 import '../device/ports.dart';
 import '../device/rpc.dart';
 import '../firmware/esp_flasher.dart';
@@ -88,12 +90,25 @@ class AppController extends ChangeNotifier {
     effects: settings.effects,
   );
 
+  /// Android: erst nach App-Updates sehen und ggf. installieren, dann mit dem T-Embed verbinden.
+  /// Solange true, verbindet sich die App nicht automatisch.
+  bool startupGate = Platform.isAndroid;
+  /// Art der aktuellen Verbindung: USB, WLAN oder Bluetooth.
+  String connection = '';
+  String startupStep = '';
+
   Future<void> init() async {
     await settings.load();
     await _openLog();
+    if (Platform.isAndroid) {
+      await AndroidUsb.init();
+      AndroidUsb.changes.stream.listen((_) => _tick());
+      unawaited(_startupCheck());
+    } else {
+      unawaited(loadReleases());
+    }
     _poll = Timer.periodic(const Duration(seconds: 2), (_) => _tick());
     Future<void>.delayed(const Duration(milliseconds: 300), _tick);
-    unawaited(loadReleases());
     // Läuft die App lange, alle 6 Stunden nach neuen Releases sehen (GitHub erlaubt 60 Abfragen/Stunde).
     _releaseTimer = Timer.periodic(const Duration(hours: 6), (_) {
       if (job == null) unawaited(loadReleases(keepSelection: true));
@@ -226,23 +241,100 @@ class AppController extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> _startupCheck() async {
+    startupStep = 'Suche nach App-Updates …';
+    notifyListeners();
+    try {
+      await loadReleases().timeout(const Duration(seconds: 20));
+      await checkAppUpdate().timeout(const Duration(seconds: 20));
+    } catch (e) {
+      info('Update-Prüfung beim Start: $e');
+    }
+    if (appUpdate == null) {
+      leaveStartupGate();
+    } else {
+      startupStep = '$appName ${appUpdate!.version} ist verfügbar.';
+      notifyListeners();
+    }
+  }
+
+  /// Ohne (weiteres) Update weiter zum Verbinden.
+  void leaveStartupGate() {
+    startupGate = false;
+    startupStep = '';
+    notifyListeners();
+    _tick();
+  }
+
   // ── Verbindung ────────────────────────────────────────────────────
   void _tick() {
+    if (startupGate) return;
     _streamWatchdog();
     if (flashModeHold && job == null && findConsole() == null) flashModeHold = false; // abgesteckt
     if (device != null || connecting || holdConnection || flashModeHold || !settings.autoconnect) return;
-    if (settings.manualPort.isNotEmpty || findPorts().isNotEmpty) connect(quiet: true);
+    if (settings.manualPort.isNotEmpty || findPorts().isNotEmpty) {
+      connect(quiet: true);
+    } else if (settings.lastWireless.startsWith('wifi:') &&
+        DateTime.now().difference(_lastWirelessTry) > const Duration(seconds: 30)) {
+      // Kein USB-Gerät: das zuletzt gekoppelte T-Embed im WLAN versuchen (ohne neue Kopplung).
+      _lastWirelessTry = DateTime.now();
+      final host = settings.lastWireless.substring(5, settings.lastWireless.lastIndexOf(':'));
+      if (settings.wifiKeys.containsKey(host)) connect(quiet: true, target: settings.lastWireless);
+    }
   }
 
-  Future<void> connect({bool quiet = false}) async {
+  /// Code der laufenden WLAN-Kopplung (wird auch am Gerät angezeigt), sonst leer.
+  String pairCode = '';
+  DateTime _lastWirelessTry = DateTime(2000);
+
+  /// Verbindung über WLAN oder Bluetooth (wifi:host:port, ble:id) – auch aus der Gerätesuche.
+  Future<void> connectWireless(String target, {bool quiet = false}) => connect(quiet: quiet, target: target);
+
+  Future<RpcClient> _openWireless(String target) async {
+    if (target.startsWith('ble:')) return openRpc(target);
+    final host = target.substring(5, target.lastIndexOf(':'));
+    Future<RpcClient> attempt(String? key) async {
+      final (ch, newKey) = await openNetwork(
+        target,
+        key: key,
+        appName: '$appName (${Platform.operatingSystem})',
+        onCode: (c) {
+          pairCode = c;
+          connectStatus = 'Am T-Embed „Ja“ drücken – Code $c';
+          notifyListeners();
+        },
+      );
+      pairCode = '';
+      if (newKey != null) {
+        settings.wifiKeys[host] = newKey;
+        await settings.save();
+        info('WLAN-Kopplung mit $host gespeichert.');
+      }
+      return RpcClient(ch);
+    }
+
+    try {
+      return await attempt(settings.wifiKeys[host]);
+    } on PairingRequired {
+      settings.wifiKeys.remove(host); // Gerät kennt den Schlüssel nicht mehr → neu koppeln
+      return attempt(null);
+    } finally {
+      pairCode = '';
+    }
+  }
+
+  Future<void> connect({bool quiet = false, String? target}) async {
     if (device != null || connecting) return;
     connecting = true;
     connectStatus = 'Suche Gerät …';
     notifyListeners();
     RpcClient? rpc;
+    final wireless = target != null && (target.startsWith('wifi:') || target.startsWith('ble:'));
     try {
-      rpc = settings.manualPort.isNotEmpty
-          ? await openRpc(settings.manualPort)
+      rpc = wireless
+          ? await _openWireless(target)
+          : (target ?? settings.manualPort).isNotEmpty
+          ? await openRpc(target ?? settings.manualPort)
           : await connectDevice(
               wake: settings.wake,
               status: (s) {
@@ -256,6 +348,11 @@ class AppController extends ChangeNotifier {
       device = dev;
       rpc = null; // gehört jetzt dem Gerät
       connectStatus = '';
+      connection = wireless ? (target.startsWith('ble:') ? 'Bluetooth' : 'WLAN') : 'USB';
+      if (wireless && settings.lastWireless != target) {
+        settings.lastWireless = target;
+        unawaited(settings.save());
+      }
       info('Verbunden: Firmware ${dev.firmwareVersion} (${dev.board})');
       if (dev.lastCrash.isNotEmpty) {
         say('Das Gerät ist vor dem letzten Start abgestürzt (${dev.resetReason}): ${dev.lastCrash}', error: true);
@@ -263,7 +360,9 @@ class AppController extends ChangeNotifier {
         info('Letzter Neustart des Geräts: ${dev.resetReason}');
       }
       // Live-Bild zuerst: die Aufträge laufen nacheinander, und die App-Liste kann bei vielen Apps dauern.
-      if (settings.autostream) unawaited(startStream());
+      // Über Bluetooth reicht die Bandbreite nicht für das Live-Bild und den SD-Abgleich.
+      final ble = connection == 'Bluetooth';
+      if (settings.autostream && !ble) unawaited(startStream());
       unawaited(refreshStatus());
       unawaited(refreshInstalled());
       final r = release;
@@ -276,7 +375,7 @@ class AppController extends ChangeNotifier {
         );
       }
       unawaited(refreshCardVersion());
-      unawaited(autoSync());
+      if (!ble) unawaited(autoSync());
     } catch (e) {
       // Halb aufgebaute Verbindung schließen. Sonst blieb der Port offen, der nächste Versuch öffnete ihn
       // ein zweites Mal und beide Leser teilten sich die Bytes – danach kam weder Antwort noch Bild an.
@@ -557,6 +656,7 @@ class AppController extends ChangeNotifier {
   Future<void> installAppUpdate() async {
     final u = appUpdate;
     if (u == null) return;
+    if (Platform.isAndroid) return _installAndroidUpdate(u);
     final target = installTarget();
     if (!canWrite(p.dirname(target)) || !canWrite(target)) {
       say(
@@ -587,6 +687,23 @@ class AppController extends ChangeNotifier {
     await Future<void>.delayed(const Duration(milliseconds: 300));
     markCleanExit();
     exit(0);
+  }
+
+  Future<void> _installAndroidUpdate(AppUpdate u) async {
+    if (!await AndroidUsb.canInstallApks()) {
+      say('Bitte „Apps aus dieser Quelle installieren“ für $appName erlauben und dann erneut tippen.');
+      await AndroidUsb.openInstallSettings();
+      return;
+    }
+    await run('$appName ${u.version}', (j) async {
+      final data = await fetch(u.asset, j, from: u.release); // prüft die SHA-256 aus dem Release
+      final dir = await Directory(p.join((await getTemporaryDirectory()).path, 'updates')).create(recursive: true);
+      final apk = File(p.join(dir.path, u.asset));
+      await apk.writeAsBytes(data, flush: true);
+      status(j, 'Starte Installation …');
+      await AndroidUsb.installApk(apk.path);
+      return true;
+    });
   }
 
   /// [md5]: Prüfsummen vom Gerät rechnen lassen (genau, aber bei vielen Apps langsam). Ohne wird über die

@@ -25,6 +25,7 @@ String? studioAssetName([String? os]) => switch (os ?? Platform.operatingSystem)
   'linux' => 'T-Embed-Flipper-Zero-Studio-linux-x86_64.tar.gz',
   'windows' => 'T-Embed-Flipper-Zero-Studio-windows-x86_64.zip',
   'macos' => 'T-Embed-Flipper-Zero-Studio-macos.zip',
+  'android' => 'T-Embed-Flipper-Zero-Studio-android.apk',
   _ => null,
 };
 

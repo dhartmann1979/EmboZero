@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- T-Embed: Konsole/Flashen (ESP32-S3 USB-Serial-JTAG), ROM über USB-OTG, RPC-Bridge (TinyUSB-CDC) -->
+<resources>
+    <usb-device vendor-id="12346" product-id="4097" />
+    <usb-device vendor-id="12346" product-id="2" />
+    <usb-device vendor-id="1155" product-id="22336" />
+</resources>

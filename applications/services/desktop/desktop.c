@@ -21,6 +21,7 @@
 #include "helpers/mesh_service.h"
 #include "helpers/mesh_capture.h"
 #include "helpers/qflipper_bridge.h"
+#include "helpers/wifi_rpc_server.h"
 #include <furi_hal_usb_tinyusb_composite.h>
 #include "helpers/qflipper_usj_cmd.h"
 #include <fw_ota/fw_ota.h>
@@ -934,6 +935,9 @@ int32_t desktop_srv(void* p) {
     if(!desktop->idle) {
         furi_timer_start(desktop->qflipper_usj_timer, furi_ms_to_ticks(QFLIPPER_USJ_POLL_MS));
     }
+
+    /* T-Embed Flipper Zero Studio per WLAN (Kopplung + mDNS), siehe helpers/wifi_rpc_server.h */
+    wifi_rpc_server_start();
 
     view_dispatcher_run(desktop->view_dispatcher);
 

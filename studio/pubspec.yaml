@@ -13,10 +13,12 @@ dependencies:
   fixnum: ^1.1.1
   flutter:
     sdk: flutter
+  flutter_blue_plus: ^2.3.17
   flutter_libserialport: ^0.6.0
   flutter_svg: ^2.5.1
   http: ^1.6.0
   material_ui: ^1.12.0
+  multicast_dns: ^0.3.3+1
   path: ^1.9.1
   path_provider: ^2.1.6
   protobuf: ^6.1.0

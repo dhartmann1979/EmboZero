@@ -1,10 +1,13 @@
-// Byte-Kanal zum Gerät: USB-Seriell (libserialport) oder TCP (Emulator, socket://host:port).
+// Byte-Kanal zum Gerät: USB-Seriell (libserialport, unter Android usb:<Gerät>) oder TCP (socket://host:port).
 
 import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_libserialport/flutter_libserialport.dart';
+
+import 'android_usb.dart';
+import 'ble.dart';
 
 abstract class ByteChannel {
   String get name;
@@ -23,6 +26,8 @@ abstract class ByteChannel {
       s.setOption(SocketOption.tcpNoDelay, true);
       return TcpChannel(target, s);
     }
+    if (target.startsWith('ble:')) return BleChannel.open(target);
+    if (target.startsWith('usb:')) return AndroidUsbChannel.open(target, baud: baud, dtr: dtr, rts: rts);
     return SerialChannel.open(target, baud: baud, dtr: dtr, rts: rts);
   }
 }

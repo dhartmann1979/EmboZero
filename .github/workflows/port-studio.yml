@@ -93,3 +93,28 @@ jobs:
         run: flutter analyze
       - run: flutter test
       - run: flutter build ${{ matrix.platform }} --release
+
+  # Android-Build prüfen (Debug-Signatur; das Release signiert mit dem festen Schlüssel aus den Secrets)
+  android:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: studio
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter build apk --debug
+      - uses: actions/upload-artifact@v7
+        with:
+          name: studio-android-debug
+          path: studio/build/app/outputs/flutter-apk/app-debug.apk
+          retention-days: 7
