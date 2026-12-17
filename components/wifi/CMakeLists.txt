@@ -10,6 +10,7 @@ idf_component_register(
         "wifi_settings.c"
         "wifi_service.c"
         "wifi_update_check.c"
+        "embo_calendar_sync.c"
         "wifite/core.c"
         "wifite/pixie.c"
         "wifite/radio.c"

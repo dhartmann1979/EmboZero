@@ -3,6 +3,7 @@
 #include "wlan_hal.h"
 #include "wlan_passwords.h"
 #include "wifi_update_check.h"
+#include "embo_calendar_sync.h"
 
 #include <furi.h>
 #include <api_lock.h>
@@ -101,6 +102,8 @@ static void wifi_icon_timer_cb(void* context) {
     }
     /* Einmal pro Start nach neuer Firmware sehen (startet einen eigenen Task). */
     wifi_update_check_poll(connected);
+    /* Embo-Kalender (Feiertage, eigener ICS-Kalender) einmal am Tag abgleichen. */
+    embo_calendar_sync_poll(connected);
 }
 
 /* ---- interne Helfer (laufen alle im Service-Task) ---- */

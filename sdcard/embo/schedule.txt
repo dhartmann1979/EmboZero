@@ -1,0 +1,8 @@
+# Embo: wann welche Animation läuft (siehe docs/EMBO.md)
+# Zeile: Ordnername: Tags
+# Animationen ohne Eintrag laufen immer. Mit Eintrag nur, solange einer der Tags gilt,
+# dann aber häufiger (Tageszeit/Jahreszeit ×3, Anlass ×12).
+# Tags: morning day evening night | spring summer autumn winter | weekend |
+#       advent nikolaus christmas silvester newyear valentine carnival easter halloween holiday birthday
+L1_Embo_Sleep_320x170: night
+L3_Embo_Satellite_320x170: evening, night

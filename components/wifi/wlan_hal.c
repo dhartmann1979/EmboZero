@@ -8,6 +8,7 @@
 #include <esp_netif.h>
 #include <esp_event.h>
 #include <esp_sntp.h>
+#include <furi_hal_rtc.h>
 #include <esp_log.h>
 #include <esp_heap_caps.h>
 #include <freertos/FreeRTOS.h>
@@ -131,6 +132,14 @@ typedef struct {
 } WlanCmd;
 
 static bool s_sntp_started = false;
+
+/* SNTP set the system clock to real UTC; a manually set time (kept as an
+ * offset in furi_hal_rtc) must not be added on top of it any more. */
+static void wlan_sntp_synced(struct timeval* tv) {
+    (void)tv;
+    furi_hal_rtc_clear_time_offset();
+    ESP_LOGI(TAG, "SNTP time sync done");
+}
 static bool s_started = false;
 // SoftAP interface currently up (raw management-frame TX). Default off: normal
 // station use never exposes an AP. Written only by the worker thread.
@@ -320,6 +329,7 @@ static void wlan_event_handler(void* arg, esp_event_base_t event_base, int32_t e
         // fine for these uses. Harmless if the network has no internet (the
         // SMB code also falls back to the server-supplied timestamp).
         if(!s_sntp_started) {
+            esp_sntp_set_time_sync_notification_cb(wlan_sntp_synced);
             esp_sntp_setoperatingmode(ESP_SNTP_OPMODE_POLL);
             esp_sntp_setservername(0, "pool.ntp.org");
             esp_sntp_init();

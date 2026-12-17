@@ -320,6 +320,10 @@ void furi_hal_rtc_set_datetime(DateTime* datetime) {
     }
 }
 
+void furi_hal_rtc_clear_time_offset(void) {
+    furi_hal_rtc.time_offset = 0;
+}
+
 uint32_t furi_hal_rtc_get_timestamp(void) {
     return (uint32_t)furi_hal_rtc_now();
 }

@@ -102,6 +102,10 @@ void furi_hal_rtc_set_heap_track_mode(FuriHalRtcHeapTrackMode mode);
 
 void furi_hal_rtc_get_datetime(DateTime* datetime);
 void furi_hal_rtc_set_datetime(DateTime* datetime);
+
+/** The system clock was just set from the network (SNTP): drop the offset of a
+ *  manually set time, it would now be counted twice. */
+void furi_hal_rtc_clear_time_offset(void);
 uint32_t furi_hal_rtc_get_timestamp(void);
 
 FuriHalRtcLocaleTimeFormat furi_hal_rtc_get_locale_timeformat(void);

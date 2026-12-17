@@ -11,6 +11,7 @@
 #include "views/bubble_animation_view.h"
 #include "animation_storage.h"
 #include "animation_manager.h"
+#include "embo_calendar.h"
 
 #define TAG "AnimationManager"
 
@@ -535,6 +536,59 @@ static bool animation_manager_is_valid_idle_animation(
     return result;
 }
 
+/* /ext/embo/schedule.txt: "AnimationName: tag, tag" per line. Animations
+ * listed there play only while one of their tags is active (time of day,
+ * season, holidays, birthdays; see embo_calendar.h). */
+#define EMBO_SCHEDULE_MAX 96
+typedef struct {
+    char name[48];
+    uint32_t tags;
+} EmboScheduleEntry;
+
+static size_t embo_schedule_load(EmboScheduleEntry* out, size_t max) {
+    size_t n = 0;
+    Storage* storage = furi_record_open(RECORD_STORAGE);
+    File* f = storage_file_alloc(storage);
+    if(storage_file_open(f, EMBO_SCHEDULE_FILE, FSAM_READ, FSOM_OPEN_EXISTING)) {
+        char line[128];
+        size_t len = 0;
+        char c;
+        bool eof = false;
+        while(!eof && n < max) {
+            len = 0;
+            eof = true;
+            while(storage_file_read(f, &c, 1) == 1) {
+                eof = false;
+                if(c == '\n') break;
+                if(c != '\r' && len < sizeof(line) - 1) line[len++] = c;
+            }
+            line[len] = '\0';
+            char* colon = strchr(line, ':');
+            if(line[0] == '#' || !colon) continue;
+            *colon = '\0';
+            char* name = line;
+            while(*name == ' ') name++;
+            size_t nl = strlen(name);
+            while(nl && name[nl - 1] == ' ') name[--nl] = '\0';
+            if(!nl) continue;
+            strlcpy(out[n].name, name, sizeof(out[n].name));
+            out[n].tags = embo_calendar_parse_tags(colon + 1);
+            if(out[n].tags) n++;
+        }
+    }
+    storage_file_close(f);
+    storage_file_free(f);
+    furi_record_close(RECORD_STORAGE);
+    return n;
+}
+
+static uint32_t embo_schedule_tags(const EmboScheduleEntry* s, size_t n, const char* name) {
+    for(size_t i = 0; i < n; i++) {
+        if(strcmp(s[i].name, name) == 0) return s[i].tags;
+    }
+    return 0;
+}
+
 static StorageAnimation*
     animation_manager_select_idle_animation(AnimationManager* animation_manager) {
     if(animation_manager->dummy_mode) {
@@ -549,15 +603,33 @@ static StorageAnimation*
     furi_record_close(RECORD_DOLPHIN);
     uint32_t whole_weight = 0;
 
+    /* Embo: weigh every animation by today's calendar (time of day, season,
+     * holidays). The weights live next to the list because the manifest data
+     * of built-in animations is read-only. */
+    EmboCalendarNow today;
+    embo_calendar_get(&today);
+    EmboScheduleEntry* schedule = malloc(sizeof(EmboScheduleEntry) * EMBO_SCHEDULE_MAX);
+    const size_t schedule_n = schedule ? embo_schedule_load(schedule, EMBO_SCHEDULE_MAX) : 0;
+    const size_t list_size = StorageAnimationList_size(animation_list);
+    uint32_t* weights = malloc(sizeof(uint32_t) * (list_size ? list_size : 1));
+    size_t wi = 0;
+
     StorageAnimationList_it_t it;
     for(StorageAnimationList_it(it, animation_list); !StorageAnimationList_end_p(it);) {
         StorageAnimation* storage_animation = *StorageAnimationList_ref(it);
         const StorageAnimationManifestInfo* manifest_info =
             animation_storage_get_meta(storage_animation);
         bool valid = animation_manager_is_valid_idle_animation(manifest_info, &stats);
+        uint32_t w = manifest_info->weight;
+        if(valid) {
+            w = embo_calendar_weight(
+                w, embo_schedule_tags(schedule, schedule_n, manifest_info->name), &today);
+            if(w == 0) valid = false;
+        }
 
         if(valid) {
-            whole_weight += manifest_info->weight;
+            whole_weight += w;
+            weights[wi++] = w;
             StorageAnimationList_next(it);
         } else {
             animation_storage_free_storage_animation(&storage_animation);
@@ -566,7 +638,9 @@ static StorageAnimation*
         }
     }
 
+    free(schedule);
     if(whole_weight == 0) {
+        free(weights);
         FURI_LOG_W(TAG, "No weighted idle animations available; using built-in animation");
         for
             M_EACH(item, animation_list, StorageAnimationList_t) {
@@ -582,14 +656,16 @@ static StorageAnimation*
     uint32_t weight = 0;
 
     StorageAnimation* selected = NULL;
+    wi = 0;
     for
         M_EACH(item, animation_list, StorageAnimationList_t) {
             if(lucky_number < weight) {
                 break;
             }
-            weight += animation_storage_get_meta(*item)->weight;
+            weight += weights[wi++];
             selected = *item;
         }
+    free(weights);
 
     for
         M_EACH(item, animation_list, StorageAnimationList_t) {

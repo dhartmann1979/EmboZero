@@ -1,4 +1,5 @@
 #include "desktop_i.h"
+#include "animations/embo_calendar.h"
 
 #include <string.h>
 #include <esp_heap_caps.h>
@@ -868,6 +869,10 @@ int32_t desktop_srv(void* p) {
         furi_thread_suspend(furi_thread_get_current_id());
         return 0;
     }
+
+    /* Local time for the clock and the Embo calendar (default Europe/Berlin,
+     * "Timezone:" in /ext/embo/calendar.txt). SNTP delivers UTC. */
+    embo_calendar_apply_timezone();
 
     Desktop* desktop = desktop_alloc();
 
