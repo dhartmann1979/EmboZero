@@ -75,11 +75,12 @@ static DialogMessageButton compliance_screen(DialogsApp* dialogs, DialogMessage*
 static DialogMessageButton unleashed_info_screen(DialogsApp* dialogs, DialogMessage* message) {
     DialogMessageButton result;
 
-    const char* screen_header = "Unleashed Firmware\n";
+    const char* screen_header = "Embo Firmware\n";
 
-    const char* screen_text = "Is for experimental purposes\nonly "
-                              "and is not meant for any\nillegal use! "
-                              "We do not condone\nany illegal activity.";
+    const char* screen_text = "by Tafkardarso\n"
+                              "For the LilyGo T-Embed CC1101.\n"
+                              "For experimental use only,\n"
+                              "not for any illegal activity.";
 
     dialog_message_set_header(message, screen_header, 0, 0, AlignLeft, AlignTop);
     dialog_message_set_text(message, screen_text, 0, 11, AlignLeft, AlignTop);
@@ -94,8 +95,8 @@ static DialogMessageButton unleashed_info_screen2(DialogsApp* dialogs, DialogMes
     DialogMessageButton result;
 
     const char* screen_text =
-        "This firmware is free and\ndistributed under\nthe OpenSource license.\n"
-        "If you paid any money for it\n- you got scammed.";
+        "Based on Flipper Zero,\nUnleashed and the ESP32\nport by Sor3nt. Free and\n"
+        "Open Source: if you paid\nfor it, you got scammed.";
 
     dialog_message_set_text(message, screen_text, 0, 0, AlignLeft, AlignTop);
     result = dialog_message_show(dialogs, message);
@@ -107,9 +108,10 @@ static DialogMessageButton unleashed_info_screen2(DialogsApp* dialogs, DialogMes
 static DialogMessageButton unleashed_info_screen3(DialogsApp* dialogs, DialogMessage* message) {
     DialogMessageButton result;
 
-    const char* screen_text = "Community apps included in\nall builds except `c` build\n"
-                              "For updates and more visit:\n"
-                              "github.com/DarkFlippers";
+    const char* screen_text = "Mascot: Embo the raccoon\n"
+                              "Updates, manual and docs:\n"
+                              "github.com/dhartmann1979/\n"
+                              "FlipperZeroESP32Port";
 
     dialog_message_set_text(message, screen_text, 0, 0, AlignLeft, AlignTop);
     result = dialog_message_show(dialogs, message);
