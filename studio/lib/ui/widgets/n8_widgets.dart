@@ -17,7 +17,7 @@ class N8Background extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = N8Scope.of(context);
     final p = l.preset;
-    final a = l.light ? 0.30 : 0.35;
+    final a = l.light ? 0.22 : 0.26;
     return Container(
       decoration: BoxDecoration(
         gradient: LinearGradient(
@@ -101,13 +101,25 @@ class Glass extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = N8Scope.of(context);
+    // Standard-Karte im Gehäuse-Look des T-Embed: gebürstetes, dunkles Metall statt Milchglas.
+    final metal = gradient == null && color == null;
     final box = Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: gradient == null ? (color ?? l.glassBg) : null,
-        gradient: gradient,
+        color: gradient == null && !metal ? color : null,
+        gradient:
+            gradient ??
+            (metal
+                ? LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: l.light
+                        ? [Colors.white.withValues(alpha: .86), Colors.white.withValues(alpha: .70)]
+                        : [l.surface(.085).withValues(alpha: .96), l.surface(.04).withValues(alpha: .96)],
+                  )
+                : null),
         borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: borderColor ?? l.glassBorder),
+        border: Border.all(color: borderColor ?? (metal && !l.light ? l.surface(.16) : l.glassBorder)),
         boxShadow:
             glow ??
             [
@@ -129,7 +141,7 @@ class Glass extends StatelessWidget {
       ),
       child: child,
     );
-    if (!blur || !l.effects || MediaQuery.sizeOf(context).shortestSide < 360) return box;
+    if (metal || !blur || !l.effects || MediaQuery.sizeOf(context).shortestSide < 360) return box;
     return ClipRRect(
       borderRadius: BorderRadius.circular(radius),
       child: BackdropFilter(filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22), child: box),

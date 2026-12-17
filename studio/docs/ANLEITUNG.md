@@ -14,6 +14,7 @@ die Datei für das eigene System laden:
 |---|---|---|
 | Windows | `T-Embed-Flipper-Zero-Studio-windows-x86_64.zip` | entpacken, `port_studio.exe` |
 | macOS | `T-Embed-Flipper-Zero-Studio-macos.zip` | entpacken, nach *Programme* ziehen, beim ersten Mal Rechtsklick → *Öffnen* |
+| Android | `T-Embed-Flipper-Zero-Studio-android.apk` | öffnen und installieren (Quelle einmal erlauben); T-Embed per USB-C, WLAN oder Bluetooth |
 | Linux | `T-Embed-Flipper-Zero-Studio-linux-x86_64.tar.gz` | entpacken, `sudo ./install.sh`, dann „T-Embed Flipper Zero Studio“ im Startmenü |
 
 Unter Linux richtet `sudo ./install.sh` auch die USB-Rechte ein. Ohne sudo: `./install.sh` und einmal

@@ -47,12 +47,35 @@ class LcdPainter extends CustomPainter {
 class LcdView extends StatelessWidget {
   final ValueListenable<Uint8List?> frame;
   final String? placeholder;
-  const LcdView({super.key, required this.frame, this.placeholder});
+  /// Ohne eigenen Rahmen (z. B. im gezeichneten Gehäuse).
+  final bool bare;
+  const LcdView({super.key, required this.frame, this.placeholder, this.bare = false});
 
   @override
   Widget build(BuildContext context) {
     final l = N8Scope.of(context);
     final bg = l.accent;
+    final lcd = AspectRatio(
+      aspectRatio: 2,
+      child: ValueListenableBuilder<Uint8List?>(
+        valueListenable: frame,
+        builder: (_, f, _) => Stack(
+          fit: StackFit.expand,
+          children: [
+            CustomPaint(painter: LcdPainter(f, bg, lcdOn)),
+            if (f == null && placeholder != null)
+              Center(
+                child: Text(
+                  placeholder!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: lcdOn, fontFamily: n8Mono, fontWeight: FontWeight.w700, fontSize: 14),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (bare) return lcd;
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(

@@ -1,32 +1,64 @@
 # Handbuch T-Embed Flipper Zero Studio
 
-![T-Embed Flipper Zero](../../docs/brand/banner-1280.png)
+![T-Embed Flipper Zero Studio](../../docs/brand/studio/banner-1280.png)
 
-T-Embed Flipper Zero Studio verwaltet den Flipper-Zero-ESP32-Port auf dem LilyGo T-Embed CC1101 über USB: Firmware, SD-Karte,
-Apps und Dateien, dazu ein Live-Bild des Displays. Für den schnellen Einstieg siehe [Schnellstart](ANLEITUNG.md).
+T-Embed Flipper Zero Studio verwaltet den Flipper-Zero-ESP32-Port auf dem LilyGo T-Embed CC1101 über USB, WLAN oder Bluetooth:
+Firmware, SD-Karte, Apps und Dateien, dazu ein Live-Bild des Displays. Es gibt die App für Windows, macOS, Linux und Android. Für den schnellen Einstieg siehe [Schnellstart](ANLEITUNG.md).
 
-**Inhalt:** [Oberfläche](#oberfläche) · [Gerät](#gerät) · [Dateien](#dateien) · [Apps](#apps) ·
+**Inhalt:** [Oberfläche](#oberfläche) · [Verbinden](#verbinden-usb-wlan-bluetooth) · [Android](#android) · [Gerät](#gerät) · [Dateien](#dateien) · [Apps](#apps) ·
 [SD-Karte](#sd-karte) · [Firmware](#firmware) · [Einstellungen](#einstellungen) ·
 [Automatische Updates](#automatische-updates) · [Releases](#releases-veröffentlichen) · [Fehlerhilfe](#fehlerhilfe)
 
 ## Oberfläche
 
-- **Kopfzeile:** Logo, Menü der sechs Seiten, rechts *Verbinden* bzw. *Trennen*. Rote Zahlen am Menü zeigen
-  verfügbare App-Updates und eine neuere Firmware.
-- **Statusleiste** darunter: Verbindung, Firmware, Board, freier SD-Speicher, Akku; rechts das gewählte Release und der
-  laufende Auftrag mit Prozent.
-- **Update-Hinweis** unter der Statusleiste: erscheint, wenn es eine neue Version der App (*Jetzt aktualisieren*,
-  *Später*) oder eine neuere Firmware für das verbundene Gerät gibt (*Zur Firmware*).
-- **Auftragsleiste** unten: erscheint bei längeren Aufgaben (Upload, Abgleich, Flashen) mit Fortschritt und
+Die App ist dem T-Embed nachempfunden: dunkles Gehäuse, oranges Display und der LED-Ring des Drehrads als Anzeige
+für Akku, SD-Karte und Fortschritt.
+
+- **Seitenleiste** (breite Fenster): Logo, die sieben Seiten, unten der Verbindungszustand mit *Verbinden* bzw.
+  *Trennen*. Zahlen an den Seiten zeigen verfügbare App-Updates und eine neuere Firmware.
+- **Untere Leiste** (schmale Fenster und Android): dieselben Seiten; *Verbinden/Trennen* sitzt oben rechts.
+- **Statuszeile** oben: Seitentitel, Firmware, Board, freier SD-Speicher, Akku, das gewählte Release und der
+  laufende Auftrag.
+- **Update-Hinweis:** erscheint, wenn es eine neue Version der App (*Jetzt aktualisieren*, *Später*) oder eine
+  neuere Firmware für das verbundene Gerät gibt (*Zur Firmware*).
+- **Auftragsleiste** unten mit LED-Ring: bei längeren Aufgaben (Upload, Abgleich, Flashen) mit Fortschritt und
   *Abbrechen*. Aufträge laufen nacheinander – der T-Embed kann immer nur eine Sache zur Zeit.
+
+## Verbinden: USB, WLAN, Bluetooth
+
+*Verbinden* öffnet die Auswahl:
+
+- **USB:** Kabel anstecken – die App findet den T-Embed von selbst, weckt die Flipper-Schnittstelle und verbindet
+  sich (auch automatisch beim Anstecken).
+- **WLAN:** Der T-Embed meldet sich im WLAN als „T-Embed …“ (mDNS-Dienst `_tembed-rpc._tcp`, Port 6574). Die App
+  listet alle Geräte im selben Netz. Beim ersten Mal wird **gekoppelt**: Die App zeigt einen 6-stelligen Code, der
+  T-Embed zeigt *App koppeln?* mit demselben Code – dort *Ja* drücken. Danach verbindet sich die App ohne Rückfrage
+  und versucht es von selbst wieder, wenn kein USB-Gerät steckt. Ohne Kopplung kommt niemand im Netz an das Gerät.
+  Abschalten am Gerät: Datei `/ext/.no_wifi_rpc` anlegen.
+- **Bluetooth:** Lupe antippen, Gerät wählen. Genutzt wird der Flipper-kompatible Bluetooth-Dienst der Firmware
+  (Android, Linux, macOS). Bluetooth und WLAN schließen sich am T-Embed aus. Über Bluetooth reicht die Bandbreite
+  nicht für Live-Bild und SD-Abgleich, beides bleibt dort aus.
+
+## Android
+
+![Android](screenshots/android-geraet.png)
+
+- **Installieren:** `T-Embed-Flipper-Zero-Studio-android.apk` aus dem Release laden und öffnen (einmalig
+  „Apps aus dieser Quelle installieren“ erlauben).
+- **Update vor dem Verbinden:** Beim Start sieht die App zuerst nach einer neuen Version und installiert sie auf
+  Wunsch (*Jetzt installieren*), erst danach verbindet sie sich mit dem T-Embed. *Später* überspringt das.
+- **USB-C (OTG):** T-Embed per USB-C-Kabel anstecken und den USB-Zugriff erlauben. Die App spricht den T-Embed direkt
+  an (auch Flashen und Reset in den Flash-Modus funktionieren). Alternativ WLAN oder Bluetooth.
 
 ## Gerät
 
 ![Gerät](screenshots/geraet.png)
 
-- **Bildschirm:** Live-Bild des 128×64-Displays (Schalter *Live*). Bedienen mit dem Steuerkreuz, *Zurück* und
-  *Lang Zurück*, oder mit der Tastatur: Pfeile, Enter/Leertaste = OK, Esc/Rücktaste = Zurück, mit gehaltener
-  Umschalttaste = langer Druck. Ein langer Klick auf einen Knopf ist ebenfalls ein langer Druck.
+- **Live-Bild im T-Embed:** Das Display erscheint im gezeichneten Gehäuse (Schalter *Live*). Das **Drehrad** bedienst
+  du wie am Gerät: Mausrad oder Wischen = hoch/runter, Antippen = OK, lange drücken = langer Druck. Dazu *Links*,
+  *Rechts* und *Zurück* (lange drücken = langes Zurück) sowie die Tastatur: Pfeile, Enter/Leertaste = OK,
+  Esc/Rücktaste = Zurück, mit gehaltener Umschalttaste = langer Druck.
+- **Zustand:** Akku und freier SD-Speicher als LED-Ringe.
 - **Foto:** speichert das aktuelle Bild als PNG (vierfach vergrößert).
 - **Gerät:** Firmware, Board, ob OTA-Updates möglich sind, API-Version, SD-Karte, Akku. *Alle Werte* zeigt sämtliche
   Angaben des Geräts. *Uhrzeit setzen* übernimmt die Uhrzeit des Rechners, *Neustart* startet den T-Embed neu.

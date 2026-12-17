@@ -1,4 +1,4 @@
-// Gerät: Live-Bild mit Steuerkreuz, Statuswerte, Neustart und Uhrzeit.
+// Gerät: Live-Bild im gezeichneten T-Embed (Drehrad bedienbar), LED-Ring-Anzeigen, Statuswerte.
 
 import 'dart:io';
 
@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/controller.dart';
 import '../../theme/n8_theme.dart';
 import '../common.dart';
+import '../widgets/hardware.dart';
 import '../widgets/lcd_view.dart';
 import '../widgets/n8_widgets.dart';
 
@@ -62,7 +63,7 @@ class _DevicePageState extends State<DevicePage> {
     final l = N8Scope.of(context);
     final wide = MediaQuery.sizeOf(context).width > 980;
     final screen = Panel(
-      'Bildschirm',
+      'Live-Bild · Drehrad = Navigation',
       icon: Icons.monitor,
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
@@ -83,46 +84,72 @@ class _DevicePageState extends State<DevicePage> {
         onKeyEvent: _key,
         child: GestureDetector(
           onTap: _focus.requestFocus,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              LcdView(frame: c.frame, placeholder: c.streaming ? 'Warte auf Bild …' : 'Live-Bild aus'),
-              const SizedBox(height: 14),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  _Pad(c),
-                  const SizedBox(width: 26),
-                  Column(
-                    children: [
-                      N8Button('Zurück', icon: Icons.undo, onPressed: () => c.press('back')),
-                      const SizedBox(height: 8),
-                      N8Button(
-                        'Lang Zurück',
-                        icon: Icons.keyboard_return,
-                        small: true,
-                        onPressed: () => c.press('back', long: true),
-                      ),
-                      const SizedBox(height: 8),
-                      N8Button(
-                        'Foto',
-                        icon: Icons.photo_camera_outlined,
-                        small: true,
-                        onPressed: c.frame.value == null ? null : _screenshot,
-                      ),
-                    ],
+          child: LayoutBuilder(
+            builder: (context, box) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SizedBox(height: 6),
+                Center(
+                  child: TEmbedBody(
+                    width: box.maxWidth.clamp(280, 600),
+                    onKey: (k, {bool long = false}) {
+                      _focus.requestFocus();
+                      c.press(k, long: long);
+                    },
+                    screen: LcdView(
+                      frame: c.frame,
+                      bare: true,
+                      placeholder: c.streaming ? 'Warte auf Bild …' : 'Live-Bild aus',
+                    ),
                   ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Text(
-                'Tastatur: Pfeile, Enter = OK, Esc/Rück = Zurück, mit Umschalt = langer Druck',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: l.textFaint, fontSize: 11.5),
-              ),
-            ],
+                ),
+                const SizedBox(height: 16),
+                Buttons([
+                  N8Button('Links', icon: Icons.keyboard_arrow_left, small: true, onPressed: () => c.press('left')),
+                  N8Button('Rechts', icon: Icons.keyboard_arrow_right, small: true, onPressed: () => c.press('right')),
+                  GestureDetector(
+                    onLongPress: () => c.press('back', long: true),
+                    child: N8Button('Zurück', icon: Icons.undo, small: true, onPressed: () => c.press('back')),
+                  ),
+                  N8Button(
+                    'Foto',
+                    icon: Icons.photo_camera_outlined,
+                    small: true,
+                    onPressed: c.frame.value == null ? null : _screenshot,
+                  ),
+                ]),
+                const SizedBox(height: 10),
+                Text(
+                  'Mausrad oder Wischen am Drehrad = hoch/runter · Antippen = OK · lange drücken = langer Druck · '
+                  'Tastatur: Pfeile, Enter, Esc',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: l.textFaint, fontSize: 11.5),
+                ),
+              ],
+            ),
           ),
         ),
+      ),
+    );
+
+    final battery = int.tryParse(c.power['charge_level'] ?? c.power['charge.level'] ?? '');
+    final space = c.sdSpace;
+    final gauges = Panel(
+      'Zustand',
+      icon: Icons.speed,
+      child: Wrap(
+        alignment: WrapAlignment.spaceAround,
+        spacing: 16,
+        runSpacing: 12,
+        children: [
+          LedRing(size: 118, value: battery == null ? 0 : battery / 100, label: battery == null ? '–' : '$battery %', sub: 'AKKU'),
+          LedRing(
+            size: 118,
+            value: space == null || space.$1 == 0 ? 0 : 1 - space.$2 / space.$1,
+            label: space == null ? '–' : '${(space.$2 / (1 << 30)).round()} GB',
+            sub: 'SD FREI',
+          ),
+        ],
       ),
     );
 
@@ -196,7 +223,7 @@ class _DevicePageState extends State<DevicePage> {
       ),
     );
 
-    if (!wide) return PageBody(children: [screen, status]);
+    if (!wide) return PageBody(children: [screen, gauges, status]);
     return PageBody(
       children: [
         Row(
@@ -204,51 +231,13 @@ class _DevicePageState extends State<DevicePage> {
           children: [
             Expanded(flex: 6, child: screen),
             const SizedBox(width: 16),
-            Expanded(flex: 5, child: status),
+            Expanded(
+              flex: 5,
+              child: Column(children: [gauges, const SizedBox(height: 16), status]),
+            ),
           ],
         ),
       ],
-    );
-  }
-}
-
-class _Pad extends StatelessWidget {
-  final AppController c;
-  const _Pad(this.c);
-  @override
-  Widget build(BuildContext context) {
-    final l = N8Scope.of(context);
-    Widget b(String k, IconData i) => GestureDetector(
-      onLongPress: () => c.press(k, long: true),
-      child: N8Button('', icon: i, onPressed: () => c.press(k)),
-    );
-    return Container(
-      padding: const EdgeInsets.all(6),
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: l.glassBg,
-        border: Border.all(color: l.glassBorder),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          b('up', Icons.keyboard_arrow_up),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              b('left', Icons.keyboard_arrow_left),
-              const SizedBox(width: 4),
-              GestureDetector(
-                onLongPress: () => c.press('ok', long: true),
-                child: N8Button('', icon: Icons.circle, kind: N8BtnKind.primary, onPressed: () => c.press('ok')),
-              ),
-              const SizedBox(width: 4),
-              b('right', Icons.keyboard_arrow_right),
-            ],
-          ),
-          b('down', Icons.keyboard_arrow_down),
-        ],
-      ),
     );
   }
 }

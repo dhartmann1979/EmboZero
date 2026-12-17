@@ -1,4 +1,5 @@
-// Hauptfenster: Kopfzeile mit Menü und Statusleiste, Seiten, Auftragsleiste.
+// Hauptfenster im T-Embed-Look: Seitenleiste (breit) bzw. untere Leiste (schmal, Android), Statuszeile,
+// Seiten, Auftragsleiste mit LED-Ring.
 
 import 'package:material_ui/material_ui.dart';
 
@@ -7,7 +8,10 @@ import '../../firmware/releases.dart';
 import '../../theme/n8_theme.dart';
 import '../../version.dart';
 import '../common.dart';
+import '../widgets/connect_sheet.dart';
+import '../widgets/hardware.dart';
 import '../widgets/n8_widgets.dart';
+import '../widgets/startup_gate.dart';
 import 'apps_page.dart';
 import 'device_page.dart';
 import 'files_page.dart';
@@ -50,7 +54,6 @@ class _HomeShellState extends State<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
-    final l = N8Scope.of(context);
     final w = MediaQuery.sizeOf(context).width;
     final compact = w < 980;
     final d = c.device;
@@ -103,76 +106,301 @@ class _HomeShellState extends State<HomeShell> {
       _ => DevicePage(c),
     };
 
+    final banner = (c.appUpdate != null && !c.startupGate) || (fwNew && page != 'firmware' && page != 'flasher')
+        ? _UpdateBanner(
+            c,
+            fwNew: fwNew && page != 'firmware' && page != 'flasher',
+            oldFw: oldFw,
+            onFirmware: () => setState(() => page = oldFw ? 'flasher' : 'firmware'),
+          )
+        : null;
+    final content = Column(
+      children: [
+        _StatusBar(c, title: items.firstWhere((m) => m.key == page).label, compact: compact, left: strip, right: stripRight),
+        ?banner,
+        Expanded(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1280),
+              child: KeyedSubtree(key: ValueKey(page), child: body),
+            ),
+          ),
+        ),
+        if (job != null) _JobBar(c, job),
+      ],
+    );
+    void go(String k) => setState(() => page = k);
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: N8Background(
         child: SafeArea(
-          child: Column(
-            children: [
-              Padding(
-                padding: EdgeInsets.fromLTRB(compact ? 10 : 18, compact ? 8 : 14, compact ? 10 : 18, 0),
-                child: N8TopBar(
-                  compact: compact,
-                  brand: Row(
-                    mainAxisSize: MainAxisSize.min,
+          child: c.startupGate
+              ? StartupGate(c)
+              : compact
+              ? Column(
+                  children: [
+                    Expanded(child: content),
+                    _BottomNav(items: items, active: page, onSelect: go),
+                  ],
+                )
+              : Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _Sidebar(c, items: items, active: page, onSelect: go),
+                    Expanded(child: content),
+                  ],
+                ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Seitenleiste (breite Fenster): Marke, Menü, Verbindungskarte.
+class _Sidebar extends StatelessWidget {
+  final AppController c;
+  final List<N8MenuItem> items;
+  final String active;
+  final ValueChanged<String> onSelect;
+  const _Sidebar(this.c, {required this.items, required this.active, required this.onSelect});
+
+  @override
+  Widget build(BuildContext context) {
+    final l = N8Scope.of(context);
+    return Container(
+      width: 236,
+      margin: const EdgeInsets.fromLTRB(14, 14, 0, 14),
+      padding: const EdgeInsets.fromLTRB(12, 18, 12, 12),
+      decoration: brushed(l, radius: 22),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(6, 0, 6, 18),
+            child: Row(
+              children: [
+                const N8Logo(size: 42),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      N8Logo(size: compact ? 34 : 40),
-                      const SizedBox(width: 10),
-                      Flexible(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            GradientText(
-                              appName,
-                              style: TextStyle(fontSize: compact ? 16 : 18, fontWeight: FontWeight.w700),
-                              gradient: l.titleGradient,
-                            ),
-                            if (!compact)
-                              Text(
-                                'Flipper-Zero-Port für den T-Embed',
-                                style: TextStyle(color: l.textDim, fontSize: 11.5),
-                              ),
-                          ],
-                        ),
-                      ),
+                      Text('T-Embed', style: TextStyle(color: l.text, fontWeight: FontWeight.w700, fontSize: 15.5, height: 1.1)),
+                      Text('Flipper Zero Studio', style: TextStyle(color: l.accent2, fontWeight: FontWeight.w600, fontSize: 12.5)),
                     ],
                   ),
-                  menu: N8Menu(items: items, active: page, compact: compact, onSelect: (k) => setState(() => page = k)),
-                  actions: [
-                    d == null
-                        ? N8Button(
-                            c.connecting ? 'Verbinde …' : 'Verbinden',
-                            icon: Icons.usb,
-                            kind: N8BtnKind.primary,
-                            small: compact,
-                            onPressed: c.connecting ? null : () => c.connect(),
-                          )
-                        : N8Button('', icon: Icons.link_off, small: compact, onPressed: () => c.disconnect()),
-                  ],
-                  strip: strip,
-                  stripRight: stripRight,
                 ),
-              ),
-              if (c.appUpdate != null || (fwNew && page != 'firmware' && page != 'flasher'))
-                _UpdateBanner(
-                  c,
-                  fwNew: fwNew && page != 'firmware' && page != 'flasher',
-                  oldFw: oldFw,
-                  onFirmware: () => setState(() => page = oldFw ? 'flasher' : 'firmware'),
+              ],
+            ),
+          ),
+          for (final m in items) _NavTile(m, selected: m.key == active, onTap: () => onSelect(m.key)),
+          const Spacer(),
+          _ConnectionCard(c),
+        ],
+      ),
+    );
+  }
+}
+
+class _NavTile extends StatelessWidget {
+  final N8MenuItem m;
+  final bool selected;
+  final VoidCallback onTap;
+  const _NavTile(this.m, {required this.selected, required this.onTap});
+  @override
+  Widget build(BuildContext context) {
+    final l = N8Scope.of(context);
+    final fg = selected ? l.accent2 : l.textDim;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: onTap,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              gradient: selected
+                  ? LinearGradient(colors: [l.accent.withValues(alpha: .20), l.accent.withValues(alpha: .04)])
+                  : null,
+              border: selected ? Border(left: BorderSide(color: l.accent, width: 3)) : null,
+            ),
+            child: Row(
+              children: [
+                Icon(m.icon, size: 19, color: fg),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(m.label, style: TextStyle(color: selected ? l.accent2 : l.text.withValues(alpha: .82), fontWeight: FontWeight.w600, fontSize: 14)),
                 ),
-              Expanded(
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 1280),
-                    child: KeyedSubtree(key: ValueKey(page), child: body),
-                  ),
-                ),
-              ),
-              if (job != null) _JobBar(c, job),
-            ],
+                if (m.badge > 0) CountBadge(m.badge),
+              ],
+            ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Verbindungszustand unten in der Seitenleiste, mit Knopf zum Verbinden/Trennen.
+class _ConnectionCard extends StatelessWidget {
+  final AppController c;
+  const _ConnectionCard(this.c);
+  @override
+  Widget build(BuildContext context) {
+    final l = N8Scope.of(context);
+    final d = c.device;
+    final tone = d != null ? N8Colors.green : (c.connecting ? N8Colors.amber : N8Colors.grey);
+    final title = d != null ? 'Verbunden · ${c.connection}' : (c.connecting ? 'Verbinde …' : 'Nicht verbunden');
+    final sub = d != null ? 'Firmware ${d.firmwareVersion}' : (c.connectStatus.isEmpty ? 'USB, WLAN oder Bluetooth' : c.connectStatus);
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: l.light ? .04 : .25),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: l.light ? const Color(0x14000000) : l.surface(.12)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(shape: BoxShape.circle, color: tone, boxShadow: [BoxShadow(color: tone, blurRadius: 8)]),
+              ),
+              const SizedBox(width: 8),
+              Expanded(child: Text(title, style: TextStyle(color: l.text, fontWeight: FontWeight.w600, fontSize: 12.5))),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(sub, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(color: l.textDim, fontFamily: n8Mono, fontSize: 10.5)),
+          const SizedBox(height: 10),
+          d == null
+              ? N8Button(
+                  c.connecting ? 'Verbinde …' : 'Verbinden',
+                  icon: Icons.link,
+                  kind: N8BtnKind.primary,
+                  small: true,
+                  expand: true,
+                  onPressed: c.connecting ? null : () => showConnectSheet(context, c),
+                )
+              : N8Button('Trennen', icon: Icons.link_off, small: true, expand: true, onPressed: () => c.disconnect()),
+        ],
+      ),
+    );
+  }
+}
+
+/// Statusleiste oben: Seitentitel und Gerätewerte in Monoschrift (wie die Statuszeile des Geräts).
+class _StatusBar extends StatelessWidget {
+  final AppController c;
+  final String title;
+  final bool compact;
+  final List<StripItem> left, right;
+  const _StatusBar(this.c, {required this.title, required this.compact, required this.left, required this.right});
+  @override
+  Widget build(BuildContext context) {
+    final l = N8Scope.of(context);
+    Widget item(StripItem s) => Padding(
+      padding: const EdgeInsets.only(left: 16),
+      child: Text.rich(
+        TextSpan(
+          children: [
+            if (s.value != null) TextSpan(text: '${s.label} ', style: TextStyle(color: l.textDim)),
+            TextSpan(
+              text: s.value ?? s.label,
+              style: TextStyle(color: s.tone == N8Tone.plain ? l.accent2 : toneColor(s.tone), fontWeight: FontWeight.w600),
+            ),
+          ],
+        ),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(fontFamily: n8Mono, fontSize: 11.5),
+      ),
+    );
+    final d = c.device;
+    return Container(
+      height: compact ? 54 : 48,
+      margin: EdgeInsets.fromLTRB(14, compact ? 8 : 14, 14, 0),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      decoration: brushed(l, radius: 14),
+      child: Row(
+        children: [
+          if (compact) ...[const N8Logo(size: 30), const SizedBox(width: 10)],
+          Text(title, style: TextStyle(color: l.text, fontWeight: FontWeight.w700, fontSize: 15)),
+          Expanded(
+            child: ClipRect(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                reverse: true,
+                child: Row(
+                  children: [
+                    for (final s in compact ? [...left.where((s) => s.label == 'Akku'), ...right.where((s) => s.tone == N8Tone.warn)] : [...left.skip(1), ...right])
+                      item(s),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          if (compact) ...[
+            const SizedBox(width: 8),
+            d == null
+                ? N8Button('', icon: Icons.link, kind: N8BtnKind.primary, small: true, onPressed: c.connecting ? null : () => showConnectSheet(context, c))
+                : N8Button('', icon: Icons.link_off, small: true, onPressed: () => c.disconnect()),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Untere Navigationsleiste (schmale Fenster, Android).
+class _BottomNav extends StatelessWidget {
+  final List<N8MenuItem> items;
+  final String active;
+  final ValueChanged<String> onSelect;
+  const _BottomNav({required this.items, required this.active, required this.onSelect});
+  @override
+  Widget build(BuildContext context) {
+    final l = N8Scope.of(context);
+    return Container(
+      height: 66,
+      margin: const EdgeInsets.fromLTRB(10, 6, 10, 10),
+      decoration: brushed(l, radius: 22),
+      child: Row(
+        children: [
+          for (final m in items)
+            Expanded(
+              child: InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: () => onSelect(m.key),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Badge(
+                      isLabelVisible: m.badge > 0,
+                      label: Text('${m.badge}'),
+                      backgroundColor: l.accent,
+                      child: Icon(m.icon, size: 21, color: m.key == active ? l.accent2 : l.textDim),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      m.key == 'settings' ? 'Optionen' : m.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.fade,
+                      softWrap: false,
+                      style: TextStyle(color: m.key == active ? l.accent2 : l.textDim, fontSize: 10, fontWeight: FontWeight.w600),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -265,10 +493,11 @@ class _JobBar extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(18, 0, 18, 14),
       child: Glass(
-        color: l.headerBg,
-        padding: const EdgeInsets.fromLTRB(16, 10, 10, 10),
+        padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
         child: Row(
           children: [
+            LedRing(size: 44, leds: 16, value: job.progress),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
