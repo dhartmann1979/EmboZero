@@ -79,7 +79,8 @@ void nui_screen_invalidate(void) {
 }
 
 void nui_screen_background_frame(void) {
-    if(furi_hal_display_get_scale_mode() != FuriHalDisplayScaleSmooth) return;
+    const FuriHalDisplayScaleMode mode = furi_hal_display_get_scale_mode();
+    if(mode != FuriHalDisplayScaleSmooth && mode != FuriHalDisplayScaleHd) return;
     NuiTheme theme;
     NuiSurface* surface = nui_screen_begin(&theme);
     if(!surface) return;

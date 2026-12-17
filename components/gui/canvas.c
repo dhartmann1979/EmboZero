@@ -4,8 +4,118 @@
 #include <furi.h>
 #include <furi_hal.h>
 #include <stdint.h>
+#include <string.h>
 #include <u8g2_glue.h>
 #include <nui_screen.h>
+#include <hdc.h>
+
+/* ---- HD canvas glue ----------------------------------------------------
+ * Every drawing call also goes to the HD canvas (hd_canvas/hdc.c), which
+ * redraws it in the panel's resolution. Operations without a vector form
+ * (bitmaps, custom fonts, vertical text) are drawn once more by u8g2 into a
+ * scratch tile buffer and scaled up from there with smoothed edges. */
+static uint8_t canvas_hd_scratch_buf[128 * 64 / 8];
+
+static inline HdcMode canvas_hd_mode(const Canvas* canvas) {
+    return (HdcMode)canvas->fb.draw_color;
+}
+
+static inline bool canvas_hd_on(const Canvas* canvas) {
+    return hdc_mirroring() && canvas->orientation == CanvasOrientationHorizontal;
+}
+
+bool canvas_hd_native_begin(Canvas* canvas, int32_t* ox, int32_t* oy) {
+    if(!canvas_hd_on(canvas)) return false;
+    hdc_suspend(true);
+    if(ox) *ox = (int32_t)canvas->offset_x;
+    if(oy) *oy = (int32_t)canvas->offset_y;
+    return true;
+}
+
+void canvas_hd_native_end(Canvas* canvas) {
+    UNUSED(canvas);
+    hdc_suspend(false);
+}
+
+uint8_t canvas_hd_color(const Canvas* canvas) {
+    return canvas->fb.draw_color;
+}
+
+typedef struct {
+    uint8_t* buf;
+    uint8_t color;
+    uint8_t transparency;
+} CanvasHdSaved;
+
+static CanvasHdSaved canvas_hd_scratch_begin(Canvas* canvas) {
+    CanvasHdSaved saved = {
+        .buf = canvas->fb.tile_buf_ptr,
+        .color = canvas->fb.draw_color,
+        .transparency = canvas->fb.bitmap_transparency,
+    };
+    memset(canvas_hd_scratch_buf, 0, sizeof(canvas_hd_scratch_buf));
+    canvas->fb.tile_buf_ptr = canvas_hd_scratch_buf;
+    canvas->fb.draw_color = 1;
+    canvas->fb.bitmap_transparency = 1;
+    return saved;
+}
+
+static void canvas_hd_scratch_end(
+    Canvas* canvas,
+    CanvasHdSaved saved,
+    int32_t x,
+    int32_t y,
+    int32_t w,
+    int32_t h,
+    bool opaque) {
+    canvas->fb.tile_buf_ptr = saved.buf;
+    canvas->fb.draw_color = saved.color;
+    canvas->fb.bitmap_transparency = saved.transparency;
+    hdc_mono_region((HdcMode)saved.color, canvas_hd_scratch_buf, x, y, w, h, opaque);
+}
+
+/* Text that the HD fonts cannot draw: render it with u8g2 into the scratch
+ * buffer and scale that up. */
+static void canvas_hd_text_fallback(Canvas* canvas, int32_t x, int32_t y, const char* str) {
+    const int32_t asc = u8g2_GetAscent(&canvas->fb);
+    const int32_t desc = u8g2_GetDescent(&canvas->fb);
+    const int32_t maxh = u8g2_GetMaxCharHeight(&canvas->fb);
+    const int32_t w = u8g2_GetUTF8Width(&canvas->fb, str);
+    CanvasHdSaved saved = canvas_hd_scratch_begin(canvas);
+    u8g2_DrawUTF8(&canvas->fb, x, y, str);
+    if(canvas->fb.font_decode.dir == 0) {
+        canvas_hd_scratch_end(canvas, saved, x - 1, y - asc - 2, w + 2, asc - desc + 4, false);
+    } else {
+        /* rotated text: just take a generous square around the origin */
+        const int32_t r = (w > maxh ? w : maxh) + 2;
+        canvas_hd_scratch_end(canvas, saved, x - r, y - r, 2 * r, 2 * r, false);
+    }
+}
+
+static void canvas_draw_hd_bitmap(
+    Canvas* canvas,
+    int32_t x,
+    int32_t y,
+    size_t width,
+    size_t height,
+    const uint8_t* bitmap,
+    IconRotation rotation);
+
+static void canvas_hd_text(
+    Canvas* canvas,
+    int32_t x,
+    int32_t y,
+    int32_t mono_w,
+    HdcAlign align,
+    const char* str) {
+    if(!canvas_hd_on(canvas)) return;
+    if(canvas->hd_font >= 0 && canvas->fb.font_decode.dir == 0 &&
+       hdc_text_supported((HdcFont)canvas->hd_font, str)) {
+        hdc_text(canvas_hd_mode(canvas), (HdcFont)canvas->hd_font, x, y, mono_w, align, str);
+    } else {
+        canvas_hd_text_fallback(canvas, x, y, str);
+    }
+}
 
 const CanvasFontParameters canvas_font_params[FontTotalNumber] = {
     [FontPrimary] = {.leading_default = 12, .leading_min = 11, .height = 8, .descender = 2},
@@ -28,6 +138,7 @@ Canvas* canvas_init(void) {
     // Setup u8g2 - use ESP32 glue callbacks
     u8g2_Setup_st756x_flipper(&canvas->fb, U8G2_R0, u8x8_hw_spi_esp32, u8g2_gpio_and_delay_esp32);
     canvas->orientation = CanvasOrientationHorizontal;
+    canvas->hd_font = FontSecondary;
     // Initialize display
     u8g2_InitDisplay(&canvas->fb);
     // Wake up display
@@ -73,7 +184,7 @@ void canvas_commit(Canvas* canvas) {
     u8g2_SendBuffer(&canvas->fb);
 
     // Send framebuffer to physical display
-    uint8_t* buf = canvas_get_buffer(canvas);
+    uint8_t* buf = u8g2_GetBufferPtr(&canvas->fb);
     size_t buf_size = canvas_get_buffer_size(canvas);
 
     /* Classic mono screens get the profile's colour background under their
@@ -81,7 +192,12 @@ void canvas_commit(Canvas* canvas) {
      * themselves have already requested it). */
     if(!furi_hal_display_backdrop_is_requested()) nui_screen_background_frame();
 
-    furi_hal_display_commit(buf, buf_size);
+    if(hdc_frame_valid() && canvas->orientation == CanvasOrientationHorizontal &&
+       furi_hal_display_hd_available()) {
+        furi_hal_display_commit_hd(hdc_coverage(), buf);
+    } else {
+        furi_hal_display_commit(buf, buf_size);
+    }
 
     // Iterate over callbacks
     canvas_lock(canvas);
@@ -98,6 +214,8 @@ void canvas_commit(Canvas* canvas) {
 
 uint8_t* canvas_get_buffer(Canvas* canvas) {
     furi_check(canvas);
+    /* Someone draws into the raw buffer: the HD picture is no longer complete. */
+    hdc_frame_invalidate();
     return u8g2_GetBufferPtr(&canvas->fb);
 }
 
@@ -154,6 +272,7 @@ const CanvasFontParameters* canvas_get_font_params(const Canvas* canvas, Font fo
 void canvas_clear(Canvas* canvas) {
     furi_check(canvas);
     u8g2_ClearBuffer(&canvas->fb);
+    hdc_frame_begin();
 }
 
 void canvas_set_color(Canvas* canvas, Color color) {
@@ -173,6 +292,7 @@ void canvas_invert_color(Canvas* canvas) {
 void canvas_set_font(Canvas* canvas, Font font) {
     furi_check(canvas);
     u8g2_SetFontMode(&canvas->fb, 1);
+    canvas->hd_font = (font < FontTotalNumber) ? (int8_t)font : -1;
     if(font == FontPrimary) {
         u8g2_SetFont(&canvas->fb, u8g2_font_helvB08_tr);
     } else if(font == FontSecondary) {
@@ -192,6 +312,7 @@ void canvas_set_custom_u8g2_font(Canvas* canvas, const uint8_t* font) {
     furi_check(canvas);
     u8g2_SetFontMode(&canvas->fb, 1);
     u8g2_SetFont(&canvas->fb, font);
+    canvas->hd_font = -1;
 }
 
 void canvas_draw_str(Canvas* canvas, int32_t x, int32_t y, const char* str) {
@@ -200,6 +321,7 @@ void canvas_draw_str(Canvas* canvas, int32_t x, int32_t y, const char* str) {
     x += canvas->offset_x;
     y += canvas->offset_y;
     u8g2_DrawUTF8(&canvas->fb, x, y, str);
+    canvas_hd_text(canvas, x, y, u8g2_GetUTF8Width(&canvas->fb, str), HdcAlignLeft, str);
 }
 
 void canvas_draw_str_aligned(
@@ -214,14 +336,18 @@ void canvas_draw_str_aligned(
     x += canvas->offset_x;
     y += canvas->offset_y;
 
+    const int32_t mono_w = u8g2_GetUTF8Width(&canvas->fb, str);
+    HdcAlign hd_align = HdcAlignLeft;
     switch(horizontal) {
     case AlignLeft:
         break;
     case AlignRight:
-        x -= u8g2_GetUTF8Width(&canvas->fb, str);
+        x -= mono_w;
+        hd_align = HdcAlignRight;
         break;
     case AlignCenter:
-        x -= (u8g2_GetUTF8Width(&canvas->fb, str) / 2);
+        x -= (mono_w / 2);
+        hd_align = HdcAlignCenter;
         break;
     default:
         furi_crash();
@@ -243,6 +369,7 @@ void canvas_draw_str_aligned(
     }
 
     u8g2_DrawUTF8(&canvas->fb, x, y, str);
+    canvas_hd_text(canvas, x, y, mono_w, hd_align, str);
 }
 
 uint16_t canvas_string_width(Canvas* canvas, const char* str) {
@@ -269,7 +396,7 @@ void canvas_draw_bitmap(
     y += canvas->offset_y;
     uint8_t* bitmap_data = NULL;
     compress_icon_decode(canvas->compress_icon, compressed_bitmap_data, &bitmap_data);
-    canvas_draw_u8g2_bitmap(&canvas->fb, x, y, width, height, bitmap_data, IconRotation0);
+    canvas_draw_hd_bitmap(canvas, x, y, width, height, bitmap_data, IconRotation0);
 }
 
 static void canvas_draw_icon_animation_scaled(
@@ -291,8 +418,7 @@ static void canvas_draw_icon_animation_scaled(
         canvas->compress_icon, icon_animation_get_data(icon_animation), &icon_data);
     const int32_t width = (icon_animation_get_width(icon_animation) * width_scale) / 100;
     const int32_t height = (icon_animation_get_height(icon_animation) * height_scale) / 100;
-    canvas_draw_u8g2_bitmap(
-        &canvas->fb, x, y, width, height, icon_data, IconRotation0);
+    canvas_draw_hd_bitmap(canvas, x, y, width, height, icon_data, IconRotation0);
 }
 
 void canvas_draw_icon_animation(
@@ -417,6 +543,29 @@ void canvas_draw_u8g2_bitmap(
     }
 }
 
+/* Draw a bitmap into the mono buffer and, scaled up, into the HD canvas. */
+static void canvas_draw_hd_bitmap(
+    Canvas* canvas,
+    int32_t x,
+    int32_t y,
+    size_t width,
+    size_t height,
+    const uint8_t* bitmap,
+    IconRotation rotation) {
+    canvas_draw_u8g2_bitmap(&canvas->fb, x, y, width, height, bitmap, rotation);
+    if(!canvas_hd_on(canvas)) return;
+    const bool opaque = canvas->fb.bitmap_transparency == 0;
+    CanvasHdSaved saved = canvas_hd_scratch_begin(canvas);
+    canvas_draw_u8g2_bitmap(&canvas->fb, x, y, width, height, bitmap, rotation);
+    const bool turned = rotation == IconRotation90 || rotation == IconRotation270;
+    const int32_t bw = turned ? (int32_t)height : (int32_t)width;
+    const int32_t bh = turned ? (int32_t)width : (int32_t)height;
+    /* u8g2's 90/270 paths start a pixel off; include a 2 px border */
+    canvas_hd_scratch_end(
+        canvas, saved, turned ? x - 2 : x, turned ? y - 2 : y, turned ? bw + 4 : bw,
+        turned ? bh + 4 : bh, opaque && !turned);
+}
+
 void canvas_draw_icon_ex(
     Canvas* canvas,
     int32_t x,
@@ -430,8 +579,8 @@ void canvas_draw_icon_ex(
     y += canvas->offset_y;
     uint8_t* icon_data = NULL;
     compress_icon_decode(canvas->compress_icon, icon_get_frame_data(icon, 0), &icon_data);
-    canvas_draw_u8g2_bitmap(
-        &canvas->fb, x, y, icon_get_width(icon), icon_get_height(icon), icon_data, rotation);
+    canvas_draw_hd_bitmap(
+        canvas, x, y, icon_get_width(icon), icon_get_height(icon), icon_data, rotation);
 }
 
 void canvas_draw_icon(Canvas* canvas, int32_t x, int32_t y, const Icon* icon) {
@@ -442,8 +591,14 @@ void canvas_draw_icon(Canvas* canvas, int32_t x, int32_t y, const Icon* icon) {
     y += canvas->offset_y;
     uint8_t* icon_data = NULL;
     compress_icon_decode(canvas->compress_icon, icon_get_frame_data(icon, 0), &icon_data);
-    canvas_draw_u8g2_bitmap(
-        &canvas->fb, x, y, icon_get_width(icon), icon_get_height(icon), icon_data, IconRotation0);
+    if(canvas_hd_on(canvas) && hdc_sprite(icon, x, y)) {
+        /* a colour sprite stands in for this icon on the HD canvas */
+        canvas_draw_u8g2_bitmap(
+            &canvas->fb, x, y, icon_get_width(icon), icon_get_height(icon), icon_data, IconRotation0);
+        return;
+    }
+    canvas_draw_hd_bitmap(
+        canvas, x, y, icon_get_width(icon), icon_get_height(icon), icon_data, IconRotation0);
 }
 
 void canvas_draw_dot(Canvas* canvas, int32_t x, int32_t y) {
@@ -451,6 +606,7 @@ void canvas_draw_dot(Canvas* canvas, int32_t x, int32_t y) {
     x += canvas->offset_x;
     y += canvas->offset_y;
     u8g2_DrawPixel(&canvas->fb, x, y);
+    if(canvas_hd_on(canvas)) hdc_dot(canvas_hd_mode(canvas), x, y);
 }
 
 void canvas_draw_box(Canvas* canvas, int32_t x, int32_t y, size_t width, size_t height) {
@@ -458,6 +614,7 @@ void canvas_draw_box(Canvas* canvas, int32_t x, int32_t y, size_t width, size_t 
     x += canvas->offset_x;
     y += canvas->offset_y;
     u8g2_DrawBox(&canvas->fb, x, y, width, height);
+    if(canvas_hd_on(canvas)) hdc_box(canvas_hd_mode(canvas), x, y, width, height);
 }
 
 void canvas_draw_rbox(
@@ -471,6 +628,7 @@ void canvas_draw_rbox(
     x += canvas->offset_x;
     y += canvas->offset_y;
     u8g2_DrawRBox(&canvas->fb, x, y, width, height, radius);
+    if(canvas_hd_on(canvas)) hdc_rbox(canvas_hd_mode(canvas), x, y, width, height, radius);
 }
 
 void canvas_draw_frame(Canvas* canvas, int32_t x, int32_t y, size_t width, size_t height) {
@@ -478,6 +636,7 @@ void canvas_draw_frame(Canvas* canvas, int32_t x, int32_t y, size_t width, size_
     x += canvas->offset_x;
     y += canvas->offset_y;
     u8g2_DrawFrame(&canvas->fb, x, y, width, height);
+    if(canvas_hd_on(canvas)) hdc_frame(canvas_hd_mode(canvas), x, y, width, height);
 }
 
 void canvas_draw_rframe(
@@ -491,6 +650,7 @@ void canvas_draw_rframe(
     x += canvas->offset_x;
     y += canvas->offset_y;
     u8g2_DrawRFrame(&canvas->fb, x, y, width, height, radius);
+    if(canvas_hd_on(canvas)) hdc_rframe(canvas_hd_mode(canvas), x, y, width, height, radius);
 }
 
 void canvas_draw_line(Canvas* canvas, int32_t x1, int32_t y1, int32_t x2, int32_t y2) {
@@ -500,6 +660,7 @@ void canvas_draw_line(Canvas* canvas, int32_t x1, int32_t y1, int32_t x2, int32_
     x2 += canvas->offset_x;
     y2 += canvas->offset_y;
     u8g2_DrawLine(&canvas->fb, x1, y1, x2, y2);
+    if(canvas_hd_on(canvas)) hdc_line(canvas_hd_mode(canvas), x1, y1, x2, y2);
 }
 
 void canvas_draw_circle(Canvas* canvas, int32_t x, int32_t y, size_t radius) {
@@ -507,6 +668,7 @@ void canvas_draw_circle(Canvas* canvas, int32_t x, int32_t y, size_t radius) {
     x += canvas->offset_x;
     y += canvas->offset_y;
     u8g2_DrawCircle(&canvas->fb, x, y, radius, U8G2_DRAW_ALL);
+    if(canvas_hd_on(canvas)) hdc_circle(canvas_hd_mode(canvas), x, y, radius);
 }
 
 void canvas_draw_disc(Canvas* canvas, int32_t x, int32_t y, size_t radius) {
@@ -514,6 +676,7 @@ void canvas_draw_disc(Canvas* canvas, int32_t x, int32_t y, size_t radius) {
     x += canvas->offset_x;
     y += canvas->offset_y;
     u8g2_DrawDisc(&canvas->fb, x, y, radius, U8G2_DRAW_ALL);
+    if(canvas_hd_on(canvas)) hdc_disc(canvas_hd_mode(canvas), x, y, radius);
 }
 
 void canvas_draw_triangle(
@@ -565,7 +728,7 @@ void canvas_draw_xbm_ex(
     furi_check(canvas);
     x += canvas->offset_x;
     y += canvas->offset_y;
-    canvas_draw_u8g2_bitmap(&canvas->fb, x, y, width, height, bitmap_data, rotation);
+    canvas_draw_hd_bitmap(canvas, x, y, width, height, bitmap_data, rotation);
 }
 
 void canvas_draw_glyph(Canvas* canvas, int32_t x, int32_t y, uint16_t ch) {
@@ -573,6 +736,20 @@ void canvas_draw_glyph(Canvas* canvas, int32_t x, int32_t y, uint16_t ch) {
     x += canvas->offset_x;
     y += canvas->offset_y;
     u8g2_DrawGlyph(&canvas->fb, x, y, ch);
+    if(canvas_hd_on(canvas)) {
+        char s[4] = {0};
+        if(ch < 0x80) {
+            s[0] = (char)ch;
+        } else if(ch < 0x800) {
+            s[0] = (char)(0xC0 | (ch >> 6));
+            s[1] = (char)(0x80 | (ch & 0x3F));
+        } else {
+            s[0] = (char)(0xE0 | (ch >> 12));
+            s[1] = (char)(0x80 | ((ch >> 6) & 0x3F));
+            s[2] = (char)(0x80 | (ch & 0x3F));
+        }
+        canvas_hd_text(canvas, x, y, u8g2_GetGlyphWidth(&canvas->fb, ch), HdcAlignLeft, s);
+    }
 }
 
 void canvas_draw_icon_bitmap(
@@ -590,6 +767,12 @@ void canvas_draw_icon_bitmap(
     uint8_t* icon_data = NULL;
     compress_icon_decode(canvas->compress_icon, icon_get_frame_data(icon, 0), &icon_data);
     u8g2_DrawXBM(&canvas->fb, x, y, w, h, icon_data);
+    if(canvas_hd_on(canvas)) {
+        const bool opaque = canvas->fb.bitmap_transparency == 0;
+        CanvasHdSaved saved = canvas_hd_scratch_begin(canvas);
+        u8g2_DrawXBM(&canvas->fb, x, y, w, h, icon_data);
+        canvas_hd_scratch_end(canvas, saved, x, y, w, h, opaque);
+    }
 }
 
 void canvas_set_bitmap_mode(Canvas* canvas, bool alpha) {

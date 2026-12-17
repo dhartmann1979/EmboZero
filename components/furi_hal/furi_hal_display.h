@@ -80,6 +80,7 @@ typedef enum {
     FuriHalDisplayScaleSmooth = 0, /**< fill the panel, area-weighted (anti-aliased) */
     FuriHalDisplayScaleSharp = 1, /**< largest integer factor, crisp square pixels */
     FuriHalDisplayScaleClassic = 2, /**< fill the panel, nearest neighbour (old look) */
+    FuriHalDisplayScaleHd = 3, /**< redrawn in panel resolution (HD canvas), smooth fallback */
     FuriHalDisplayScaleCount,
 } FuriHalDisplayScaleMode;
 
@@ -87,6 +88,16 @@ typedef enum {
  * displays that show the framebuffer 1:1. */
 void furi_hal_display_set_scale_mode(FuriHalDisplayScaleMode mode);
 FuriHalDisplayScaleMode furi_hal_display_get_scale_mode(void);
+
+/** True when the panel can show an HD canvas frame (scale mode HD on a colour
+ * panel of 320x170). */
+bool furi_hal_display_hd_available(void);
+
+/** Commit an HD canvas frame: `coverage` is a panel-sized 8-bit ink mask
+ * (0 = background, 255 = ink). The background is the colour backdrop when a
+ * view requested it this frame, otherwise the UI background colour. `mono` is
+ * the 128x64 frame the mask was drawn from (kept for the classic fallback). */
+void furi_hal_display_commit_hd(const uint8_t* coverage, const uint8_t* mono);
 
 /** Get native panel dimensions (post swap_xy). Intended for full-screen
  * takeover apps (e.g. game emulators) that bypass the 128x64 framebuffer.

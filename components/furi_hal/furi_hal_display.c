@@ -567,7 +567,7 @@ static inline uint16_t display_blend_swapped(uint16_t px, int kr, int kg, int kb
 static void display_commit_backdrop(const uint8_t* data) {
     const uint16_t fg = fg_color;
     const uint16_t ink = bg_color;
-    const bool smooth = (scale_mode == FuriHalDisplayScaleSmooth);
+    const bool smooth = (scale_mode == FuriHalDisplayScaleSmooth || scale_mode == FuriHalDisplayScaleHd);
 
     size_t x0 = 0, x1 = LCD_H_RES, y0 = 0, y1 = LCD_V_RES;
     const bool full = !backdrop_active || !fb_shadow_valid || fb_shadow_bg != ink;
@@ -678,6 +678,156 @@ static void display_commit_backdrop(const uint8_t* data) {
     }
 }
 
+/* ---- HD canvas commit -------------------------------------------------- */
+
+/* Last HD coverage mask the panel shows (PSRAM), for partial updates. */
+static uint8_t* hd_shadow = NULL;
+static bool hd_shadow_valid = false;
+static bool hd_active = false;
+static bool hd_shadow_backdrop = false;
+static uint16_t hd_shadow_fg, hd_shadow_ink;
+/* 256-step field->ink ramp for frames without backdrop. */
+static uint16_t hd_lut[256];
+static uint16_t hd_lut_fg, hd_lut_ink;
+static bool hd_lut_valid = false;
+
+static void hd_update_lut(uint16_t field, uint16_t ink) {
+    if(hd_lut_valid && hd_lut_fg == field && hd_lut_ink == ink) return;
+    const uint16_t f = (uint16_t)((field << 8) | (field >> 8));
+    const uint16_t k = (uint16_t)((ink << 8) | (ink >> 8));
+    const int fr = f >> 11, fg_ = (f >> 5) & 0x3F, fb = f & 0x1F;
+    const int kr = k >> 11, kg = (k >> 5) & 0x3F, kb = k & 0x1F;
+    for(int a = 0; a < 256; a++) {
+        const int r = fr + ((kr - fr) * a + 127) / 255;
+        const int g = fg_ + ((kg - fg_) * a + 127) / 255;
+        const int b = fb + ((kb - fb) * a + 127) / 255;
+        const uint16_t o = (uint16_t)((r << 11) | (g << 5) | b);
+        hd_lut[a] = (uint16_t)((o << 8) | (o >> 8));
+    }
+    hd_lut_fg = field;
+    hd_lut_ink = ink;
+    hd_lut_valid = true;
+}
+
+static inline uint16_t hd_mix(uint16_t px, int kr, int kg, int kb, int a) {
+    const uint16_t p = (uint16_t)((px << 8) | (px >> 8));
+    const int pr = p >> 11, pg = (p >> 5) & 0x3F, pb = p & 0x1F;
+    const int r = pr + ((kr - pr) * a + 127) / 255;
+    const int g = pg + ((kg - pg) * a + 127) / 255;
+    const int b = pb + ((kb - pb) * a + 127) / 255;
+    const uint16_t o = (uint16_t)((r << 11) | (g << 5) | b);
+    return (uint16_t)((o << 8) | (o >> 8));
+}
+
+bool furi_hal_display_hd_available(void) {
+    return panel_handle && rgb565_buf && scale_mode_pending == FuriHalDisplayScaleHd &&
+           LCD_H_RES == 320 && LCD_V_RES == 170;
+}
+
+static void display_apply_pending_scale(void) {
+    if(scale_mode_pending != scale_mode) {
+        scale_mode = scale_mode_pending;
+        furi_hal_display_init_scale_lut();
+        margin_painted = false;
+        fb_shadow_valid = false;
+        hd_shadow_valid = false;
+    }
+}
+
+void furi_hal_display_commit_hd(const uint8_t* cov, const uint8_t* mono) {
+    if(!panel_handle || !rgb565_buf || !cov) return;
+    display_apply_pending_scale();
+    if(scale_mode != FuriHalDisplayScaleHd) {
+        furi_hal_display_commit(mono, FB_WIDTH * FB_HEIGHT / 8);
+        return;
+    }
+    const size_t W = LCD_H_RES, H = LCD_V_RES;
+    if(!hd_shadow) hd_shadow = heap_caps_malloc(W * H, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+
+    const bool use_bd = backdrop_requested && backdrop_buf;
+    backdrop_requested = false;
+    const uint16_t field = fg_color, ink = bg_color;
+    if(!use_bd) hd_update_lut(field, ink);
+
+    size_t x0 = 0, x1 = W, y0 = 0, y1 = H;
+    const bool full = !hd_active || !hd_shadow || !hd_shadow_valid || hd_shadow_fg != field ||
+                      hd_shadow_ink != ink || hd_shadow_backdrop != use_bd;
+    if(!full) {
+        size_t ax0 = W, ax1 = 0, ay0 = H, ay1 = 0;
+        for(size_t y = 0; y < H; y++) {
+            const uint8_t* a = &cov[y * W];
+            const uint8_t* b = &hd_shadow[y * W];
+            if(memcmp(a, b, W) == 0) continue;
+            size_t l = 0, r = W - 1;
+            while(a[l] == b[l]) l++;
+            while(a[r] == b[r]) r--;
+            if(l < ax0) ax0 = l;
+            if(r + 1 > ax1) ax1 = r + 1;
+            if(y < ay0) ay0 = y;
+            ay1 = y + 1;
+        }
+        if(use_bd && backdrop_dirty) {
+            if(bd_x0 < ax0) ax0 = bd_x0;
+            if(bd_x1 > ax1) ax1 = bd_x1;
+            if(bd_y0 < ay0) ay0 = bd_y0;
+            if(bd_y1 > ay1) ay1 = bd_y1;
+        }
+        if(ax0 >= ax1 || ay0 >= ay1) return; /* nothing changed */
+        x0 = ax0, x1 = ax1, y0 = ay0, y1 = ay1;
+    }
+
+    const uint16_t k = (uint16_t)((ink << 8) | (ink >> 8));
+    const int kr = k >> 11, kg = (k >> 5) & 0x3F, kb = k & 0x1F;
+    const size_t win_w = x1 - x0;
+    size_t rows_per_stripe = (LCD_H_RES * STRIPE_HEIGHT) / win_w;
+    if(rows_per_stripe > y1 - y0) rows_per_stripe = y1 - y0;
+
+    bool frame_sent = true;
+    for(size_t stripe_y = y0; stripe_y < y1; stripe_y += rows_per_stripe) {
+        size_t stripe_h = rows_per_stripe;
+        if(stripe_y + stripe_h > y1) stripe_h = y1 - stripe_y;
+        for(size_t row = 0; row < stripe_h; row++) {
+            const size_t y = stripe_y + row;
+            uint16_t* dst = &rgb565_buf[row * win_w];
+            const uint8_t* c = &cov[y * W + x0];
+            if(use_bd) {
+                const uint16_t* src = &backdrop_buf[y * W + x0];
+                for(size_t i = 0; i < win_w; i++) {
+                    const int a = c[i];
+                    dst[i] = a == 0 ? src[i] : (a == 255 ? ink : hd_mix(src[i], kr, kg, kb, a));
+                }
+            } else {
+                for(size_t i = 0; i < win_w; i++) dst[i] = hd_lut[c[i]];
+            }
+        }
+        if(!furi_hal_spi_bus_lock_timeout(DISPLAY_BUS_LOCK_TIMEOUT_MS)) {
+            frame_sent = false;
+            break;
+        }
+        furi_hal_display_prepare_flush();
+        esp_lcd_panel_draw_bitmap(panel_handle, x0, stripe_y, x1, stripe_y + stripe_h, rgb565_buf);
+        furi_hal_display_wait_flush();
+        furi_hal_display_sync();
+        furi_hal_spi_bus_unlock();
+    }
+
+    if(frame_sent && hd_shadow) {
+        for(size_t y = y0; y < y1; y++) memcpy(&hd_shadow[y * W + x0], &cov[y * W + x0], win_w);
+        hd_shadow_valid = true;
+        hd_shadow_fg = field;
+        hd_shadow_ink = ink;
+        hd_shadow_backdrop = use_bd;
+        if(use_bd) backdrop_dirty = false;
+    } else {
+        hd_shadow_valid = false;
+    }
+    hd_active = true;
+    /* The classic paths must repaint everything when they take over again. */
+    backdrop_active = false;
+    fb_shadow_valid = false;
+    margin_painted = false;
+}
+
 void furi_hal_display_commit(const uint8_t* data, uint32_t size) {
     UNUSED(size);
     if(!panel_handle || !rgb565_buf || !data) return;
@@ -703,9 +853,12 @@ void furi_hal_display_commit(const uint8_t* data, uint32_t size) {
      */
     const int64_t commit_start_us = esp_timer_get_time();
 
-    if(scale_mode_pending != scale_mode) {
-        scale_mode = scale_mode_pending;
-        furi_hal_display_init_scale_lut();
+    display_apply_pending_scale();
+    if(hd_active) {
+        /* Leaving the HD canvas: the panel shows HD pixels everywhere. */
+        hd_active = false;
+        hd_shadow_valid = false;
+        backdrop_active = false;
         margin_painted = false;
         fb_shadow_valid = false;
     }
@@ -757,7 +910,7 @@ void furi_hal_display_commit(const uint8_t* data, uint32_t size) {
      * ~97 KB a full frame costs on the 40 MHz shared bus. A colour change or
      * an invalidated shadow (dropped frame, raw panel write) forces a full
      * frame. */
-    const bool smooth = (scale_mode == FuriHalDisplayScaleSmooth);
+    const bool smooth = (scale_mode == FuriHalDisplayScaleSmooth || scale_mode == FuriHalDisplayScaleHd);
     if(smooth) display_update_blend_lut(fg, bg);
 
     size_t sx0 = 0, sx1 = scaled_w, sy0 = 0, sy1 = scaled_h;

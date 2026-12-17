@@ -190,3 +190,12 @@ void furi_hal_display_set_scale_mode(FuriHalDisplayScaleMode mode) {
 FuriHalDisplayScaleMode furi_hal_display_get_scale_mode(void) {
     return sh1106_scale_mode;
 }
+
+bool furi_hal_display_hd_available(void) {
+    return false;
+}
+
+void furi_hal_display_commit_hd(const uint8_t* coverage, const uint8_t* mono) {
+    (void)coverage;
+    furi_hal_display_commit(mono, 1024);
+}

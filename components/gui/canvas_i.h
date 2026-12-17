@@ -47,6 +47,7 @@ struct Canvas {
     CompressIcon* compress_icon;
     CanvasCallbackPairArray_t canvas_callback_pair;
     FuriMutex* mutex;
+    int8_t hd_font; /* HdcFont of the current font, -1 for custom u8g2 fonts */
 };
 
 /** Allocate memory and initialize canvas
@@ -134,6 +135,14 @@ void canvas_draw_u8g2_bitmap(
  * @param      callback  CanvasCommitCallback
  * @param      context   CanvasCommitCallback context
  */
+/** HD canvas: let a widget draw its own HD version. Returns false when the HD
+ *  canvas is off; otherwise canvas calls stop being mirrored until
+ *  canvas_hd_native_end() and the canvas offsets are returned. */
+bool canvas_hd_native_begin(Canvas* canvas, int32_t* ox, int32_t* oy);
+void canvas_hd_native_end(Canvas* canvas);
+/** Current u8g2 draw colour (0 clear, 1 set, 2 xor). */
+uint8_t canvas_hd_color(const Canvas* canvas);
+
 void canvas_add_framebuffer_callback(Canvas* canvas, CanvasCommitCallback callback, void* context);
 
 /** Remove canvas commit callback.
