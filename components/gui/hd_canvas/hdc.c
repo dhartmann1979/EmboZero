@@ -17,6 +17,11 @@
 
 static volatile bool hdc_enabled = true;
 static uint8_t* cov = NULL;
+/* Accent mask (app look): 1 where the ink was last laid by a filled box, so
+ * the display can colour selections, buttons and bars in the app's colour
+ * while text and lines keep the plain ink. */
+static uint8_t* acc = NULL;
+static uint8_t acc_paint = 0;
 static bool frame_valid = false;
 static bool suspended = false;
 static float g_ox = 4.0f, g_oy = 7.0f, g_sx = 2.4375f, g_sy = 2.4375f;
@@ -84,6 +89,8 @@ void hdc_frame_begin(void) {
         return;
     }
     memset(cov, 0, HDC_W * HDC_H);
+    if(!acc) acc = HDC_ALLOC(HDC_W * HDC_H);
+    if(acc) memset(acc, 0, HDC_W * HDC_H);
     frame_valid = hdc_enabled;
     suspended = false;
 }
@@ -98,6 +105,10 @@ bool hdc_frame_valid(void) {
 
 const uint8_t* hdc_coverage(void) {
     return cov;
+}
+
+const uint8_t* hdc_accent_mask(void) {
+    return (frame_valid && cov) ? acc : NULL;
 }
 
 /* ------------------------------------------------------------------ */
@@ -119,8 +130,10 @@ bool hdc_mirroring(void) {
 static inline void put(HdcMode m, int x, int y, int a) {
     if(a <= 0 || x < 0 || y < 0 || x >= HDC_W || y >= HDC_H) return;
     if(a > 255) a = 255;
-    uint8_t* p = &cov[y * HDC_W + x];
+    const size_t i = (size_t)y * HDC_W + x;
+    uint8_t* p = &cov[i];
     const int d = *p;
+    if(acc && m != HdcClear && (m == HdcSet || acc_paint || d < 128)) acc[i] = acc_paint;
     switch(m) {
     case HdcSet:
         *p = (uint8_t)(d + (((255 - d) * a + 127) / 255));
@@ -149,6 +162,15 @@ static void fill_px(HdcMode m, int x0, int y0, int x1, int y1) {
     if(y1 > HDC_H) y1 = HDC_H;
     for(int y = y0; y < y1; y++) {
         uint8_t* row = &cov[y * HDC_W];
+        if(acc && x1 > x0) {
+            uint8_t* ar = &acc[y * HDC_W];
+            if(m == HdcSet || acc_paint) {
+                memset(ar + x0, acc_paint, (size_t)(x1 - x0));
+            } else if(m == HdcXor) {
+                for(int x = x0; x < x1; x++)
+                    if(row[x] < 128) ar[x] = 0;
+            }
+        }
         if(m == HdcSet) {
             memset(row + x0, 255, (x1 > x0) ? (size_t)(x1 - x0) : 0);
         } else if(m == HdcClear) {
@@ -168,7 +190,9 @@ static inline int snap_y(float my) {
 
 void hdc_box(HdcMode m, int x, int y, int w, int h) {
     if(!active() || w <= 0 || h <= 0) return;
+    acc_paint = m != HdcClear;
     fill_px(m, snap_x(x), snap_y(y), snap_x(x + w), snap_y(y + h));
+    acc_paint = 0;
 }
 
 void hdc_box_alpha(HdcMode m, int x, int y, int w, int h, uint8_t alpha) {
@@ -205,10 +229,12 @@ void hdc_frame(HdcMode m, int x, int y, int w, int h) {
         hdc_box(m, x, y, w, h);
         return;
     }
+    acc_paint = m != HdcClear;
     hline(m, x, x + w - 1, y);
     hline(m, x, x + w - 1, y + h - 1);
     vline(m, x, y + 1, y + h - 2);
     vline(m, x + w - 1, y + 1, y + h - 2);
+    acc_paint = 0;
 }
 
 void hdc_dot(HdcMode m, int x, int y) {
@@ -263,12 +289,16 @@ void hdc_rbox(HdcMode m, int x, int y, int w, int h, int r) {
         hdc_box(m, x, y, w, h);
         return;
     }
+    acc_paint = m != HdcClear;
     rshape(m, x, y, w, h, r, false);
+    acc_paint = 0;
 }
 
 void hdc_rbox_corners(HdcMode m, int x, int y, int w, int h, int r, uint8_t corners) {
     if(!active() || w <= 0 || h <= 0) return;
+    acc_paint = m != HdcClear;
     rshape_c(m, x, y, w, h, r, false, corners);
+    acc_paint = 0;
 }
 
 void hdc_triangle(HdcMode m, float x0, float y0, float x1, float y1, float x2, float y2) {
@@ -305,7 +335,9 @@ void hdc_rframe(HdcMode m, int x, int y, int w, int h, int r) {
         return;
     }
     /* The mono frame's outer edge sits on the box edge; keep the stroke inside. */
+    acc_paint = m != HdcClear;
     rshape(m, x, y, w, h, r, true);
+    acc_paint = 0;
 }
 
 void hdc_line(HdcMode m, int x1, int y1, int x2, int y2) {

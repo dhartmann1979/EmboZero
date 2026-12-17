@@ -4,6 +4,7 @@
  */
 #include "nui_screen.h"
 #include <furi_hal_display.h>
+#include "hdc_app.h"
 #include <esp_heap_caps.h>
 #include <string.h>
 
@@ -38,7 +39,14 @@ NuiSurface* nui_screen_begin(NuiTheme* theme) {
         nui_prev_valid = false;
     }
     /* fg_color is the field, bg_color the ink (see furi_hal_display.c). */
-    nui_theme_from_colors(theme, furi_hal_display_get_fg_color(), furi_hal_display_get_bg_color());
+    if(hdc_app_theme_active()) {
+        /* App look: the app's accent replaces the profile's ink. */
+        nui_theme_from_colors(theme, furi_hal_display_get_fg_color(), hdc_app_theme_accent());
+        theme->text = hdc_app_theme_ink(furi_hal_display_get_fg_color());
+        theme->text_dim = nui_mix(theme->text, theme->bg, 110);
+    } else {
+        nui_theme_from_colors(theme, furi_hal_display_get_fg_color(), furi_hal_display_get_bg_color());
+    }
     return &nui_surface;
 }
 

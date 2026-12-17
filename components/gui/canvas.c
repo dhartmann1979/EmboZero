@@ -8,6 +8,7 @@
 #include <u8g2_glue.h>
 #include <nui_screen.h>
 #include <hdc.h>
+#include <hdc_app.h>
 
 /* ---- HD canvas glue ----------------------------------------------------
  * Every drawing call also goes to the HD canvas (hd_canvas/hdc.c), which
@@ -204,6 +205,7 @@ void canvas_commit(Canvas* canvas) {
                 sp[i].rgb, sp[i].alpha, sp[i].x, sp[i].y, sp[i].w, sp[i].h};
         }
         furi_hal_display_hd_set_sprites(out, n);
+        hdc_app_theme_commit();
         furi_hal_display_commit_hd(hdc_coverage(), buf);
     } else {
         furi_hal_display_commit(buf, buf_size);

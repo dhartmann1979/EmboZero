@@ -3,6 +3,7 @@
 #include <canvas_i.h>
 #include <elements.h>
 #include <assets_icons.h>
+#include <hdc_app.h>
 extern const char* g_out;
 void scr_dialog(Canvas*); void scr_popup(Canvas*, int); void scr_text(Canvas*); void scr_byte(Canvas*);
 void scr_receiver(Canvas*); void scr_scanning(Canvas*);
@@ -30,6 +31,7 @@ int main(int argc, char** argv) {
         return 0;
     }
     glue_sprites_on();
+    hdc_app_theme_begin("subghz", "/ext/apps/Sub-GHz/subghz.fap");
     pre("s_dialog"); canvas_reset(c); scr_dialog(c); go("s_dialog");
     pre("s_saved"); canvas_reset(c); scr_popup(c, 0); go("s_saved");
     pre("s_nfcread"); canvas_reset(c); scr_popup(c, 1); go("s_nfcread");

@@ -39,7 +39,16 @@ static void dump(const uint8_t* mono, const uint8_t* cov) {
 }
 void furi_hal_display_commit(const uint8_t* data, uint32_t size) { (void)size; dump(data, NULL); }
 bool furi_hal_display_hd_available(void) { return true; }
-void furi_hal_display_commit_hd(const uint8_t* cov, const uint8_t* mono) { dump(mono, cov); }
+static const uint8_t* th_mask; static int th_on;
+void furi_hal_display_hd_set_theme(const uint8_t* mask, bool on, uint16_t ink, uint16_t accent) { (void)ink; (void)accent; th_mask = mask; th_on = on; }
+uint16_t furi_hal_display_get_fg_color(void) { return 0x2210; }
+uint16_t furi_hal_display_get_bg_color(void) { return 0x45f4; }
+bool nui_screen_is_enabled(void) { return true; }
+void furi_hal_display_commit_hd(const uint8_t* cov, const uint8_t* mono) {
+    dump(mono, cov);
+    if(th_on && th_mask) { char fn[256]; snprintf(fn, sizeof fn, "%s_acc.pgm", g_out); FILE* f = fopen(fn, "wb"); fprintf(f, "P5\n320 170\n255\n"); for(int i=0;i<320*170;i++) fputc(th_mask[i]?255:0,f); fclose(f); }
+    th_mask = NULL; th_on = 0;
+}
 #include <assets_icons.h>
 static FILE* spr_log;
 static bool spr_hook(const void* icon, int x, int y) {

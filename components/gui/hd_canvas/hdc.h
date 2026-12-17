@@ -61,6 +61,10 @@ void hdc_frame_invalidate(void);
 bool hdc_frame_valid(void);
 /** Coverage mask, HDC_W x HDC_H bytes, 0 = background, 255 = ink. NULL if not allocated. */
 const uint8_t* hdc_coverage(void);
+/** Accent mask, HDC_W x HDC_H bytes: 1 where the ink comes from a box or frame
+ *  (selection bars, buttons, scrollbar), 0 for text, lines and pictures.
+ *  NULL when the frame is not valid. Used by the app look (hdc_app.h). */
+const uint8_t* hdc_accent_mask(void);
 
 /** Pause mirroring of canvas calls (a widget draws its own HD version). */
 void hdc_suspend(bool suspend);

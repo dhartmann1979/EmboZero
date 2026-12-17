@@ -1,3 +1,4 @@
+#include <hdc_app.h>
 #include "loader.h"
 #include "loader_i.h"
 #include <applications.h>
@@ -438,6 +439,7 @@ static void loader_start_internal_app(
         furi_thread_alloc_ex(app->name, app->stack_size, app->app, loader->app.args);
     furi_thread_set_appid(loader->app.thread, app->appid);
 
+    hdc_app_theme_begin(app->appid, NULL);
     loader_start_app_thread(loader, app->flags);
 }
 
@@ -595,6 +597,7 @@ static LoaderMessageLoaderStatusResult loader_start_external_app(
         FuriString* app_name = furi_string_alloc();
         path_extract_filename_no_ext(path, app_name);
         furi_thread_set_appid(loader->app.thread, furi_string_get_cstr(app_name));
+        hdc_app_theme_begin(furi_string_get_cstr(app_name), path);
         furi_string_free(app_name);
 
         /* This flag is set by the debugger - to break on app start */
@@ -808,6 +811,7 @@ static void loader_do_app_closed(Loader* loader) {
     furi_assert(loader->app.thread);
 
     furi_thread_join(loader->app.thread);
+    hdc_app_theme_end();
     FURI_LOG_I(TAG, "App returned: %li", furi_thread_get_return_code(loader->app.thread));
 
     if(loader->app.args) {

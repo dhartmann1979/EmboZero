@@ -113,6 +113,12 @@ typedef struct {
 /** Set the colour pictures of the next commit_hd (copied; n may be 0). */
 void furi_hal_display_hd_set_sprites(const FuriHalDisplayHdSprite* sprites, size_t n);
 
+/** App look for the next commit_hd (consumed by it): with `on`, text and
+ *  lines use `ink`, pixels whose accent mask byte is set use `accent`, and a
+ *  thin accent bar fills the left margin. Colours are byte-swapped RGB565.
+ *  `mask` is HD-sized (hdc_accent_mask) and may be NULL. */
+void furi_hal_display_hd_set_theme(const uint8_t* mask, bool on, uint16_t ink, uint16_t accent);
+
 /** Get native panel dimensions (post swap_xy). Intended for full-screen
  * takeover apps (e.g. game emulators) that bypass the 128x64 framebuffer.
  */

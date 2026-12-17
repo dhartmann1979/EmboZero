@@ -597,6 +597,8 @@ static void display_commit_backdrop(const uint8_t* data) {
 
     const uint16_t k = (uint16_t)((ink << 8) | (ink >> 8));
     const int kr = k >> 11, kg = (k >> 5) & 0x3F, kb = k & 0x1F;
+    const uint16_t ka = (uint16_t)((accent << 8) | (accent >> 8));
+    const int ar = ka >> 11, ag = (ka >> 5) & 0x3F, ab = ka & 0x1F;
     const size_t win_w = x1 - x0;
     size_t rows_per_stripe = (LCD_H_RES * STRIPE_HEIGHT) / win_w;
     if(rows_per_stripe > y1 - y0) rows_per_stripe = y1 - y0;
@@ -691,8 +693,7 @@ static uint16_t hd_lut[256];
 static uint16_t hd_lut_fg, hd_lut_ink;
 static bool hd_lut_valid = false;
 
-static void hd_update_lut(uint16_t field, uint16_t ink) {
-    if(hd_lut_valid && hd_lut_fg == field && hd_lut_ink == ink) return;
+static void hd_build_lut(uint16_t* lut, uint16_t field, uint16_t ink) {
     const uint16_t f = (uint16_t)((field << 8) | (field >> 8));
     const uint16_t k = (uint16_t)((ink << 8) | (ink >> 8));
     const int fr = f >> 11, fg_ = (f >> 5) & 0x3F, fb = f & 0x1F;
@@ -702,11 +703,37 @@ static void hd_update_lut(uint16_t field, uint16_t ink) {
         const int g = fg_ + ((kg - fg_) * a + 127) / 255;
         const int b = fb + ((kb - fb) * a + 127) / 255;
         const uint16_t o = (uint16_t)((r << 11) | (g << 5) | b);
-        hd_lut[a] = (uint16_t)((o << 8) | (o >> 8));
+        lut[a] = (uint16_t)((o << 8) | (o >> 8));
     }
+}
+
+static void hd_update_lut(uint16_t field, uint16_t ink) {
+    if(hd_lut_valid && hd_lut_fg == field && hd_lut_ink == ink) return;
+    hd_build_lut(hd_lut, field, ink);
     hd_lut_fg = field;
     hd_lut_ink = ink;
     hd_lut_valid = true;
+}
+
+/* App look (hdc_app): plain ink for text and lines, the app's accent colour
+ * where the accent mask says a filled box laid the ink, and a thin accent bar
+ * in the left margin. Set before every commit_hd; consumed by it. */
+static const uint8_t* hd_theme_mask = NULL;
+static bool hd_theme_on = false;
+static uint16_t hd_theme_ink = 0, hd_theme_accent = 0;
+static uint8_t* hd_mask_shadow = NULL;
+static bool hd_shadow_theme = false;
+static uint16_t hd_shadow_accent = 0;
+static uint16_t hd_lut_acc[256];
+static uint16_t hd_lut_acc_fg, hd_lut_acc_ink;
+static bool hd_lut_acc_valid = false;
+#define HD_THEME_BAR_W 3
+
+void furi_hal_display_hd_set_theme(const uint8_t* mask, bool on, uint16_t ink, uint16_t accent) {
+    hd_theme_on = on;
+    hd_theme_mask = on ? mask : NULL;
+    hd_theme_ink = ink;
+    hd_theme_accent = accent;
 }
 
 static inline uint16_t hd_mix(uint16_t px, int kr, int kg, int kb, int a) {
@@ -813,21 +840,39 @@ void furi_hal_display_commit_hd(const uint8_t* cov, const uint8_t* mono) {
 
     const bool use_bd = backdrop_requested && backdrop_buf;
     backdrop_requested = false;
-    const uint16_t field = fg_color, ink = bg_color;
+    const bool theme = hd_theme_on;
+    const uint16_t accent = hd_theme_accent;
+    const uint8_t* mask = theme ? hd_theme_mask : NULL;
+    hd_theme_on = false;
+    hd_theme_mask = NULL;
+    if(mask && !hd_mask_shadow) hd_mask_shadow = heap_caps_malloc(W * H, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if(!hd_mask_shadow) mask = NULL;
+    const uint16_t field = fg_color, ink = theme ? hd_theme_ink : bg_color;
     if(!use_bd) hd_update_lut(field, ink);
+    if(mask && !use_bd &&
+       (!hd_lut_acc_valid || hd_lut_acc_fg != field || hd_lut_acc_ink != accent)) {
+        hd_build_lut(hd_lut_acc, field, accent);
+        hd_lut_acc_fg = field;
+        hd_lut_acc_ink = accent;
+        hd_lut_acc_valid = true;
+    }
 
     size_t x0 = 0, x1 = W, y0 = 0, y1 = H;
     const bool full = !hd_active || !hd_shadow || !hd_shadow_valid || hd_shadow_fg != field ||
-                      hd_shadow_ink != ink || hd_shadow_backdrop != use_bd;
+                      hd_shadow_ink != ink || hd_shadow_backdrop != use_bd ||
+                      hd_shadow_theme != theme || (theme && hd_shadow_accent != accent) ||
+                      (mask && hd_shadow_theme && !hd_mask_shadow);
     if(!full) {
         size_t ax0 = W, ax1 = 0, ay0 = H, ay1 = 0;
         for(size_t y = 0; y < H; y++) {
             const uint8_t* a = &cov[y * W];
             const uint8_t* b = &hd_shadow[y * W];
-            if(memcmp(a, b, W) == 0) continue;
+            const uint8_t* ma = mask ? &mask[y * W] : NULL;
+            const uint8_t* mb = mask ? &hd_mask_shadow[y * W] : NULL;
+            if(memcmp(a, b, W) == 0 && (!ma || memcmp(ma, mb, W) == 0)) continue;
             size_t l = 0, r = W - 1;
-            while(a[l] == b[l]) l++;
-            while(a[r] == b[r]) r--;
+            while(l < r && a[l] == b[l] && (!ma || ma[l] == mb[l])) l++;
+            while(r > l && a[r] == b[r] && (!ma || ma[r] == mb[r])) r--;
             if(l < ax0) ax0 = l;
             if(r + 1 > ax1) ax1 = r + 1;
             if(y < ay0) ay0 = y;
@@ -870,14 +915,26 @@ void furi_hal_display_commit_hd(const uint8_t* cov, const uint8_t* mono) {
             const size_t y = stripe_y + row;
             uint16_t* dst = &rgb565_buf[row * win_w];
             const uint8_t* c = &cov[y * W + x0];
+            const uint8_t* mk = mask ? &mask[y * W + x0] : NULL;
             if(use_bd) {
                 const uint16_t* src = &backdrop_buf[y * W + x0];
                 for(size_t i = 0; i < win_w; i++) {
                     const int a = c[i];
-                    dst[i] = a == 0 ? src[i] : (a == 255 ? ink : hd_mix(src[i], kr, kg, kb, a));
+                    if(mk && mk[i]) {
+                        dst[i] = a == 0 ? src[i] :
+                                          (a == 255 ? accent : hd_mix(src[i], ar, ag, ab, a));
+                    } else {
+                        dst[i] = a == 0 ? src[i] : (a == 255 ? ink : hd_mix(src[i], kr, kg, kb, a));
+                    }
                 }
+            } else if(mk) {
+                for(size_t i = 0; i < win_w; i++) dst[i] = mk[i] ? hd_lut_acc[c[i]] : hd_lut[c[i]];
             } else {
                 for(size_t i = 0; i < win_w; i++) dst[i] = hd_lut[c[i]];
+            }
+            if(theme && x0 < HD_THEME_BAR_W) {
+                for(size_t xx = x0; xx < HD_THEME_BAR_W && xx < x1; xx++)
+                    if(c[xx - x0] == 0) dst[xx - x0] = accent;
             }
             if(hd_spr_n) hd_spr_row(dst, y, x0, win_w);
         }
@@ -898,6 +955,14 @@ void furi_hal_display_commit_hd(const uint8_t* cov, const uint8_t* mono) {
         hd_shadow_fg = field;
         hd_shadow_ink = ink;
         hd_shadow_backdrop = use_bd;
+        hd_shadow_theme = theme;
+        hd_shadow_accent = accent;
+        if(mask) {
+            for(size_t y = y0; y < y1; y++)
+                memcpy(&hd_mask_shadow[y * W + x0], &mask[y * W + x0], win_w);
+        } else if(hd_mask_shadow && theme) {
+            hd_shadow_valid = false;
+        }
         if(use_bd) backdrop_dirty = false;
     } else {
         hd_shadow_valid = false;
