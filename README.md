@@ -258,7 +258,7 @@ Bluetooth, backlight, clock, dolphin/passport, notification, power, storage, sys
 | Path | Used by |
 |---|---|
 | `/ext/Manifest` | Desktop (presence check) |
-| `/ext/dolphin/` + `manifest.txt` | Idle animations. Folders with `Width`/`Height` > 255 are colour animations (`frames.tca`, see [docs/EMBO.md](docs/EMBO.md)) |
+| `/ext/embo/` + `manifest.txt` | Idle animations (formerly `/ext/dolphin/`, moved automatically on first boot). Folders with `Width`/`Height` > 255 are colour animations (`frames.tca`, see [docs/EMBO.md](docs/EMBO.md)). Also `schedule.txt` (time of day, season, holidays), `calendar.txt` (state, timezone, birthday, ICS link) and `ui/` (Embo pictures for the HD screens) |
 | `/ext/asset_packs/<pack>/` | Custom desktop animation packs selected in Settings → Interface → Graphics → Asset Pack. The pack manifest may be in the pack root or its `Anims/` subfolder. |
 | `/ext/apps_assets/fmtx/` | MP3 tracks required by the FMTX FAP. |
 | `/ext/apps_assets/proto_pirate/` | ProtoPirate plugins, model database, and keystore data; keep with the updated ProtoPirate FAP. |

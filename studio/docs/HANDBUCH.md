@@ -130,9 +130,11 @@ Firmware mindestens so neu ist wie das Release (neue Apps brauchen die passende 
 ### Embo-Animationen
 
 Ab der Embo-Firmware zeigt der Leerlauf-Bildschirm den Waschbären **Embo** in Farbe statt des Delfins
-([mehr dazu](../../docs/EMBO.md)). Die 14 Animationen liegen unter `/ext/dolphin/L*_Embo_*_320x170/` und kommen mit dem
-SD-Abgleich aufs Gerät; `manifest.txt` wird dabei ersetzt. Alte Delfin-Ordner (`L1_Akira_128x64` usw.) bleiben auf der
-Karte liegen, werden aber nicht mehr abgespielt und können auf der Seite **Dateien** gelöscht werden.
+([mehr dazu](../../docs/EMBO.md)). Die 28 Animationen liegen unter `/ext/embo/L*_Embo_*_320x170/` und kommen mit dem
+SD-Abgleich aufs Gerät; `manifest.txt` wird dabei ersetzt. Welche Animation wann läuft (Tageszeit, Jahreszeit,
+Feiertage, Geburtstag), steht in `/ext/embo/schedule.txt`; Bundesland und eigener Kalender in `/ext/embo/calendar.txt`.
+Der alte Ordner `/ext/dolphin` wird beim ersten Start einmalig nach `/ext/embo` umgezogen; die alten
+Delfin-Animationen werden dabei gelöscht, eigene Animationen bleiben erhalten.
 
 ![Embo](../../docs/brand/embo/gif/L1_Embo_Hello_320x170.gif)
 
