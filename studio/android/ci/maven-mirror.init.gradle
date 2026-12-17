@@ -1,0 +1,23 @@
+// Gradle-Init-Skript für CI: Maven Central über Googles Spiegel laden.
+// repo.maven.apache.org antwortet GitHub-Runnern oft mit 429 (Too Many Requests);
+// der Spiegel steht deshalb in jedem Build (auch im Flutter-Gradle-Plugin) an erster Stelle.
+def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+
+def addFirst = { RepositoryHandler repos ->
+    def m = repos.maven { url = mirror; name = 'MavenCentralMirror' }
+    repos.remove(m)
+    repos.addFirst(m)
+}
+
+beforeSettings { settings ->
+    addFirst(settings.pluginManagement.repositories)
+}
+settingsEvaluated { settings ->
+    if (settings.pluginManagement.repositories.findByName('MavenCentralMirror') == null) {
+        addFirst(settings.pluginManagement.repositories)
+    }
+}
+allprojects {
+    addFirst(buildscript.repositories)
+    addFirst(repositories)
+}

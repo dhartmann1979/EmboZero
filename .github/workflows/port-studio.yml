@@ -106,6 +106,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
+      - name: Maven-Spiegel für Gradle
+        run: mkdir -p ~/.gradle/init.d && cp android/ci/maven-mirror.init.gradle ~/.gradle/init.d/
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
