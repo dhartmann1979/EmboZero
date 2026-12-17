@@ -14,7 +14,8 @@ dependencies:
   flutter:
     sdk: flutter
   flutter_blue_plus: ^2.3.17
-  flutter_libserialport: ^0.6.0
+  flutter_libserialport:
+    path: third_party/flutter_libserialport # ohne Android-Teil, siehe README.vendored.md
   flutter_svg: ^2.5.1
   http: ^1.6.0
   material_ui: ^1.12.0

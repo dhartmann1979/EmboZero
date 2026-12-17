@@ -26,21 +26,19 @@ class Emulator {
   static Future<Emulator> start() async {
     final py = python() ?? (throw StateError('Python mit protobuf + pyserial fehlt'));
     final root = await Directory.systemTemp.createTemp('portstudio-emu');
-    final sock = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
-    final port = sock.port;
-    await sock.close();
     final tools = File.fromUri(Platform.script).parent.path.contains('studio')
         ? '${Directory.current.path}/../tools/portstudio'
         : 'tools/portstudio';
     final proc = await Process.start(
       py,
-      ['-u', '-m', 'portstudio.emulator', '--root', root.path, '--port', '$port'],
+      ['-u', '-m', 'portstudio.emulator', '--root', root.path, '--port', '0'], // freien Port wählt der Emulator selbst (kein Wettlauf mit parallelen Tests)
       workingDirectory: tools,
       environment: {'PYTHONIOENCODING': 'utf-8', 'PYTHONUNBUFFERED': '1'},
     );
     final ready = proc.stdout.transform(utf8.decoder).firstWhere((l) => l.contains('Emulator läuft'));
     proc.stderr.transform(utf8.decoder).listen((_) {});
-    await ready.timeout(const Duration(seconds: 15));
+    final line = await ready.timeout(const Duration(seconds: 15));
+    final port = int.parse(RegExp(r'127\.0\.0\.1:(\d+)').firstMatch(line)!.group(1)!);
     return Emulator._(proc, port, root);
   }
 
