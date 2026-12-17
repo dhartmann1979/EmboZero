@@ -16,8 +16,13 @@ settingsEvaluated { settings ->
     if (settings.pluginManagement.repositories.findByName('MavenCentralMirror') == null) {
         addFirst(settings.pluginManagement.repositories)
     }
+    // Builds mit zentraler Repository-Verwaltung (z. B. Flutters Gradle-Plugin): dort eintragen.
+    addFirst(settings.dependencyResolutionManagement.repositories)
 }
-allprojects {
-    addFirst(buildscript.repositories)
-    addFirst(repositories)
+allprojects { p ->
+    addFirst(p.buildscript.repositories)
+    def mode = p.gradle.settings.dependencyResolutionManagement.repositoriesMode.get()
+    if (mode == RepositoriesMode.PREFER_PROJECT) {
+        addFirst(p.repositories)
+    }
 }
