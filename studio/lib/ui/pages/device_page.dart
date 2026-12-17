@@ -48,7 +48,8 @@ class _DevicePageState extends State<DevicePage> {
   Future<void> _screenshot() async {
     final f = c.frame.value;
     if (f == null) return;
-    final png = await lcdPng(f, N8Scope.of(context).accent);
+    final img = c.hdImage.value;
+    final png = img != null ? await hdPng(img) : await lcdPng(f, N8Scope.of(context).accent);
     final ts = DateTime.now().toIso8601String().substring(0, 19).replaceAll(':', '-');
     final path = await pickSave('screenshot-$ts.png');
     if (path == null) return;
@@ -98,6 +99,7 @@ class _DevicePageState extends State<DevicePage> {
                     },
                     screen: LcdView(
                       frame: c.frame,
+                      hd: c.hdImage,
                       bare: true,
                       placeholder: c.streaming ? 'Warte auf Bild …' : 'Live-Bild aus',
                     ),

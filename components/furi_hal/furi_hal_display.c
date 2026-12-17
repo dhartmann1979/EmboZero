@@ -108,6 +108,8 @@ static esp_lcd_panel_handle_t panel_handle = NULL;
 static esp_lcd_panel_io_handle_t io_handle = NULL;
 static bool panel_is_asleep = false; /* guards the sleep/wake pair */
 static uint16_t* rgb565_buf = NULL; // STRIPE_HEIGHT lines only
+static esp_err_t display_draw_bitmap(
+    esp_lcd_panel_handle_t panel, int x0, int y0, int x1, int y1, const void* px);
 static SemaphoreHandle_t lcd_flush_done = NULL;
 static uint8_t x_scale_lut[SCALED_WIDTH];
 static uint8_t y_scale_lut[SCALED_HEIGHT];
@@ -188,7 +190,7 @@ bool furi_hal_display_draw_rgb565(
     if(!panel_handle || !io_handle || !pixels || !width || !height ||
        (uint32_t)x + width > LCD_H_RES || (uint32_t)y + height > LCD_V_RES) return false;
     if(!furi_hal_spi_bus_lock_timeout(DISPLAY_BUS_LOCK_TIMEOUT_MS)) return false;
-    esp_err_t result = esp_lcd_panel_draw_bitmap(panel_handle, x, y, x + width, y + height, pixels);
+    esp_err_t result = display_draw_bitmap(panel_handle, x, y, x + width, y + height, pixels);
     /* Keep the bus lock until the DMA queue is empty; see furi_hal_display_sync(). */
     bool drained = furi_hal_display_sync();
     furi_hal_spi_bus_unlock();
@@ -346,7 +348,7 @@ static void display_fill_color(uint16_t color) {
     furi_hal_spi_bus_lock();
     for(int y = 0; y < LCD_V_RES; y++) {
         furi_hal_display_prepare_flush();
-        esp_lcd_panel_draw_bitmap(panel_handle, 0, y, LCD_H_RES, y + 1, line);
+        display_draw_bitmap(panel_handle, 0, y, LCD_H_RES, y + 1, line);
         furi_hal_display_wait_flush();
     }
     furi_hal_spi_bus_unlock();
@@ -504,7 +506,7 @@ static bool display_paint_rect_unlocked(
 
         if(!furi_hal_spi_bus_lock_timeout(DISPLAY_BUS_LOCK_TIMEOUT_MS)) return false;
         furi_hal_display_prepare_flush();
-        esp_lcd_panel_draw_bitmap(
+        display_draw_bitmap(
             panel_handle, x, y + y_off, x + w, y + y_off + chunk_h, rgb565_buf);
         /* Drain the panel's DMA queue while the shared-bus mutex is still held.
          * esp_lcd releases the SPI bus as soon as it has queued the transfer,
@@ -657,7 +659,7 @@ static void display_commit_backdrop(const uint8_t* data) {
             break;
         }
         furi_hal_display_prepare_flush();
-        esp_lcd_panel_draw_bitmap(
+        display_draw_bitmap(
             panel_handle, x0, stripe_y, x1, stripe_y + stripe_h, rgb565_buf);
         furi_hal_display_wait_flush();
         furi_hal_display_sync();
@@ -811,6 +813,95 @@ static bool hd_spr_same(void) {
            (hd_spr_n == 0 || memcmp(hd_spr, hd_spr_shown, hd_spr_n * sizeof(*hd_spr)) == 0);
 }
 
+
+/* ---- panel mirror for remote viewing (Studio live view in HD) ----------- */
+/* When enabled, every block sent to the panel is also copied into a full
+ * 320x170 RGB565 copy (PSRAM, panel byte order); the changed area since the
+ * last take is tracked so a remote viewer only gets what changed. */
+static uint16_t* mirror_buf = NULL;
+static SemaphoreHandle_t mirror_lock = NULL;
+static volatile bool mirror_on = false;
+static int mirror_x0, mirror_y0, mirror_x1, mirror_y1; /* dirty, x1/y1 exclusive */
+static bool mirror_full = true;
+
+static void mirror_copy(int x0, int y0, int x1, int y1, const uint16_t* px) {
+    if(!mirror_on || !mirror_buf || !px) return;
+    if(x0 < 0 || y0 < 0 || x1 > LCD_H_RES || y1 > LCD_V_RES || x0 >= x1 || y0 >= y1) return;
+    xSemaphoreTake(mirror_lock, portMAX_DELAY);
+    const int w = x1 - x0;
+    for(int y = y0; y < y1; y++)
+        memcpy(&mirror_buf[(size_t)y * LCD_H_RES + x0], &px[(size_t)(y - y0) * w], (size_t)w * 2);
+    if(mirror_x0 >= mirror_x1) {
+        mirror_x0 = x0, mirror_x1 = x1, mirror_y0 = y0, mirror_y1 = y1;
+    } else {
+        if(x0 < mirror_x0) mirror_x0 = x0;
+        if(x1 > mirror_x1) mirror_x1 = x1;
+        if(y0 < mirror_y0) mirror_y0 = y0;
+        if(y1 > mirror_y1) mirror_y1 = y1;
+    }
+    xSemaphoreGive(mirror_lock);
+}
+
+static esp_err_t display_draw_bitmap(
+    esp_lcd_panel_handle_t panel,
+    int x0,
+    int y0,
+    int x1,
+    int y1,
+    const void* px) {
+    esp_err_t r = esp_lcd_panel_draw_bitmap(panel, x0, y0, x1, y1, px);
+    mirror_copy(x0, y0, x1, y1, px);
+    return r;
+}
+
+bool furi_hal_display_mirror_enable(bool enable) {
+    if(!panel_handle || LCD_H_RES * LCD_V_RES < 320 * 170) return false;
+    if(!mirror_lock) mirror_lock = xSemaphoreCreateMutex();
+    if(enable && !mirror_buf) {
+        mirror_buf = heap_caps_calloc(
+            (size_t)LCD_H_RES * LCD_V_RES, sizeof(uint16_t), MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+        if(!mirror_buf) return false;
+    }
+    xSemaphoreTake(mirror_lock, portMAX_DELAY);
+    mirror_on = enable;
+    mirror_full = true;
+    mirror_x0 = mirror_x1 = 0;
+    xSemaphoreGive(mirror_lock);
+    if(enable) {
+        /* make the next commit repaint everything so the mirror is complete */
+        fb_shadow_valid = false;
+        hd_shadow_valid = false;
+        margin_painted = false;
+    }
+    return true;
+}
+
+size_t furi_hal_display_mirror_take(uint8_t* out, size_t cap) {
+    if(!mirror_on || !mirror_buf || !out) return 0;
+    xSemaphoreTake(mirror_lock, portMAX_DELAY);
+    int x0 = mirror_x0, y0 = mirror_y0, x1 = mirror_x1, y1 = mirror_y1;
+    if(mirror_full) x0 = 0, y0 = 0, x1 = LCD_H_RES, y1 = LCD_V_RES;
+    size_t len = 0;
+    const size_t need = 12 + (size_t)(x1 - x0) * (y1 - y0) * 2;
+    if(x0 < x1 && y0 < y1 && need <= cap) {
+        /* "EHD1", then rect x, y, w, h (u16 LE), then RGB565 big endian */
+        memcpy(out, "EHD1", 4);
+        const uint16_t hdr[4] = {(uint16_t)x0, (uint16_t)y0, (uint16_t)(x1 - x0), (uint16_t)(y1 - y0)};
+        memcpy(out + 4, hdr, 8);
+        uint8_t* d = out + 12;
+        const int w = x1 - x0;
+        for(int y = y0; y < y1; y++) {
+            memcpy(d, &mirror_buf[(size_t)y * LCD_H_RES + x0], (size_t)w * 2);
+            d += (size_t)w * 2;
+        }
+        len = need;
+        mirror_full = false;
+        mirror_x0 = mirror_x1 = 0;
+    }
+    xSemaphoreGive(mirror_lock);
+    return len;
+}
+
 bool furi_hal_display_hd_available(void) {
     return panel_handle && rgb565_buf && scale_mode_pending == FuriHalDisplayScaleHd &&
            LCD_H_RES == 320 && LCD_V_RES == 170;
@@ -943,7 +1034,7 @@ void furi_hal_display_commit_hd(const uint8_t* cov, const uint8_t* mono) {
             break;
         }
         furi_hal_display_prepare_flush();
-        esp_lcd_panel_draw_bitmap(panel_handle, x0, stripe_y, x1, stripe_y + stripe_h, rgb565_buf);
+        display_draw_bitmap(panel_handle, x0, stripe_y, x1, stripe_y + stripe_h, rgb565_buf);
         furi_hal_display_wait_flush();
         furi_hal_display_sync();
         furi_hal_spi_bus_unlock();
@@ -1159,7 +1250,7 @@ void furi_hal_display_commit(const uint8_t* data, uint32_t size) {
             break;
         }
         furi_hal_display_prepare_flush();
-        esp_lcd_panel_draw_bitmap(
+        display_draw_bitmap(
             panel_handle,
             MARGIN_X + sx0, MARGIN_Y + stripe_y,
             MARGIN_X + sx1, MARGIN_Y + stripe_y + stripe_h,

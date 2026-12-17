@@ -2,6 +2,7 @@
 #include "momentum_settings.h"
 #include <assets_icons.h>
 #include <furi_hal_power.h>
+#include <hdc.h>
 
 #define TAG "GuiSrv"
 
@@ -72,6 +73,38 @@ static bool gui_redraw_fs(Gui* gui) {
     }
 }
 
+static bool gui_status_bar_hd(Gui* gui) {
+    return hdc_mirroring() && gui->canvas->orientation == CanvasOrientationHorizontal;
+}
+
+/* Frame around a group of status bar icons. The mono screen gets the classic
+ * double frame; the HD screen a thin rounded outline instead, since the
+ * scaled-up double line looks heavy at 320x170. */
+static void gui_status_bar_group_frame(Gui* gui, int32_t x, int32_t w) {
+    const bool hd = gui_status_bar_hd(gui);
+    if(hd) hdc_suspend(true);
+    canvas_frame_set(gui->canvas, x, GUI_STATUS_BAR_Y, w, GUI_STATUS_BAR_HEIGHT);
+    canvas_set_color(gui->canvas, ColorBlack);
+    canvas_draw_rframe(gui->canvas, 0, 0, canvas_width(gui->canvas), canvas_height(gui->canvas), 1);
+    canvas_draw_line(
+        gui->canvas,
+        canvas_width(gui->canvas) - 2,
+        1,
+        canvas_width(gui->canvas) - 2,
+        canvas_height(gui->canvas) - 2);
+    canvas_draw_line(
+        gui->canvas,
+        1,
+        canvas_height(gui->canvas) - 2,
+        canvas_width(gui->canvas) - 2,
+        canvas_height(gui->canvas) - 2);
+    if(hd) {
+        hdc_suspend(false);
+        hdc_v_rrect(
+            HdcSet, x + 0.3f, GUI_STATUS_BAR_Y + 0.3f, w - 0.6f, GUI_STATUS_BAR_HEIGHT - 1.6f, 4.0f, 1.3f, 150);
+    }
+}
+
 static void gui_redraw_status_bar(Gui* gui, bool need_attention) {
     if(gui->hide_statusbar_count > 0) return;
 
@@ -97,7 +130,11 @@ static void gui_redraw_status_bar(Gui* gui, bool need_attention) {
         canvas_draw_box(gui->canvas, 89, 3, 38, 6);
         canvas_set_color(gui->canvas, ColorBlack);
         canvas_set_bitmap_mode(gui->canvas, 1);
+        /* the HD screen keeps a clean background behind the bar */
+        const bool hd = gui_status_bar_hd(gui);
+        if(hd) hdc_suspend(true);
         canvas_draw_icon(gui->canvas, 0, 0, &I_Background_128x11);
+        if(hd) hdc_suspend(false);
         canvas_set_bitmap_mode(gui->canvas, 0);
     } else {
         canvas_set_color(gui->canvas, ColorBlack);
@@ -134,27 +171,7 @@ static void gui_redraw_status_bar(Gui* gui, bool need_attention) {
     }
     // Draw frame around icons on the right
     if(right_used) {
-        canvas_frame_set(
-            gui->canvas,
-            GUI_DISPLAY_WIDTH - 3 - right_used,
-            GUI_STATUS_BAR_Y,
-            right_used + 3,
-            GUI_STATUS_BAR_HEIGHT);
-        canvas_set_color(gui->canvas, ColorBlack);
-        canvas_draw_rframe(
-            gui->canvas, 0, 0, canvas_width(gui->canvas), canvas_height(gui->canvas), 1);
-        canvas_draw_line(
-            gui->canvas,
-            canvas_width(gui->canvas) - 2,
-            1,
-            canvas_width(gui->canvas) - 2,
-            canvas_height(gui->canvas) - 2);
-        canvas_draw_line(
-            gui->canvas,
-            1,
-            canvas_height(gui->canvas) - 2,
-            canvas_width(gui->canvas) - 2,
-            canvas_height(gui->canvas) - 2);
+        gui_status_bar_group_frame(gui, GUI_DISPLAY_WIDTH - 3 - right_used, right_used + 3);
     }
 
     // Left side
@@ -209,21 +226,7 @@ static void gui_redraw_status_bar(Gui* gui, bool need_attention) {
     }
     // Draw frame around icons on the left
     if(left_used) {
-        canvas_frame_set(gui->canvas, 0, 0, left_used + 3, GUI_STATUS_BAR_HEIGHT);
-        canvas_draw_rframe(
-            gui->canvas, 0, 0, canvas_width(gui->canvas), canvas_height(gui->canvas), 1);
-        canvas_draw_line(
-            gui->canvas,
-            canvas_width(gui->canvas) - 2,
-            1,
-            canvas_width(gui->canvas) - 2,
-            canvas_height(gui->canvas) - 2);
-        canvas_draw_line(
-            gui->canvas,
-            1,
-            canvas_height(gui->canvas) - 2,
-            canvas_width(gui->canvas) - 2,
-            canvas_height(gui->canvas) - 2);
+        gui_status_bar_group_frame(gui, 0, left_used + 3);
     }
 }
 

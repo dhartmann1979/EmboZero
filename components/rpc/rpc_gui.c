@@ -11,6 +11,7 @@
 
 #include <flipper.pb.h>
 #include <gui.pb.h>
+#include <furi_hal_display.h>
 
 // Contract assertion
 _Static_assert(InputKeyMAX == 6, "InputKeyMAX");
@@ -87,6 +88,10 @@ typedef struct {
 
     bool virtual_display_not_empty;
     bool is_streaming;
+    /* HD stream: the panel image itself (furi_hal_display mirror), sent as
+     * "EHD1" changed-area frames; requested by the Studio with hd_format = 1 */
+    bool hd_stream;
+    size_t hd_cap;
 
     uint32_t input_key_counter[InputKeyMAX];
     uint32_t input_counter;
@@ -110,6 +115,17 @@ static void rpc_system_gui_screen_stream_frame_callback(
     furi_assert(context);
 
     RpcGuiSystem* rpc_gui = (RpcGuiSystem*)context;
+    if(rpc_gui->hd_stream) {
+        /* the panel mirror already holds the image; just wake the worker */
+        if(furi_mutex_acquire(rpc_gui->frame_mutex, 0) != FuriStatusOk) return;
+        if(orientation < COUNT_OF(rpc_system_gui_screen_orientation_map))
+            rpc_gui->pending_orientation = orientation;
+        rpc_gui->frame_pending = true;
+        furi_mutex_release(rpc_gui->frame_mutex);
+        furi_thread_flags_set(
+            furi_thread_get_id(rpc_gui->transmit_thread), RpcGuiWorkerFlagTransmit);
+        return;
+    }
     const size_t frame_size = rpc_gui->transmit_frame->content.gui_screen_frame.data->size;
 
     /* Never crash the GUI thread over a size mismatch (was furi_assert). */
@@ -141,8 +157,19 @@ static int32_t rpc_system_gui_screen_stream_frame_transmit_thread(void* context)
     const size_t frame_size = screen->data->size;
     uint32_t transmit_time = 0;
     while(true) {
-        uint32_t flags =
-            furi_thread_flags_wait(RpcGuiWorkerFlagAny, FuriFlagWaitAny, FuriWaitForever);
+        /* HD: also look every 150 ms, since colour animations update the
+         * panel without a GUI frame */
+        uint32_t flags = furi_thread_flags_wait(
+            RpcGuiWorkerFlagAny,
+            FuriFlagWaitAny,
+            rpc_gui->hd_stream ? furi_ms_to_ticks(150) : FuriWaitForever);
+        if(flags & FuriFlagError) {
+            if(!rpc_gui->hd_stream) continue;
+            flags = RpcGuiWorkerFlagTransmit;
+            furi_mutex_acquire(rpc_gui->frame_mutex, FuriWaitForever);
+            rpc_gui->frame_pending = true;
+            furi_mutex_release(rpc_gui->frame_mutex);
+        }
 
         if(flags & RpcGuiWorkerFlagExit) {
             break;
@@ -150,6 +177,37 @@ static int32_t rpc_system_gui_screen_stream_frame_transmit_thread(void* context)
 
         if(flags & RpcGuiWorkerFlagTransmit) {
             bool have_frame = false;
+            if(rpc_gui->hd_stream) {
+                furi_mutex_acquire(rpc_gui->frame_mutex, FuriWaitForever);
+                const bool pending = rpc_gui->frame_pending;
+                rpc_gui->frame_pending = false;
+                screen->orientation =
+                    rpc_system_gui_screen_orientation_map[rpc_gui->pending_orientation];
+                furi_mutex_release(rpc_gui->frame_mutex);
+                if(pending) {
+                    const size_t len =
+                        furi_hal_display_mirror_take(screen->data->bytes, rpc_gui->hd_cap);
+                    if(len) {
+                        screen->data->size = len;
+                        transmit_time = furi_get_tick();
+                        rpc_send(rpc_gui->session, rpc_gui->transmit_frame);
+                        transmit_time = furi_get_tick() - transmit_time;
+                        /* HD frames are big: at most ~15 per second */
+                        uint32_t delay = furi_ms_to_ticks(66);
+                        delay = transmit_time < delay ? delay - transmit_time : 0;
+                        if(delay) {
+                            uint32_t ef = furi_thread_flags_wait(
+                                RpcGuiWorkerFlagExit, FuriFlagWaitAny | FuriFlagNoClear, delay);
+                            if(!(ef & FuriFlagError) && (ef & RpcGuiWorkerFlagExit)) break;
+                        }
+                        if(rpc_gui->frame_pending)
+                            furi_thread_flags_set(
+                                furi_thread_get_id(rpc_gui->transmit_thread),
+                                RpcGuiWorkerFlagTransmit);
+                    }
+                }
+                continue;
+            }
             furi_mutex_acquire(rpc_gui->frame_mutex, FuriWaitForever);
             if(rpc_gui->frame_pending) {
                 memcpy(screen->data->bytes, rpc_gui->pending_frame, frame_size);
@@ -228,6 +286,8 @@ static void rpc_system_gui_screen_stream_stop(RpcGuiSystem* rpc_gui) {
     rpc_gui->last_sent_frame = NULL;
     rpc_gui->frame_pending = false;
     rpc_gui->last_sent_valid = false;
+    if(rpc_gui->hd_stream) furi_hal_display_mirror_enable(false);
+    rpc_gui->hd_stream = false;
 }
 
 static void rpc_system_gui_start_screen_stream_process(const PB_Main* request, void* context) {
@@ -248,6 +308,14 @@ static void rpc_system_gui_start_screen_stream_process(const PB_Main* request, v
 
         rpc_gui->is_streaming = true;
         size_t framebuffer_size = gui_get_framebuffer_size(rpc_gui->gui);
+        rpc_gui->hd_stream =
+            request->content.gui_start_screen_stream_request.hd_format == 1 &&
+            furi_hal_display_mirror_enable(true);
+        if(rpc_gui->hd_stream) {
+            rpc_gui->hd_cap = 12 + (size_t)furi_hal_display_get_h_res() *
+                                       furi_hal_display_get_v_res() * 2;
+            framebuffer_size = rpc_gui->hd_cap;
+        }
         // Reusable Frame
         rpc_gui->transmit_frame = malloc(sizeof(PB_Main));
         rpc_gui->transmit_frame->which_content = PB_Main_gui_screen_frame_tag;
@@ -256,8 +324,8 @@ static void rpc_system_gui_start_screen_stream_process(const PB_Main* request, v
             malloc(PB_BYTES_ARRAY_T_ALLOCSIZE(framebuffer_size));
         rpc_gui->transmit_frame->content.gui_screen_frame.data->size = framebuffer_size;
         rpc_gui->frame_mutex = furi_mutex_alloc(FuriMutexTypeNormal);
-        rpc_gui->pending_frame = malloc(framebuffer_size);
-        rpc_gui->last_sent_frame = malloc(framebuffer_size);
+        rpc_gui->pending_frame = malloc(rpc_gui->hd_stream ? 1 : framebuffer_size);
+        rpc_gui->last_sent_frame = malloc(rpc_gui->hd_stream ? 1 : framebuffer_size);
         rpc_gui->frame_pending = false;
         rpc_gui->last_sent_valid = false;
         // Transmission thread for async TX
@@ -267,6 +335,8 @@ static void rpc_system_gui_start_screen_stream_process(const PB_Main* request, v
         // GUI framebuffer callback
         gui_add_framebuffer_callback(
             rpc_gui->gui, rpc_system_gui_screen_stream_frame_callback, context);
+        /* HD: redraw now so the viewer gets a complete first image */
+        if(rpc_gui->hd_stream) gui_update(rpc_gui->gui);
     }
 }
 

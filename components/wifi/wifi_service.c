@@ -10,6 +10,8 @@
 #include <btshim.h>
 #include <gui/gui.h>
 #include <gui/view_port.h>
+#include <gui/canvas_i.h>
+#include <hdc.h>
 #include <storage/storage.h>
 #include <string.h>
 
@@ -81,8 +83,22 @@ static void wifi_draw_statusbar_callback(Canvas* canvas, void* context) {
         px = wifi_icon_idle;
         n = sizeof(wifi_icon_idle) / sizeof(wifi_icon_idle[0]);
     }
+    int32_t ox, oy;
+    const bool hd = canvas_hd_native_begin(canvas, &ox, &oy);
     for(size_t i = 0; i < n; i++) {
         canvas_draw_dot(canvas, px[i].x, px[i].y);
+    }
+    if(hd) {
+        /* HD screen: round arcs instead of scaled-up dots; when not connected
+         * the outer arcs stay faintly visible */
+        const bool full = wlan_hal_is_connected();
+        const float cx = ox + 4.0f, cy = oy + 6.9f;
+        const float a0 = -3.14159265f * 0.75f, a1 = -3.14159265f * 0.25f;
+        hdc_v_disc(HdcSet, cx, cy, 0.85f, 255);
+        hdc_v_arc(HdcSet, cx, cy, 2.6f, a0, a1, 2.0f, 255);
+        hdc_v_arc(HdcSet, cx, cy, 4.6f, a0, a1, 2.0f, full ? 255 : 70);
+        hdc_v_arc(HdcSet, cx, cy, 6.6f, a0, a1, 2.0f, full ? 255 : 70);
+        canvas_hd_native_end(canvas);
     }
 }
 

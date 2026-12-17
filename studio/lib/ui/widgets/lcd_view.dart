@@ -1,4 +1,5 @@
-// Live-Bild des Geräts (128×64) im Stil des T-Embed-Displays: Pixel auf Bernstein.
+// Live-Bild des Geräts: 128×64 mono im Stil des T-Embed-Displays (Pixel auf Bernstein)
+// oder, mit HD-Firmware, das Farbbild des Displays (320×170).
 
 import 'dart:ui' as ui;
 
@@ -6,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../device/device.dart';
+import '../../device/hd_screen.dart';
 import '../../theme/n8_theme.dart';
 
 const lcdOn = Color(0xFF1A0E02);
@@ -19,7 +21,7 @@ class LcdPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     canvas.drawRect(Offset.zero & size, Paint()..color = bg);
     final f = frame;
-    if (f == null) return;
+    if (f == null || HdScreen.isHd(f)) return;
     final px = size.width / 128, py = size.height / 64;
     final paint = Paint()..color = fg;
     final rows = frameToRows(f);
@@ -46,10 +48,27 @@ class LcdPainter extends CustomPainter {
 
 class LcdView extends StatelessWidget {
   final ValueListenable<Uint8List?> frame;
+  /// Farbbild des Displays; ist es da, wird es statt des Mono-Bildes gezeigt.
+  final ValueListenable<ui.Image?>? hd;
   final String? placeholder;
   /// Ohne eigenen Rahmen (z. B. im gezeichneten Gehäuse).
   final bool bare;
-  const LcdView({super.key, required this.frame, this.placeholder, this.bare = false});
+  const LcdView({super.key, required this.frame, this.hd, this.placeholder, this.bare = false});
+
+  Widget _screen(Uint8List? f, Color bg) {
+    final mono = CustomPaint(painter: LcdPainter(f, bg, lcdOn));
+    final h = hd;
+    if (h == null) return mono;
+    return ValueListenableBuilder<ui.Image?>(
+      valueListenable: h,
+      builder: (_, img, _) => img == null
+          ? mono
+          : ColoredBox(
+              color: Colors.black,
+              child: RawImage(image: img, fit: BoxFit.contain, filterQuality: FilterQuality.medium),
+            ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -62,7 +81,7 @@ class LcdView extends StatelessWidget {
         builder: (_, f, _) => Stack(
           fit: StackFit.expand,
           children: [
-            CustomPaint(painter: LcdPainter(f, bg, lcdOn)),
+            _screen(f, bg),
             if (f == null && placeholder != null)
               Center(
                 child: Text(
@@ -93,7 +112,7 @@ class LcdView extends StatelessWidget {
             builder: (_, f, _) => Stack(
               fit: StackFit.expand,
               children: [
-                CustomPaint(painter: LcdPainter(f, bg, lcdOn)),
+                _screen(f, bg),
                 if (f == null && placeholder != null)
                   Center(
                     child: Text(
@@ -109,6 +128,21 @@ class LcdView extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Bildschirmfoto des Farbbildes als PNG (doppelte Größe, ohne Glättung).
+Future<Uint8List> hdPng(ui.Image img, {int scale = 2}) async {
+  final rec = ui.PictureRecorder();
+  final w = img.width * scale, h = img.height * scale;
+  Canvas(rec).drawImageRect(
+    img,
+    Rect.fromLTWH(0, 0, img.width.toDouble(), img.height.toDouble()),
+    Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble()),
+    Paint()..filterQuality = FilterQuality.none,
+  );
+  final out = await rec.endRecording().toImage(w, h);
+  final data = await out.toByteData(format: ui.ImageByteFormat.png);
+  return data!.buffer.asUint8List();
 }
 
 /// Bildschirmfoto als PNG (vergrößert, ohne Glättung).

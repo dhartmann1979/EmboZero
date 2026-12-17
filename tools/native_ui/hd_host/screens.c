@@ -6,7 +6,7 @@
 #include <hdc_app.h>
 extern const char* g_out;
 void scr_dialog(Canvas*); void scr_popup(Canvas*, int); void scr_text(Canvas*); void scr_byte(Canvas*);
-void scr_receiver(Canvas*); void scr_scanning(Canvas*); void scr_embo(Canvas*, int);
+void scr_receiver(Canvas*); void scr_scanning(Canvas*); void scr_embo(Canvas*, int); void scr_status(Canvas*, int);
 static Canvas* c;
 void glue_sprites_on(void);
 static void go(const char* name) { g_out = name; canvas_commit(c); }
@@ -14,10 +14,32 @@ static void pre(const char* name) { char fn[256]; g_out = name; snprintf(fn, siz
 int main(int argc, char** argv) {
     c = canvas_init();
     canvas_frame_set(c, 0, 0, 128, 64);
+    if(argc > 1 && !strcmp(argv[1], "status")) {
+        pre("s_status"); canvas_reset(c); scr_status(c, 0); go("s_status"); pre("s_status2"); canvas_reset(c); scr_status(c, 1); go("s_status2");
+        return 0;
+    }
     if(argc > 1 && !strcmp(argv[1], "embo")) {
         glue_sprites_on();
         static const char* n[] = {"e_happy", "e_hungry", "e_pet", "e_sleep"};
         for(int k = 0; k < 4; k++) { pre(n[k]); canvas_reset(c); scr_embo(c, k); go(n[k]); }
+        return 0;
+    }
+    if(argc > 1 && !strcmp(argv[1], "sicons")) {
+        static const struct { const Icon* i; const char* n; } ic[] = {
+            {&I_Battery_26x8, "Battery"}, {&I_SDcardMounted_11x8, "SD"}, {&I_SDcardFail_11x8, "SDfail"},
+            {&I_Bluetooth_Idle_5x8, "BtIdle"}, {&I_Bluetooth_Connected_16x8, "BtConn"}, {&I_BLE_beacon_7x8, "Beacon"},
+            {&I_Lock_7x8, "Lock"}, {&I_Muted_8x8, "Muted"}, {&I_Hidden_window_9x8, "Hidden"}, {&I_Rpc_active_7x8, "Rpc"},
+            {&I_Exp_module_connected_12x8, "Exp"}, {&I_GameMode_11x8, "Game"}, {&I_Charging_lightning_9x10, "Chg"},
+        };
+        for(size_t k = 0; k < sizeof(ic) / sizeof(ic[0]); k++) {
+            canvas_reset(c); canvas_draw_icon(c, 0, 0, ic[k].i);
+            uint8_t* b = u8g2_GetBufferPtr(&c->fb);
+            printf("%s\n", ic[k].n);
+            for(int y = 0; y < icon_get_height(ic[k].i); y++) {
+                for(int x = 0; x < icon_get_width(ic[k].i); x++) putchar((b[(y / 8) * 128 + x] >> (y % 8)) & 1 ? '#' : '.');
+                putchar('\n');
+            }
+        }
         return 0;
     }
     if(argc > 1 && !strcmp(argv[1], "icons")) {

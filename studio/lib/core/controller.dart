@@ -2,6 +2,7 @@
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
@@ -12,6 +13,7 @@ import '../content/sd_content.dart';
 import '../device/channel.dart';
 import '../device/android_usb.dart';
 import '../device/device.dart';
+import '../device/hd_screen.dart';
 import '../device/network.dart';
 import '../device/ports.dart';
 import '../device/rpc.dart';
@@ -54,6 +56,10 @@ class AppController extends ChangeNotifier {
   final log = <LogLine>[];
   final message = ValueNotifier<String?>(null);
   final frame = ValueNotifier<Uint8List?>(null);
+  /// Farbbild des Displays (HD-Firmware); null bei Mono-Bild.
+  final hdImage = ValueNotifier<ui.Image?>(null);
+  HdScreen? _hd;
+  bool _hdDecoding = false, _hdDirty = false;
   bool streaming = false;
 
   List<Release> releases = [];
@@ -396,6 +402,7 @@ class AppController extends ChangeNotifier {
     cardChecked = false;
     streaming = false;
     frame.value = null;
+    _resetHd();
     sdSpace = null;
     power = {};
     installed = [];
@@ -410,6 +417,7 @@ class AppController extends ChangeNotifier {
     device = null;
     streaming = false;
     frame.value = null;
+    _resetHd();
     dev.rpc.onClosed = null;
     connectStatus = reason;
     notifyListeners();
@@ -462,7 +470,45 @@ class AppController extends ChangeNotifier {
 
   void _onFrame(Uint8List f) {
     _lastFrame = DateTime.now();
+    if (HdScreen.isHd(f)) {
+      final hd = _hd ??= HdScreen();
+      if (!hd.apply(f) || !hd.complete) return;
+      if (frame.value != HdScreen.marker) frame.value = HdScreen.marker;
+      _hdDirty = true;
+      _hdDecode();
+      return;
+    }
+    _resetHd();
     if (!listEquals(frame.value, f)) frame.value = f; // gleiches Bild nicht neu zeichnen
+  }
+
+  /// Farbbild in ein ui.Image wandeln; kommen Teilbilder schneller, als gewandelt wird, wird nur das letzte gezeigt.
+  void _hdDecode() {
+    final hd = _hd;
+    if (_hdDecoding || !_hdDirty || hd == null) return;
+    _hdDecoding = true;
+    _hdDirty = false;
+    ui.decodeImageFromPixels(Uint8List.fromList(hd.rgba), HdScreen.width, HdScreen.height, ui.PixelFormat.rgba8888,
+        (img) {
+      _hdDecoding = false;
+      if (_hd != hd) {
+        img.dispose();
+        return;
+      }
+      final old = hdImage.value;
+      hdImage.value = img;
+      old?.dispose();
+      _hdDecode();
+    });
+  }
+
+  void _resetHd() {
+    if (_hd == null && hdImage.value == null) return;
+    _hd = null;
+    _hdDirty = false;
+    final old = hdImage.value;
+    hdImage.value = null;
+    old?.dispose();
   }
 
   /// Kommt länger kein Bild, Stream neu anfordern. Die Firmware baut die RPC-Sitzung nach einem Fehler neu auf,
@@ -744,6 +790,7 @@ class AppController extends ChangeNotifier {
       device = null;
       streaming = false;
       frame.value = null;
+      _resetHd();
       notifyListeners();
     }
     final ok = await run('Reset in den Flash-Modus', (j) async {
@@ -851,6 +898,7 @@ class AppController extends ChangeNotifier {
       device = null;
       streaming = false;
       frame.value = null;
+      _resetHd();
       notifyListeners();
     }
     final ok = await run('Komplett flashen', (j) async {

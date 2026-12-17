@@ -113,6 +113,25 @@ void hdc_text(HdcMode m, HdcFont f, int x, int baseline, int mono_w, HdcAlign al
 /** True if the HD font has a glyph for every character of the string. */
 bool hdc_text_supported(HdcFont f, const char* utf8);
 
+/* ---- Vector drawing in mono coordinates (floats, pixel edges) ------------
+ * Shapes are anti-aliased in panel pixels. Coordinates and radii are mono
+ * units (1 mono pixel = 2.4375 panel pixels); `stroke` and `width` are panel
+ * pixels; stroke 0 fills. alpha 255 = full ink. */
+void hdc_v_rrect(HdcMode m, float x, float y, float w, float h, float r, float stroke, uint8_t alpha);
+void hdc_v_capsule(HdcMode m, float x0, float y0, float x1, float y1, float width, uint8_t alpha);
+void hdc_v_disc(HdcMode m, float cx, float cy, float r, uint8_t alpha);
+/* Arc of radius r around cx,cy from angle a0 to a1 (radians, 0 = right,
+ * clockwise because y points down), round ends. */
+void hdc_v_arc(HdcMode m, float cx, float cy, float r, float a0, float a1, float width, uint8_t alpha);
+/* Filled polygon (convex or not, even-odd), up to 16 points. */
+void hdc_v_poly(HdcMode m, const float* xy, int n, uint8_t alpha);
+
+/** Vector stand-ins for small mono icons (status bar). draw() gets the
+ *  drawing mode and the icon's top-left mono position. hdc_vicon() returns true if it drew one. */
+typedef void (*HdcViconDraw)(HdcMode m, float x, float y);
+void hdc_vicon_register(const void* icon, HdcViconDraw draw);
+bool hdc_vicon(const void* icon, HdcMode m, int x, int y);
+
 /** Colour replacement for a mono icon (Embo instead of the dolphin, the
  *  T-Embed instead of the Flipper). The hook returns true when it has queued
  *  a colour sprite for the icon at mono position x,y; the icon is then left

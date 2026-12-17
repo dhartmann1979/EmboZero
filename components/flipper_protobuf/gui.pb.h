@@ -41,7 +41,8 @@ typedef struct _PB_Gui_ScreenFrame {
 } PB_Gui_ScreenFrame;
 
 typedef struct _PB_Gui_StartScreenStreamRequest {
-    char dummy_field;
+    /* 0: classic 128x64 frames; 1: HD panel image ("EHD1" changed-area frames) */
+    uint32_t hd_format;
 } PB_Gui_StartScreenStreamRequest;
 
 typedef struct _PB_Gui_StopScreenStreamRequest {
@@ -120,7 +121,9 @@ X(a, STATIC,   SINGULAR, UENUM,    orientation,       2)
 #define PB_Gui_ScreenFrame_CALLBACK NULL
 #define PB_Gui_ScreenFrame_DEFAULT NULL
 
+#define PB_Gui_StartScreenStreamRequest_hd_format_tag 1
 #define PB_Gui_StartScreenStreamRequest_FIELDLIST(X, a) \
+X(a, STATIC,   SINGULAR, UINT32,   hd_format,         1)
 
 #define PB_Gui_StartScreenStreamRequest_CALLBACK NULL
 #define PB_Gui_StartScreenStreamRequest_DEFAULT NULL
@@ -168,7 +171,7 @@ extern const pb_msgdesc_t PB_Gui_StopVirtualDisplayRequest_msg;
 /* PB_Gui_StartVirtualDisplayRequest_size depends on runtime parameters */
 #define PB_GUI_GUI_PB_H_MAX_SIZE                 PB_Gui_SendInputEventRequest_size
 #define PB_Gui_SendInputEventRequest_size        4
-#define PB_Gui_StartScreenStreamRequest_size     0
+#define PB_Gui_StartScreenStreamRequest_size     6
 #define PB_Gui_StopScreenStreamRequest_size      0
 #define PB_Gui_StopVirtualDisplayRequest_size    0
 

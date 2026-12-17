@@ -92,7 +92,13 @@ class ScreenFrame extends $pb.GeneratedMessage {
 }
 
 class StartScreenStreamRequest extends $pb.GeneratedMessage {
-  factory StartScreenStreamRequest() => StartScreenStreamRequest._();
+  factory StartScreenStreamRequest({
+    $core.int? hdFormat,
+  }) {
+    final result = StartScreenStreamRequest._();
+    if (hdFormat != null) result.hdFormat = hdFormat;
+    return result;
+  }
 
   StartScreenStreamRequest._();
 
@@ -107,6 +113,7 @@ class StartScreenStreamRequest extends $pb.GeneratedMessage {
       _omitMessageNames ? '' : 'StartScreenStreamRequest',
       package: const $pb.PackageName(_omitMessageNames ? '' : 'PB_Gui'),
       createEmptyInstance: StartScreenStreamRequest.$_createMessage)
+    ..aI(1, _omitFieldNames ? '' : 'hdFormat', fieldType: $pb.PbFieldType.OU3)
     ..hasRequiredFields = false;
 
   @$core.Deprecated('See https://github.com/google/protobuf.dart/issues/998.')
@@ -133,6 +140,16 @@ class StartScreenStreamRequest extends $pb.GeneratedMessage {
       $pb.GeneratedMessage.$_defaultFor<StartScreenStreamRequest>(
           StartScreenStreamRequest.$_createMessage);
   static StartScreenStreamRequest? _defaultInstance;
+
+  /// 1 = die Firmware schickt das Farbbild des Displays (EHD1-Teilbilder) statt 128x64 mono.
+  @$pb.TagNumber(1)
+  $core.int get hdFormat => $_getIZ(0);
+  @$pb.TagNumber(1)
+  set hdFormat($core.int value) => $_setUnsignedInt32(0, value);
+  @$pb.TagNumber(1)
+  $core.bool hasHdFormat() => $_has(0);
+  @$pb.TagNumber(1)
+  void clearHdFormat() => $_clearField(1);
 }
 
 class StopScreenStreamRequest extends $pb.GeneratedMessage {

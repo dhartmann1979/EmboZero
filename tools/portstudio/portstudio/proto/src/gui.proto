@@ -33,6 +33,7 @@ message ScreenFrame {
 }
 
 message StartScreenStreamRequest {
+    uint32 hd_format = 1; // 1: HD panel image ("EHD1" changed-area frames, T-Embed)
 }
 
 message StopScreenStreamRequest {

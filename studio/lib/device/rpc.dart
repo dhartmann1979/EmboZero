@@ -81,9 +81,9 @@ Uint8List frame(Main msg) {
     ..setAll(len.length, data);
 }
 
-/// Größte Nachricht, die die Firmware schickt, liegt bei gut 1 KB (Bildschirm, 512-Byte-Dateiblöcke).
+/// Größte Nachricht, die die Firmware schickt: ein volles HD-Bild (320x170 RGB565, gut 106 KB).
 /// Alles deutlich darüber ist Müll im Datenstrom (z. B. Konsolentext) und wird übersprungen.
-const maxFrameLength = 64 * 1024;
+const maxFrameLength = 256 * 1024;
 
 class FrameDecoder {
   final _buf = BytesBuilder(copy: false);

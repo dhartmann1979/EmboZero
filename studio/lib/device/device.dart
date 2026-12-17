@@ -245,7 +245,8 @@ class Device {
       if (m.whichContent() == Main_Content.guiScreenFrame) onFrame(Uint8List.fromList(m.guiScreenFrame.data));
     };
     try {
-      await rpc.call((m) => m.guiStartScreenStreamRequest = gui.StartScreenStreamRequest(), what: 'Bildschirm');
+      // hdFormat 1: neue Firmware schickt das Farbbild des Displays, ältere ignorieren das Feld.
+      await rpc.call((m) => m.guiStartScreenStreamRequest = gui.StartScreenStreamRequest(hdFormat: 1), what: 'Bildschirm');
     } on RpcError catch (e) {
       // Läuft schon (z. B. nach einem Neuaufbau der Sitzung) – die Bilder kommen trotzdem.
       if (e.status != CommandStatus.ERROR_VIRTUAL_DISPLAY_ALREADY_STARTED) {

@@ -328,6 +328,139 @@ void hdc_triangle(HdcMode m, float x0, float y0, float x1, float y1, float x2, f
     }
 }
 
+/* ---- vector primitives ------------------------------------------------- */
+
+/* Scan the panel pixels of a mono box and put coverage from a signed
+ * distance function (panel pixels, negative inside). */
+typedef float (*VSdf)(float px, float py, const void* ctx);
+static void v_scan(HdcMode m, float x0, float y0, float x1, float y1, VSdf f, const void* ctx, uint8_t alpha) {
+    if(!active()) return;
+    int X0 = (int)floorf(px_x(x0)) - 1, X1 = (int)ceilf(px_x(x1)) + 1;
+    int Y0 = (int)floorf(px_y(y0)) - 1, Y1 = (int)ceilf(px_y(y1)) + 1;
+    if(X0 < 0) X0 = 0;
+    if(Y0 < 0) Y0 = 0;
+    if(X1 > HDC_W) X1 = HDC_W;
+    if(Y1 > HDC_H) Y1 = HDC_H;
+    for(int py = Y0; py < Y1; py++)
+        for(int px = X0; px < X1; px++) {
+            const float a = clampf(0.5f - f(px + 0.5f, py + 0.5f, ctx), 0, 1);
+            if(a > 0) put(m, px, py, (int)(a * alpha + 0.5f));
+        }
+}
+
+typedef struct {
+    float cx, cy, hx, hy, r, s;
+} VRRect;
+static float v_rrect_sdf(float px, float py, const void* c) {
+    const VRRect* q = c;
+    const float d = sd_rbox(px, py, q->cx, q->cy, q->hx, q->hy, q->r);
+    return q->s > 0 ? fabsf(d + q->s / 2) - q->s / 2 : d;
+}
+
+void hdc_v_rrect(HdcMode m, float x, float y, float w, float h, float r, float stroke, uint8_t alpha) {
+    if(w <= 0 || h <= 0) return;
+    VRRect q = {
+        .cx = px_x(x + w / 2),
+        .cy = px_y(y + h / 2),
+        .hx = w * g_sx / 2,
+        .hy = h * g_sy / 2,
+        .r = r * g_sx,
+        .s = stroke,
+    };
+    if(q.r > q.hx) q.r = q.hx;
+    if(q.r > q.hy) q.r = q.hy;
+    v_scan(m, x, y, x + w, y + h, v_rrect_sdf, &q, alpha);
+}
+
+typedef struct {
+    float ax, ay, bx, by, w;
+} VSeg;
+static float v_seg_sdf(float px, float py, const void* c) {
+    const VSeg* q = c;
+    const float dx = q->bx - q->ax, dy = q->by - q->ay;
+    const float l2 = dx * dx + dy * dy;
+    float t = l2 > 0 ? ((px - q->ax) * dx + (py - q->ay) * dy) / l2 : 0;
+    t = clampf(t, 0, 1);
+    const float ex = px - (q->ax + t * dx), ey = py - (q->ay + t * dy);
+    return sqrtf(ex * ex + ey * ey) - q->w / 2;
+}
+
+void hdc_v_capsule(HdcMode m, float x0, float y0, float x1, float y1, float width, uint8_t alpha) {
+    VSeg q = {px_x(x0), px_y(y0), px_x(x1), px_y(y1), width};
+    const float e = width / g_sx;
+    v_scan(m, fminf(x0, x1) - e, fminf(y0, y1) - e, fmaxf(x0, x1) + e, fmaxf(y0, y1) + e, v_seg_sdf, &q, alpha);
+}
+
+void hdc_v_disc(HdcMode m, float cx, float cy, float r, uint8_t alpha) {
+    VSeg q = {px_x(cx), px_y(cy), px_x(cx), px_y(cy), 2 * r * g_sx};
+    v_scan(m, cx - r, cy - r, cx + r, cy + r, v_seg_sdf, &q, alpha);
+}
+
+typedef struct {
+    float cx, cy, r, w, a0, a1;
+} VArc;
+static float v_arc_sdf(float px, float py, const void* c) {
+    const VArc* q = c;
+    const float dx = px - q->cx, dy = py - q->cy;
+    float a = atan2f(dy, dx);
+    /* bring the angle into [a0, a0 + 2pi) */
+    while(a < q->a0) a += 6.2831853f;
+    while(a >= q->a0 + 6.2831853f) a -= 6.2831853f;
+    if(a <= q->a1) return fabsf(sqrtf(dx * dx + dy * dy) - q->r) - q->w / 2;
+    float best = 1e9f;
+    const float ends[2] = {q->a0, q->a1};
+    for(int k = 0; k < 2; k++) {
+        const float ex = px - (q->cx + q->r * cosf(ends[k])), ey = py - (q->cy + q->r * sinf(ends[k]));
+        const float d = sqrtf(ex * ex + ey * ey);
+        if(d < best) best = d;
+    }
+    return best - q->w / 2;
+}
+
+void hdc_v_arc(HdcMode m, float cx, float cy, float r, float a0, float a1, float width, uint8_t alpha) {
+    VArc q = {px_x(cx), px_y(cy), r * g_sx, width, a0, a1};
+    const float e = r + width / g_sx;
+    v_scan(m, cx - e, cy - e, cx + e, cy + e, v_arc_sdf, &q, alpha);
+}
+
+typedef struct {
+    float p[32];
+    int n;
+} VPoly;
+static float v_poly_sdf(float px, float py, const void* c) {
+    const VPoly* q = c;
+    float d = 1e9f;
+    bool in = false;
+    for(int i = 0, j = q->n - 1; i < q->n; j = i++) {
+        const float ax = q->p[2 * j], ay = q->p[2 * j + 1], bx = q->p[2 * i], by = q->p[2 * i + 1];
+        const float dx = bx - ax, dy = by - ay;
+        const float l2 = dx * dx + dy * dy;
+        float t = l2 > 0 ? ((px - ax) * dx + (py - ay) * dy) / l2 : 0;
+        t = clampf(t, 0, 1);
+        const float ex = px - (ax + t * dx), ey = py - (ay + t * dy);
+        const float e = ex * ex + ey * ey;
+        if(e < d) d = e;
+        if(((ay > py) != (by > py)) && (px < (bx - ax) * (py - ay) / (by - ay) + ax)) in = !in;
+    }
+    d = sqrtf(d);
+    return in ? -d : d;
+}
+
+void hdc_v_poly(HdcMode m, const float* xy, int n, uint8_t alpha) {
+    if(n < 3 || n > 16) return;
+    VPoly q = {.n = n};
+    float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
+    for(int i = 0; i < n; i++) {
+        q.p[2 * i] = px_x(xy[2 * i]);
+        q.p[2 * i + 1] = px_y(xy[2 * i + 1]);
+        x0 = fminf(x0, xy[2 * i]);
+        x1 = fmaxf(x1, xy[2 * i]);
+        y0 = fminf(y0, xy[2 * i + 1]);
+        y1 = fmaxf(y1, xy[2 * i + 1]);
+    }
+    v_scan(m, x0, y0, x1, y1, v_poly_sdf, &q, alpha);
+}
+
 void hdc_rframe(HdcMode m, int x, int y, int w, int h, int r) {
     if(!active() || w <= 0 || h <= 0) return;
     if(r <= 0) {

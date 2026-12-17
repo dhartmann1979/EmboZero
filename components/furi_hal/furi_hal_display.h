@@ -119,6 +119,15 @@ void furi_hal_display_hd_set_sprites(const FuriHalDisplayHdSprite* sprites, size
  *  `mask` is HD-sized (hdc_accent_mask) and may be NULL. */
 void furi_hal_display_hd_set_theme(const uint8_t* mask, bool on, uint16_t ink, uint16_t accent);
 
+/** Remote view: keep a full copy of what the panel shows (RGB565, 320x170)
+ * so it can be streamed. false if the panel or memory does not allow it. */
+bool furi_hal_display_mirror_enable(bool enable);
+
+/** Copy the area changed since the last call into `out`:
+ * "EHD1", u16 x, y, w, h (little endian), then w*h RGB565 pixels big endian.
+ * Returns the length, 0 if nothing changed or `cap` is too small. */
+size_t furi_hal_display_mirror_take(uint8_t* out, size_t cap);
+
 /** Get native panel dimensions (post swap_xy). Intended for full-screen
  * takeover apps (e.g. game emulators) that bypass the 128x64 framebuffer.
  */

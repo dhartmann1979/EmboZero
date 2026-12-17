@@ -604,6 +604,12 @@ void canvas_draw_icon(Canvas* canvas, int32_t x, int32_t y, const Icon* icon) {
     y += canvas->offset_y;
     uint8_t* icon_data = NULL;
     compress_icon_decode(canvas->compress_icon, icon_get_frame_data(icon, 0), &icon_data);
+    if(canvas_hd_on(canvas) && hdc_vicon(icon, canvas_hd_mode(canvas), x, y)) {
+        /* drawn as vector shapes on the HD canvas (status bar icons) */
+        canvas_draw_u8g2_bitmap(
+            &canvas->fb, x, y, icon_get_width(icon), icon_get_height(icon), icon_data, IconRotation0);
+        return;
+    }
     if(canvas_hd_on(canvas) && hdc_sprite(icon, x, y)) {
         /* a colour sprite stands in for this icon on the HD canvas */
         canvas_draw_u8g2_bitmap(

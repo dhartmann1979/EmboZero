@@ -211,3 +211,14 @@ void furi_hal_display_hd_set_sprites(const FuriHalDisplayHdSprite* sprites, size
     (void)sprites;
     (void)n;
 }
+
+bool furi_hal_display_mirror_enable(bool enable) {
+    (void)enable;
+    return false;
+}
+
+size_t furi_hal_display_mirror_take(uint8_t* out, size_t cap) {
+    (void)out;
+    (void)cap;
+    return 0;
+}
