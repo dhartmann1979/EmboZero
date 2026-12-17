@@ -5,6 +5,7 @@
 #include <furi.h>
 #include <m-array.h>
 #include <u8g2_glue.h>
+#include <nui_screen.h>
 
 struct Submenu {
     View* view;
@@ -101,6 +102,37 @@ static void submenu_view_draw_callback(Canvas* canvas, void* _model) {
     uint8_t item_width = canvas_width(canvas) - 5;
 
     canvas_clear(canvas);
+
+    NuiTheme theme;
+    NuiSurface* surface = model->locked_message_visible ? NULL : nui_screen_begin(&theme);
+    if(surface) {
+        const size_t count = SubmenuItemArray_size(model->items);
+        const bool has_title = !furi_string_empty(model->header);
+        const size_t visible = nui_list_visible_rows(surface->h, has_title);
+        const size_t first = nui_list_scroll(model->window_position, model->position, count, visible);
+        NuiListItem rows[8];
+        const size_t n = visible < 8 ? visible : 8;
+        for(size_t r = 0; r < n; r++) {
+            rows[r] = (NuiListItem){0};
+            if(first + r < count) {
+                const SubmenuItem* item = SubmenuItemArray_cget(model->items, first + r);
+                rows[r].label = furi_string_get_cstr(item->label);
+                rows[r].locked = item->locked;
+                rows[r].separator = item->is_separator;
+            }
+        }
+        const NuiList list = {
+            .title = has_title ? furi_string_get_cstr(model->header) : NULL,
+            .items = rows,
+            .items_offset = first,
+            .count = count,
+            .selected = model->position,
+            .first = first,
+        };
+        nui_list_draw(surface, &theme, &list);
+        nui_screen_end();
+        return;
+    }
 
     if(!furi_string_empty(model->header)) {
         canvas_set_font(canvas, FontPrimary);

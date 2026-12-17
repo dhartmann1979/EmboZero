@@ -551,6 +551,14 @@ static void ui_scale_changed(VariableItem* item) {
     variable_item_set_current_value_text(item, ui_scale_text[index]);
     notification_set_ui_scale_mode(app->notification, index); /* applies + persists */
 }
+const char* const ui_menu_style_text[2] = {"Classic", "Native"};
+
+static void ui_menu_style_changed(VariableItem* item) {
+    NotificationAppSettings* app = variable_item_get_context(item);
+    uint8_t index = variable_item_get_current_value_index(item);
+    variable_item_set_current_value_text(item, ui_menu_style_text[index]);
+    notification_set_ui_native_menus(app->notification, index == 1);
+}
 // --- UI COLOR END ---
 
 static uint32_t notification_app_settings_exit(void* context) {
@@ -616,6 +624,13 @@ static NotificationAppSettings* alloc_settings(void) {
                           0;
         variable_item_set_current_value_index(item, value_index);
         variable_item_set_current_value_text(item, ui_scale_text[value_index]);
+
+        /* 16-bit menus with real fonts and colour icons vs. the classic look. */
+        item = variable_item_list_add(
+            app->variable_item_list, "Menu Look", 2, ui_menu_style_changed, app);
+        value_index = app->notification->ui_native_menus ? 1 : 0;
+        variable_item_set_current_value_index(item, value_index);
+        variable_item_set_current_value_text(item, ui_menu_style_text[value_index]);
     }
 
     /* WS2812 ring controls — only added when the board actually has a ring

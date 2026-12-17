@@ -5,6 +5,7 @@
 #include <furi_hal.h>
 #include <stdint.h>
 #include <u8g2_glue.h>
+#include <nui_screen.h>
 
 const CanvasFontParameters canvas_font_params[FontTotalNumber] = {
     [FontPrimary] = {.leading_default = 12, .leading_min = 11, .height = 8, .descender = 2},
@@ -74,6 +75,11 @@ void canvas_commit(Canvas* canvas) {
     // Send framebuffer to physical display
     uint8_t* buf = canvas_get_buffer(canvas);
     size_t buf_size = canvas_get_buffer_size(canvas);
+
+    /* Classic mono screens get the profile's colour background under their
+     * ink when the native look is on (views that paint the backdrop
+     * themselves have already requested it). */
+    if(!furi_hal_display_backdrop_is_requested()) nui_screen_background_frame();
 
     furi_hal_display_commit(buf, buf_size);
 
