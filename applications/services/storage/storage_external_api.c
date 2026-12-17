@@ -1002,8 +1002,13 @@ bool storage_simply_remove_recursive(Storage* storage, const char* path) {
     File* dir = storage_file_alloc(storage);
     cur_dir = furi_string_alloc_set(path);
     bool go_deeper = false;
+    /* Deleting while a FAT directory is open can skip entries, so a folder
+     * may still hold files when we try to remove it: scan it again a few
+     * times. A real failure returns false instead of crashing the caller. */
+    uint32_t rescans = 0;
+    bool failed = false;
 
-    while(1) {
+    while(!failed) {
         if(!storage_dir_open(dir, furi_string_get_cstr(cur_dir))) {
             storage_dir_close(dir);
             break;
@@ -1018,10 +1023,14 @@ bool storage_simply_remove_recursive(Storage* storage, const char* path) {
 
             fullname = furi_string_alloc_printf("%s/%s", furi_string_get_cstr(cur_dir), name);
             FS_Error error = storage_common_remove(storage, furi_string_get_cstr(fullname));
-            furi_check(error == FSE_OK);
             furi_string_free(fullname);
+            if(error != FSE_OK && error != FSE_NOT_EXIST) {
+                failed = true;
+                break;
+            }
         }
         storage_dir_close(dir);
+        if(failed) break;
 
         if(go_deeper) {
             go_deeper = false;
@@ -1029,11 +1038,17 @@ bool storage_simply_remove_recursive(Storage* storage, const char* path) {
         }
 
         FS_Error error = storage_common_remove(storage, furi_string_get_cstr(cur_dir));
-        furi_check(error == FSE_OK);
+        if(error != FSE_OK && error != FSE_NOT_EXIST) {
+            if(++rescans > 64) failed = true;
+            continue; /* entries were skipped: scan this folder again */
+        }
 
         if(furi_string_cmp(cur_dir, path)) {
             size_t last_char = furi_string_search_rchar(cur_dir, '/');
-            furi_assert(last_char != FURI_STRING_FAILURE);
+            if(last_char == FURI_STRING_FAILURE) {
+                failed = true;
+                break;
+            }
             furi_string_left(cur_dir, last_char);
         } else {
             result = true;
