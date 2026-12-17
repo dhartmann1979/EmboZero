@@ -5,7 +5,7 @@
 import 'dart:io';
 
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart' show SizedBox;
+import 'package:flutter/widgets.dart' show Image, SizedBox, precacheImage;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:port_studio/core/controller.dart';
 import 'package:port_studio/main.dart';
@@ -65,6 +65,13 @@ void main() {
       for (var i = 0; i < 6; i++) {
         await tester.pump(const Duration(milliseconds: 200));
       }
+      // Bilder (z. B. das Embo-Symbol) wirklich dekodieren, sonst bleiben sie im Golden leer
+      await tester.runAsync(() async {
+        for (final e in find.byType(Image).evaluate()) {
+          await precacheImage((e.widget as Image).image, e);
+        }
+      });
+      await tester.pump();
       await expectLater(find.byType(StudioApp), matchesGoldenFile('../docs/screenshots/$name.png'));
     }
 
