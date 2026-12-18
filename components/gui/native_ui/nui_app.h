@@ -52,6 +52,13 @@ void nui_meter(NuiSurface* s, const NuiTheme* t, int x, int y, int w, int h, uin
 /** Small rounded chip with text; returns its width. */
 int nui_chip(NuiSurface* s, const NuiFont* f, int x, int y, const char* label, uint16_t bg, uint16_t fg);
 
+/** 22x22 file icons: folder, document with extension label, "parent folder" arrow. */
+void nui_icon_folder(NuiSurface* s, int x, int y, uint16_t c, uint16_t c2);
+void nui_icon_doc(NuiSurface* s, const NuiTheme* t, int x, int y, const char* ext, uint16_t c);
+void nui_icon_back(NuiSurface* s, int x, int y, uint16_t c);
+/** 1-bpp XBM (LSB first, rows padded to bytes) at integer 2x, pixel-sharp. */
+void nui_bitmap_2x(NuiSurface* s, int x, int y, const uint8_t* data, int w, int h, uint16_t c);
+
 #ifdef __cplusplus
 }
 #endif

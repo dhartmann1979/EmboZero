@@ -78,7 +78,7 @@ bool hdc_statusbar_needs_redraw(void) {
     HdcStatusCache c;
     memcpy(&c, (const void*)&cache, sizeof(c));
     return c.time_valid != shown.time_valid || c.minute != shown.minute ||
-           c.hour != shown.hour || c.day != shown.day || c.battery_pct != shown.battery_pct ||
+           c.hour != shown.hour || c.battery_pct != shown.battery_pct ||
            c.charging != shown.charging || c.battery_valid != shown.battery_valid ||
            c.stealth != shown.stealth;
 }

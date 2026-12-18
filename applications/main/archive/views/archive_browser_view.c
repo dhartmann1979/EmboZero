@@ -3,6 +3,9 @@
 #include <furi.h>
 #include "archive_browser_view.h"
 #include "../helpers/archive_browser.h"
+#include <nui_screen.h>
+#include <nui_app.h>
+#include <hdc_app.h>
 
 #define TAG             "Archive"
 #define SCROLL_INTERVAL (333)
@@ -435,8 +438,192 @@ static void archive_render_status_bar(Canvas* canvas, ArchiveBrowserViewModel* m
     canvas_set_color(canvas, ColorBlack);
 }
 
+/* ---- Native HD archive ---------------------------------------------- */
+
+#define AR_HD_TAB_H 28
+#define AR_HD_ROW_H 30
+#define AR_HD_ROWS  4u /* same rows as the mono list, scrolling unchanged */
+
+static const char* archive_hd_badge(ArchiveFileTypeEnum t) {
+    switch(t) {
+    case ArchiveFileTypeIButton: return "iB";
+    case ArchiveFileTypeNFC: return "NFC";
+    case ArchiveFileTypeSubGhz: return "SUB";
+    case ArchiveFileTypeSubGhzRemote: return "REM";
+    case ArchiveFileTypeLFRFID: return "RFID";
+    case ArchiveFileTypeInfrared: return "IR";
+    case ArchiveFileTypeBadUsb: return "BAD";
+    case ArchiveFileTypeU2f: return "U2F";
+    case ArchiveFileTypeApplication: return "APP";
+    case ArchiveFileTypeJS: return "JS";
+    case ArchiveFileTypeSetting: return "SET";
+    case ArchiveFileTypeUpdateManifest: return "UPD";
+    default: return "";
+    }
+}
+
+/* App colour per file type, so files look like the app that opens them. */
+static uint16_t archive_hd_color(const NuiTheme* t, ArchiveFileTypeEnum type) {
+    const char* app = NULL;
+    switch(type) {
+    case ArchiveFileTypeIButton: app = "iButton"; break;
+    case ArchiveFileTypeNFC: app = "NFC"; break;
+    case ArchiveFileTypeSubGhz:
+    case ArchiveFileTypeSubGhzRemote: app = "Sub-GHz"; break;
+    case ArchiveFileTypeLFRFID: app = "125 kHz RFID"; break;
+    case ArchiveFileTypeInfrared: app = "Infrared"; break;
+    case ArchiveFileTypeBadUsb: app = "Bad USB"; break;
+    case ArchiveFileTypeU2f: app = "U2F"; break;
+    default: return t->accent;
+    }
+    const uint32_t rgb = hdc_app_accent_rgb(hdc_app_accent_for(app, NULL));
+    return nui_rgb(rgb >> 16, rgb >> 8, rgb);
+}
+
+static void archive_hd_tabs(NuiSurface* s, const NuiTheme* t, ArchiveBrowserViewModel* model) {
+    const NuiFont* f = &nui_font_small;
+    const char* cur = ArchiveTabNames[model->tab_idx];
+    const int cw = nui_text_width(f, cur) + 28;
+    const int cx = (s->w - cw) / 2;
+    /* neighbours, dimmed */
+    const int prev = model->tab_idx == 0 ? ArchiveTabTotal - 1 : model->tab_idx - 1;
+    const int next = model->tab_idx + 1 >= ArchiveTabTotal ? 0 : model->tab_idx + 1;
+    const char* pn = ArchiveTabNames[prev];
+    const char* nn = ArchiveTabNames[next];
+    if(!model->move_fav) {
+        nui_text(s, f, cx - 12 - nui_text_width(f, pn), 7, pn, t->text_dim, 0);
+        nui_text(s, f, cx + cw + 12, 7, nn, t->text_dim, 0);
+    }
+    nui_fill_round_rect(s, cx, 4, cw, 20, 10, t->accent);
+    const int my = 14;
+    for(int i = 0; i < 4; i++) {
+        nui_fill_rect(s, cx + 8 + i, my - i, 1, 2 * i + 1, t->on_accent);
+        nui_fill_rect(s, cx + cw - 9 - i, my - i, 1, 2 * i + 1, t->on_accent);
+    }
+    nui_text(s, f, cx + 14, 6, cur, t->on_accent, 0);
+    if(model->clipboard_mode != CLIPBOARD_MODE_OFF) {
+        const char* c = model->clipboard_mode == CLIPBOARD_MODE_COPY ? "Copy" : "Cut";
+        nui_chip(s, f, s->w - 8 - nui_text_width(f, c) - 14, 5, c, nui_mix(t->bg, t->accent, 90), t->text);
+    }
+    if(model->move_fav) {
+        const char* m = "Move: Up/Down";
+        nui_text(s, f, 10, 7, m, t->accent, 0);
+    }
+}
+
+static void archive_hd_menu(NuiSurface* s, const NuiTheme* t, ArchiveBrowserViewModel* model) {
+    const size_t n = menu_array_size(model->context_menu);
+    const NuiFont* f = &nui_font_body;
+    const int rh = 22, w = 140;
+    const int h = 30 + (int)n * rh + 6;
+    const int x = s->w - w - 6, y = 4;
+    nui_fill_round_rect(s, x - 2, y - 2, w + 4, h + 4, 12, nui_mix(t->bg, t->accent, 90));
+    nui_fill_round_rect(s, x, y, w, h, 10, nui_mix(t->bg, t->panel, 235));
+    const char* head = model->menu_file_manage ? "Manage" : "Actions";
+    const int hw = nui_text_width(&nui_font_small, head);
+    nui_text(s, &nui_font_small, x + (w - hw) / 2, y + 6, head, t->accent, 0);
+    if(model->menu_can_switch) {
+        for(int i = 0; i < 4; i++) {
+            nui_fill_rect(s, x + 12 + i, y + 14 - i, 1, 2 * i + 1, t->text_dim);
+            nui_fill_rect(s, x + w - 13 - i, y + 14 - i, 1, 2 * i + 1, t->text_dim);
+        }
+    }
+    for(size_t i = 0; i < n; i++) {
+        ArchiveContextMenuItem_t* it = menu_array_get(model->context_menu, i);
+        const int ry = y + 28 + (int)i * rh;
+        const bool sel = i == model->menu_idx;
+        if(sel) nui_fill_round_rect(s, x + 6, ry, w - 12, rh - 2, 7, t->accent);
+        nui_text(s, f, x + 16, ry + (rh - 2 - f->line_height) / 2, furi_string_get_cstr(it->text),
+            sel ? t->on_accent : t->text, w - 28);
+    }
+}
+
+static bool archive_view_render_hd(Canvas* canvas, ArchiveBrowserViewModel* model) {
+    NuiTheme t;
+    NuiSurface* s = nui_screen_begin(&t);
+    if(!s) return false;
+    if(model->menu) {
+        /* builds the context menu lazily; its mono drawing is discarded */
+        render_item_menu(canvas, model);
+        canvas_clear(canvas);
+    }
+    nui_draw_background(s, &t);
+    archive_hd_tabs(s, &t, model);
+
+    if(model->folder_loading) {
+        const int cx = s->w / 2, cy = 90;
+        const uint32_t ph = (furi_get_tick() / 30) % 40;
+        nui_ring(s, cx, cy, 18.0f, 3.0f, nui_mix(t.bg, t.accent, 60));
+        nui_ring(s, cx, cy, 6.0f + ph * 0.5f, 2.0f, nui_mix(t.bg, t.accent, (uint8_t)(240 - ph * 5)));
+        nui_disc(s, cx, cy, 5.0f, t.accent);
+    } else if(model->item_cnt == 0) {
+        const char* e = "No files here";
+        nui_text(s, &nui_font_title, (s->w - nui_text_width(&nui_font_title, e)) / 2, 74, e, t.text_dim, 0);
+    } else {
+        const size_t array_size = files_array_size(model->files);
+        const bool scroll = model->item_cnt > AR_HD_ROWS;
+        const int rw = s->w - 12 - (scroll ? 8 : 0);
+        FuriString* name = furi_string_alloc();
+        for(uint32_t i = 0; i < MIN(model->item_cnt, AR_HD_ROWS); i++) {
+            const int32_t idx = CLAMP((uint32_t)(i + model->list_offset), model->item_cnt, 0u);
+            ArchiveFileTypeEnum type = ArchiveFileTypeLoading;
+            uint8_t* icon = NULL;
+            bool fav = false;
+            furi_string_set(name, "...");
+            if(archive_is_item_in_array(model, idx)) {
+                ArchiveFile_t* file = files_array_get(
+                    model->files, CLAMP(idx - model->array_offset, (int32_t)(array_size - 1), 0));
+                type = file->type;
+                fav = file->fav;
+                if(type == ArchiveFileTypeApplication && file->custom_icon_data) {
+                    icon = file->custom_icon_data;
+                    furi_string_set(name, file->custom_name);
+                } else {
+                    path_extract_filename(file->path, name, archive_is_known_app(file->type));
+                }
+            }
+            const bool sel = model->item_idx == idx;
+            const int dx = (model->move_fav && sel) ? 10 : 0;
+            const int y = AR_HD_TAB_H + 2 + (int)i * AR_HD_ROW_H;
+            if(sel) {
+                nui_fill_round_rect(s, 6 + dx, y, rw - dx, AR_HD_ROW_H - 2, 8, t.accent);
+                nui_fill_round_rect(s, 8 + dx, y + 2, rw - dx - 4, AR_HD_ROW_H - 6, 6, nui_mix(t.bg, t.accent, 60));
+            }
+            const int ix = 14 + dx, iy = y + (AR_HD_ROW_H - 2 - 22) / 2;
+            const uint16_t tc = archive_hd_color(&t, type);
+            if(type == ArchiveFileTypeFolder) {
+                nui_icon_folder(s, ix, iy, nui_mix(t.bg, sel ? t.text : t.accent, 230), nui_mix(t.bg, t.accent, 140));
+            } else if(icon) {
+                nui_fill_round_rect(s, ix - 1, iy - 1, 24, 24, 5, nui_mix(t.bg, tc, 50));
+                nui_bitmap_2x(s, ix, iy + 1, icon, 11, 10, sel ? t.text : tc);
+            } else if(type == ArchiveFileTypeLoading) {
+                nui_ring(s, ix + 11, iy + 11, 7.0f, 2.0f, t.text_dim);
+            } else {
+                nui_icon_doc(s, &t, ix, iy, archive_hd_badge(type), nui_mix(t.bg, sel ? t.text : tc, 225));
+            }
+            const int tx = ix + 36;
+            const int maxw = 6 + rw - tx - (fav ? 22 : 8);
+            nui_text(s, &nui_font_body, tx, y + (AR_HD_ROW_H - 2 - nui_font_body.line_height) / 2,
+                furi_string_get_cstr(name), t.text, maxw);
+            if(fav) {
+                /* favourite: small star-ish dot */
+                nui_disc(s, 6 + rw - 14, y + (AR_HD_ROW_H - 2) / 2, 4.0f, nui_rgb(250, 200, 60));
+            }
+        }
+        furi_string_free(name);
+        if(scroll) {
+            nui_scrollbar(s, &t, s->w - 9, AR_HD_TAB_H + 2, (int)AR_HD_ROWS * AR_HD_ROW_H - 2,
+                (size_t)model->list_offset, AR_HD_ROWS, model->item_cnt);
+        }
+    }
+    if(model->menu) archive_hd_menu(s, &t, model);
+    nui_screen_end();
+    return true;
+}
+
 static void archive_view_render(Canvas* canvas, void* mdl) {
     ArchiveBrowserViewModel* model = mdl;
+    if(archive_view_render_hd(canvas, model)) return;
 
     archive_render_status_bar(canvas, mdl);
 

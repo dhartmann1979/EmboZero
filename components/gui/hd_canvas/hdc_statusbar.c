@@ -251,12 +251,7 @@ void hdc_statusbar_render(uint16_t* px, int stride, const HdcStatusState* st) {
         const int tw = nui_text_width(&hdc_app_font_mono, buf);
         x -= tw + 7;
         text(&s, &hdc_app_font_mono, x, -2, buf, rgb(C_TEXT), 0);
-        if(st->day && st->month) {
-            snprintf(buf, sizeof(buf), "%u.%u.", (unsigned)st->day, (unsigned)st->month);
-            const int dw = nui_text_width(&hdc_app_font_tiny, buf);
-            x -= dw + 5;
-            text(&s, &hdc_app_font_tiny, x, 0, buf, rgb(C_DIM), 0);
-        }
+        /* no date (Daniel, 18.12.): the clock alone keeps the bar calm */
     }
 
     /* separator */

@@ -127,3 +127,39 @@ void nui_meter(NuiSurface* s, const NuiTheme* t, int x, int y, int w, int h, uin
     if(fw >= h) nui_fill_round_rect(s, x, y, fw, h, h / 2, c);
     else if(fw > 0) nui_fill_rect(s, x + 1, y + 1, fw, h - 2, c);
 }
+
+/* ---- small vector file icons (22x22) ---- */
+
+#include <string.h>
+void nui_icon_folder(NuiSurface* s, int x, int y, uint16_t c, uint16_t c2) {
+    nui_fill_round_rect(s, x + 1, y + 3, 9, 5, 2, c);
+    nui_fill_round_rect(s, x, y + 5, 22, 15, 3, c);
+    nui_fill_rect(s, x + 2, y + 9, 18, 1, c2);
+}
+
+void nui_icon_doc(NuiSurface* s, const NuiTheme* t, int x, int y, const char* ext, uint16_t c) {
+    nui_fill_round_rect(s, x - 2, y - 1, 27, 24, 4, c);
+    nui_fill_rect(s, x + 19, y - 1, 6, 6, nui_mix(c, t->bg, 120)); /* folded corner */
+    if(ext && *ext) {
+        const NuiFont* f = &nui_font_small;
+        const int w = nui_text_width(f, ext);
+        if(w <= 25) nui_text(s, f, x + 11 - w / 2, y + 6, ext, t->bg, 0);
+    }
+}
+
+void nui_icon_back(NuiSurface* s, int x, int y, uint16_t c) {
+    /* arrow pointing up-left: "parent folder" */
+    for(int i = 0; i < 6; i++) nui_fill_rect(s, x + 6 - i, y + 5 + i, 2 * i + 1, 1, c);
+    nui_fill_rect(s, x + 5, y + 11, 3, 6, c);
+    nui_fill_rect(s, x + 5, y + 15, 12, 3, c);
+}
+
+void nui_bitmap_2x(NuiSurface* s, int x, int y, const uint8_t* data, int w, int h, uint16_t c) {
+    const int stride = (w + 7) / 8;
+    for(int yy = 0; yy < h; yy++) {
+        for(int xx = 0; xx < w; xx++) {
+            if(data[yy * stride + xx / 8] & (1 << (xx % 8))) nui_fill_rect(s, x + xx * 2, y + yy * 2, 2, 2, c);
+        }
+    }
+}
+

@@ -9,6 +9,8 @@
 #include <furi.h>
 #include <assets_icons.h>
 #include <stdint.h>
+#include <nui_screen.h>
+#include <nui_app.h>
 
 struct Loading {
     View* view;
@@ -20,6 +22,22 @@ typedef struct {
 
 static void loading_draw_callback(Canvas* canvas, void* _model) {
     LoadingModel* model = (LoadingModel*)_model;
+
+    NuiTheme t;
+    NuiSurface* s = nui_screen_begin(&t);
+    if(s) {
+        /* pulsing rings instead of the scaled 24 px pixel animation */
+        nui_draw_background(s, &t);
+        const int cx = s->w / 2, cy = s->h / 2 - 10;
+        const uint32_t ph = (furi_get_tick() / 25) % 48;
+        nui_ring(s, cx, cy, 22.0f, 3.0f, nui_mix(t.bg, t.accent, 55));
+        nui_ring(s, cx, cy, 8.0f + ph * 0.5f, 2.5f, nui_mix(t.bg, t.accent, (uint8_t)(240 - ph * 4)));
+        nui_disc(s, cx, cy, 6.0f, t.accent);
+        const char* txt = "Please wait";
+        nui_text(s, &nui_font_body, cx - nui_text_width(&nui_font_body, txt) / 2, cy + 32, txt, t.text_dim, 0);
+        nui_screen_end();
+        return;
+    }
 
     canvas_set_color(canvas, ColorWhite);
     canvas_draw_box(canvas, 0, 0, canvas_width(canvas), canvas_height(canvas));

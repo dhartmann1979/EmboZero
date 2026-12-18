@@ -3,6 +3,9 @@
 #include "../elements.h"
 #include <furi.h>
 #include <stdint.h>
+#include <string.h>
+#include <nui_screen.h>
+#include <nui_app.h>
 
 #define TEXT_BOX_TEXT_WIDTH           (120)
 #define TEXT_BOX_TEXT_HEIGHT          (56)
@@ -264,12 +267,46 @@ static void text_box_view_draw_callback(Canvas* canvas, void* _model) {
         model->formatted = true;
     }
 
-    elements_slightly_rounded_frame(canvas, 0, 0, 124, 64);
-    elements_scrollbar(canvas, model->scroll_pos, model->scroll_num);
-
     if(model->line_offset != model->scroll_pos) {
         text_box_update_text_on_screen(canvas, model);
     }
+
+    /* Native HD: same line breaks as the mono layout (scrolling unchanged),
+     * drawn in the real fonts on a panel. */
+    NuiTheme t;
+    NuiSurface* s = nui_screen_begin(&t);
+    if(s) {
+        canvas_clear(canvas);
+        nui_draw_background(s, &t);
+        const bool scroll = model->scroll_num > 0;
+        const int pw = s->w - 8 - (scroll ? 10 : 0);
+        nui_fill_round_rect(s, 4, 4, pw, s->h - 8, 10, nui_mix(t.bg, t.panel, 170));
+        const NuiFont* f = model->font == TextBoxFontHex ? &nui_font_mono : &nui_font_body;
+        const int lines = model->lines_on_screen > 0 ? model->lines_on_screen : 1;
+        const int step = (s->h - 20) / lines;
+        const char* p = furi_string_get_cstr(model->text_on_screen);
+        char buf[128];
+        for(int i = 0; i < lines && *p; i++) {
+            const char* e = strchr(p, '\n');
+            size_t n = e ? (size_t)(e - p) : strlen(p);
+            if(n >= sizeof(buf)) n = sizeof(buf) - 1;
+            memcpy(buf, p, n);
+            buf[n] = 0;
+            nui_text(s, f, 14, 10 + i * step + (step - f->line_height) / 2, buf, t.text, pw - 18);
+            if(!e) break;
+            p = e + 1;
+        }
+        if(scroll) {
+            nui_scrollbar(
+                s, &t, s->w - 9, 4, s->h - 8, (size_t)model->scroll_pos, 1,
+                (size_t)model->scroll_num + 1);
+        }
+        nui_screen_end();
+        return;
+    }
+
+    elements_slightly_rounded_frame(canvas, 0, 0, 124, 64);
+    elements_scrollbar(canvas, model->scroll_pos, model->scroll_num);
     elements_multiline_text(canvas, 3, 11, furi_string_get_cstr(model->text_on_screen));
 }
 
