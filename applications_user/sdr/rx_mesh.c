@@ -45,6 +45,7 @@ static void on_emit(void* context, const char* meta, const char* text, int rssi)
     MeshCtx* c = context;
     RfSpectrumApp* app = c->app;
     decoder_view_add(app->decoder_view, meta, text);
+    if(app->settings.beep) sdr_audio_beep(c->meshcore ? 1600 : 1200, 50);
     if(rssi != MESH_NO_RSSI) {
         /* -130..-40 dBm on the level strip */
         int lv = (rssi + 130) * 100 / 90;

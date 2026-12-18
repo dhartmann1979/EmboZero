@@ -6,7 +6,7 @@
  * registry on what it hears (the same decoders as Sub-GHz > Read). Known
  * protocols are listed with how sure the match is (how often the same frame
  * came in), bursts no decoder knows are listed as "Unbekannt" with their
- * pulse timing. OK shows the details and the pulses, long OK in the details
+ * pulse timing. OK opens the OK menu, long OK shows the details and the pulses, long OK in the details
  * saves a known signal as .sub file (subghz/Scan_*.sub).
  *
  * Controls: turn = select, press = details, press+turn = band (Auto / fixed),
@@ -154,6 +154,7 @@ static void rx_callback(SubGhzReceiver* receiver, SubGhzProtocolDecoderBase* d, 
 
     const SubGhzProtocol* proto = d->protocol;
     const int8_t rssi = (int8_t)c->rssi;
+    if(c->app->settings.beep) sdr_audio_beep(1760, 50);
     with_view_model(
         c->app->scanner_view,
         ScanModel * m,
@@ -395,6 +396,19 @@ static bool scanner_input(InputEvent* event, void* context) {
     if(event->type == InputTypeLong && event->key == InputKeyOk) {
         ScanEntry copy;
         bool detail = false;
+        bool opened = false;
+        with_view_model(
+            app->scanner_view,
+            ScanModel * m,
+            {
+                /* list: long press opens the details; details: long press saves */
+                if(!m->detail && m->n) {
+                    m->detail = true;
+                    opened = true;
+                }
+            },
+            true);
+        if(opened) return true;
         with_view_model(
             app->scanner_view,
             ScanModel * m,
@@ -444,12 +458,23 @@ static bool scanner_input(InputEvent* event, void* context) {
         if(next < -1) next = HOP_N - 1;
         if(next >= (int)HOP_N) next = -1;
         c->fixed_request = (int8_t)next;
+        app->settings.scan_hop = (uint8_t)(next + 1);
         break;
     }
-    case InputKeyOk:
+    case InputKeyOk: {
+        bool detail = false;
         with_view_model(
-            app->scanner_view, ScanModel * m, { m->detail = m->n && !m->detail; }, true);
+            app->scanner_view,
+            ScanModel * m,
+            {
+                detail = m->detail;
+                m->detail = false;
+            },
+            true);
+        /* short press: OK menu, or back to the list from the details */
+        if(!detail) sdr_open_settings(app, SdrCtxScanner);
         break;
+    }
     default:
         handled = false;
         break;
@@ -461,7 +486,9 @@ static void scanner_enter(void* context) {
     RfSpectrumApp* app = context;
     ScanCtx* c = app->scanner;
     memset(&c->burst, 0, sizeof(c->burst));
-    c->fixed_request = -2;
+    /* band from the OK menu: 0 = hop, k = hop k - 1 fixed */
+    c->fixed_request = app->settings.scan_hop ? (int8_t)(app->settings.scan_hop - 1) : -1;
+    if(app->settings.beep) sdr_audio_start(app);
     subghz_devices_init();
     c->dev = subghz_devices_get_by_name(SUBGHZ_DEVICE_CC1101_INT_NAME);
     if(!c->dev || !subghz_devices_begin(c->dev)) {
@@ -487,6 +514,7 @@ static void scanner_enter(void* context) {
 static void scanner_exit(void* context) {
     RfSpectrumApp* app = context;
     ScanCtx* c = app->scanner;
+    sdr_audio_stop();
     if(!c->dev) return;
     c->run = false;
     furi_thread_join(c->thread);

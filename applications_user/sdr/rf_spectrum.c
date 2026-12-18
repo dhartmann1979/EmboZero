@@ -7,7 +7,7 @@
  *   WLAN-Kanaele          access points per Wi-Fi channel
  *
  * Controls (T-Embed): turn = marker, press+turn = band / fast marker,
- * press = display mode (Live, Peak, Wasserfall, Split), Back = menu. */
+ * press = OK menu (all settings), long press = display mode (Live, Peak, Wasserfall, Split), Back = menu. */
 #include "rf_spectrum.h"
 #include "spectrum_hd.h"
 
@@ -166,8 +166,7 @@ static void spectrum_draw(Canvas* canvas, void* model) {
 
 /* ----------------------------------------------------------------- worker */
 
-static void model_reset(SpecModel* m, SourceId source) {
-    const DisplayMode mode = m->mode;
+static void model_reset(SpecModel* m, SourceId source, DisplayMode mode) {
     const uint8_t marker = m->marker;
     memset(m, 0, sizeof(SpecModel));
     m->source = source;
@@ -185,7 +184,8 @@ static void model_push(
     const float* level,
     const uint8_t* overlay,
     bool has_overlay,
-    const char* info) {
+    const char* info,
+    const SdrSettings* st) {
     const bool new_window = m->win.f_start_khz != win->f_start_khz ||
                             m->win.f_step_hz != win->f_step_hz ||
                             strcmp(m->win.title, win->title) != 0;
@@ -221,11 +221,27 @@ static void model_push(
         wf_lo = 5.0f;
     }
 
+    /* waterfall speed: a row every 1st, 2nd or 4th sweep */
+    const uint32_t every = 1u << (st->spec_wf_speed > 2 ? 2 : st->spec_wf_speed);
+    const bool wf_row = (m->sweeps % every) == 0;
+    static const float decay[3] = {0.0f, 0.5f, 2.0f};
+    const float dk = decay[st->spec_peak > 2 ? 0 : st->spec_peak];
+    for(int x = 0; x < SPEC_W; x++) {
+        m->level[x] = level[x];
+        if(dk > 0.0f && m->peak[x] > SPEC_NONE) {
+            m->peak[x] -= dk;
+            if(m->peak[x] < win->db_min) m->peak[x] = SPEC_NONE;
+        }
+        if(level[x] > m->peak[x]) m->peak[x] = level[x];
+    }
+    if(!wf_row) {
+        m->sweeps++;
+        m->status[0] = '\0';
+        return;
+    }
     m->wf_head = (m->wf_head + 1) % WF_ROWS;
     uint8_t* row = m->wf[m->wf_head];
     for(int x = 0; x < SPEC_W; x++) {
-        m->level[x] = level[x];
-        if(level[x] > m->peak[x]) m->peak[x] = level[x];
         if(level[x] <= SPEC_NONE) {
             row[x] = 0;
         } else {
@@ -279,12 +295,31 @@ static int32_t worker_thread(void* context) {
     SpecWindow win;
     char info[16];
     int failures = 0;
+    bool audio_started = false;
+    float* avg = malloc(sizeof(float) * SPEC_W);
+    bool avg_valid = false;
+    uint32_t avg_start = 0, avg_step = 0;
+    if(!avg) {
+        set_status(app, "Kein Speicher");
+        drv->stop(app);
+        return 0;
+    }
 
     while(app->worker_run) {
         memset(overlay, 0, sizeof(overlay));
         memset(&win, 0, sizeof(win));
         info[0] = '\0';
-        if(!drv->sweep(app, level, overlay, &win, info)) {
+        uint8_t marker = 0;
+        with_view_model(app->view, SpecModel * m, { marker = m->marker; }, false);
+        bool listened = false;
+        if(app->source == SourceCc1101 && app->settings.listen != ListenOff) {
+            if(!audio_started) audio_started = sdr_audio_start(app);
+            sdr_audio_set_volume(app->settings.volume);
+            listened = cc1101_listen(app, marker, level, &win, info);
+        } else if(app->source == SourceCc1101) {
+            cc1101_listen(app, marker, level, &win, info); /* switches listening off */
+        }
+        if(!listened && !drv->sweep(app, level, overlay, &win, info)) {
             if(!app->worker_run) break;
             /* CC1101 aborts a sweep when the band changes: not an error */
             if(app->source == SourceCc1101) continue;
@@ -298,22 +333,59 @@ static int32_t worker_thread(void* context) {
         failures = 0;
         if(app->source != SourceCc1101) spread_columns(level, overlay, &win);
         const bool has_overlay = app->source == SourceCombined24;
+
+        /* averaging over 2, 4 or 8 sweeps (exponential), reset when the window changes */
+        const uint8_t avg_k = app->settings.spec_avg > 3 ? 3 : app->settings.spec_avg;
+        if(avg_k && !listened) {
+            const bool same = avg_valid && avg_start == win.f_start_khz && avg_step == win.f_step_hz;
+            const float a = 1.0f / (float)(1u << avg_k);
+            for(int x = 0; x < SPEC_W; x++) {
+                if(level[x] <= SPEC_NONE || !same || avg[x] <= SPEC_NONE) {
+                    avg[x] = level[x];
+                } else {
+                    avg[x] += (level[x] - avg[x]) * a;
+                }
+                level[x] = avg[x];
+            }
+            avg_valid = true;
+            avg_start = win.f_start_khz;
+            avg_step = win.f_step_hz;
+        } else {
+            avg_valid = false;
+        }
+        /* scale */
+        if(win.db_min < 0.0f) {
+            static const float lo[4] = {0.0f, -110.0f, -120.0f, -100.0f};
+            static const float hi[4] = {0.0f, -30.0f, -20.0f, -60.0f};
+            const uint8_t r = app->settings.spec_range > 3 ? 0 : app->settings.spec_range;
+            if(r) {
+                win.db_min = lo[r];
+                win.db_max = hi[r];
+            }
+        }
         with_view_model(
             app->view,
             SpecModel * m,
-            { model_push(m, &win, level, overlay, has_overlay, info); },
+            { model_push(m, &win, level, overlay, has_overlay, info, &app->settings); },
             true);
         furi_delay_ms(5);
     }
     drv->stop(app);
+    if(audio_started) sdr_audio_stop();
+    free(avg);
     return 0;
 }
 
 static void spectrum_enter(void* context) {
     RfSpectrumApp* app = context;
-    with_view_model(app->view, SpecModel * m, { model_reset(m, app->source); }, true);
+    with_view_model(
+        app->view,
+        SpecModel * m,
+        { model_reset(m, app->source, (DisplayMode)(app->settings.spec_mode % DisplayCount)); },
+        true);
+    app->cc1101_preset = app->settings.cc_preset % cc1101_preset_count();
     app->worker_run = true;
-    app->worker = furi_thread_alloc_ex("RfSpectrum", 6 * 1024, worker_thread, app);
+    app->worker = furi_thread_alloc_ex("RfSpectrum", 8 * 1024, worker_thread, app);
     furi_thread_start(app->worker);
 }
 
@@ -328,13 +400,35 @@ static void spectrum_exit(void* context) {
 
 static bool spectrum_input(InputEvent* event, void* context) {
     RfSpectrumApp* app = context;
+    if(event->key == InputKeyOk) {
+        if(event->type == InputTypeShort) {
+            /* OK menu: all settings of the spectrum (the worker stops while it is open) */
+            sdr_open_settings(app, SdrCtxSpectrum);
+            return true;
+        }
+        if(event->type == InputTypeLong) {
+            uint8_t mode = 0;
+            with_view_model(
+                app->view,
+                SpecModel * m,
+                {
+                    m->mode = (DisplayMode)((m->mode + 1) % DisplayCount);
+                    mode = m->mode;
+                },
+                true);
+            app->settings.spec_mode = mode;
+            return true;
+        }
+        return false;
+    }
     if(event->type != InputTypeShort && event->type != InputTypeRepeat) return false;
 
     bool handled = true;
+    const int fine = 1 << (app->settings.marker_step > 3 ? 3 : app->settings.marker_step);
     switch(event->key) {
     case InputKeyUp:
     case InputKeyDown: {
-        const int step = event->key == InputKeyDown ? 2 : -2;
+        const int step = event->key == InputKeyDown ? fine : -fine;
         with_view_model(
             app->view,
             SpecModel * m,
@@ -345,10 +439,12 @@ static bool spectrum_input(InputEvent* event, void* context) {
     case InputKeyLeft:
     case InputKeyRight: {
         const int dir = event->key == InputKeyRight ? 1 : -1;
-        if(app->source == SourceCc1101) {
+        if(app->source == SourceCc1101 && app->settings.listen == ListenOff) {
             const int n = cc1101_preset_count();
             app->cc1101_preset = (uint8_t)((app->cc1101_preset + n + dir) % n);
+            app->settings.cc_preset = app->cc1101_preset;
         } else {
+            /* listening: Left/Right move the marker fast (tune) */
             with_view_model(
                 app->view,
                 SpecModel * m,
@@ -357,11 +453,6 @@ static bool spectrum_input(InputEvent* event, void* context) {
         }
         break;
     }
-    case InputKeyOk:
-        if(event->type != InputTypeShort) break;
-        with_view_model(
-            app->view, SpecModel * m, { m->mode = (DisplayMode)((m->mode + 1) % DisplayCount); }, true);
-        break;
     default:
         handled = false;
         break;

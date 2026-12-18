@@ -9,7 +9,7 @@
  *   | 23:40 RIC 1234567 A                      |
  *   +------------------------------------------+
  *
- * Controls: turn / Up-Down = scroll, press / OK = list <-> detail,
+ * Controls: turn / Up-Down = scroll, press / OK = OK menu (settings), long press = list <-> detail,
  * Left-Right = handled by the decoder (preset, baud rate ...). */
 #pragma once
 
@@ -48,6 +48,8 @@ typedef struct {
 typedef void (*DecKeyCallback)(void* ctx, InputKey key, InputType type);
 /* Called when the screen is left (stop the worker there). */
 typedef void (*DecExitCallback)(void* ctx);
+/* Short OK in the list: the app opens its OK menu. Long OK shows the whole message. */
+typedef void (*DecOkCallback)(void* ctx);
 
 View* decoder_view_alloc(void);
 void decoder_view_free(View* view);
@@ -60,4 +62,7 @@ void decoder_view_set_info(View* view, const char* info);
 void decoder_view_set_title(View* view, const char* title);
 void decoder_view_set_status(View* view, const char* status);
 void decoder_view_push_level(View* view, uint8_t level);
-void decoder_view_add(View* view, const char* meta, const char* text);
+/* Returns the message's serial number for decoder_view_update (live entries, e.g. a running DMR call). */
+uint32_t decoder_view_add(View* view, const char* meta, const char* text);
+void decoder_view_update(View* view, uint32_t serial, const char* meta, const char* text);
+void decoder_view_set_ok_callback(View* view, DecOkCallback cb, void* ctx);

@@ -12,7 +12,9 @@
 #include <string.h>
 
 #define CC_IOCFG0    0x02
+#define CC_PKTCTRL0  0x08
 #define CC_FSCTRL1   0x0B
+#define CC_DEVIATN   0x15
 #define CC_FREQ2     0x0D
 #define CC_MDMCFG4   0x10
 #define CC_MDMCFG3   0x11
@@ -58,6 +60,10 @@ uint8_t cc1101_preset_count(void) {
     return COUNT_OF(cc_windows);
 }
 
+const char* cc1101_preset_label(uint8_t preset) {
+    return preset < COUNT_OF(cc_windows) ? cc_windows[preset].name : "?";
+}
+
 /* CC1101 channel filters, ascending, with the MDMCFG4 upper nibble. */
 static const struct {
     uint32_t bw;
@@ -92,6 +98,12 @@ typedef struct {
     int active; /* preset whose cache is loaded, -1 = none */
     uint32_t settle_us;
     CcPoint points[SPEC_W];
+    /* listening on the marker */
+    uint32_t listen_hz;
+    uint8_t listen_mode; /* ListenMode, ListenOff = sweeping */
+    bool listen_open; /* squelch open: demodulator on the speaker */
+    float last[SPEC_W]; /* last sweep, shown frozen while listening */
+    SpecWindow last_win;
 } CcCtx;
 
 static FuriHalSpiBusHandle* const cc_spi = &furi_hal_spi_bus_handle_subghz;
@@ -166,6 +178,24 @@ static bool cc_tune(const CcPoint* p) {
     return ok;
 }
 
+/* Registers of the RSSI sweep (also restored after listening). */
+static bool cc_sweep_regs(void) {
+    furi_hal_spi_acquire(cc_spi);
+    cc_strobe(CC_SIDLE);
+    cc_wait(CC_STATE_IDLE, 1000);
+    cc_write(CC_IOCFG0, 0x2E); /* GDO0 high impedance */
+    cc_write(CC_PKTCTRL0, 0x32); /* async serial, infinite (no FIFO use while sweeping) */
+    cc_write(CC_FSCTRL1, 0x06); /* IF 152 kHz */
+    cc_write(CC_MDMCFG2, 0x30); /* OOK, no sync word */
+    cc_write(CC_MDMCFG3, 0x7F);
+    cc_write(CC_AGCCTRL2, 0x07); /* all gain settings, max LNA */
+    cc_write(CC_AGCCTRL1, 0x08);
+    cc_write(CC_AGCCTRL0, 0x30);
+    const bool alive = cc_marcstate() == CC_STATE_IDLE;
+    furi_hal_spi_release(cc_spi);
+    return alive;
+}
+
 static bool cc1101_start(RfSpectrumApp* app, char* err, size_t err_len) {
     CcCtx* ctx = calloc(1, sizeof(CcCtx));
     if(!ctx) {
@@ -178,16 +208,7 @@ static bool cc1101_start(RfSpectrumApp* app, char* err, size_t err_len) {
     furi_hal_power_insomnia_enter();
     furi_hal_subghz_reset();
     furi_hal_subghz_idle();
-    furi_hal_spi_acquire(cc_spi);
-    cc_write(CC_IOCFG0, 0x2E); /* GDO0 high impedance */
-    cc_write(CC_FSCTRL1, 0x06); /* IF 152 kHz */
-    cc_write(CC_MDMCFG2, 0x30); /* OOK, no sync word */
-    cc_write(CC_MDMCFG3, 0x7F);
-    cc_write(CC_AGCCTRL2, 0x07); /* all gain settings, max LNA */
-    cc_write(CC_AGCCTRL1, 0x08);
-    cc_write(CC_AGCCTRL0, 0x30);
-    const bool alive = cc_marcstate() == CC_STATE_IDLE;
-    furi_hal_spi_release(cc_spi);
+    const bool alive = cc_sweep_regs();
     if(!alive) {
         snprintf(err, err_len, "CC1101 antwortet nicht");
         return false;
@@ -270,11 +291,85 @@ static bool cc1101_sweep(
         level[i] = rssi;
         if((i & 15) == 15) furi_thread_yield();
     }
+    memcpy(ctx->last, level, sizeof(ctx->last));
+    ctx->last_win = *win;
+    return true;
+}
+
+/* Listening: the CC1101 sits on the marker frequency, its demodulator output (GDO0, asynchronous) goes to the
+ * speaker. FM: 2-FSK slicer (hard-limited audio, intelligible for narrow FM voice); AM: OOK slicer. The squelch
+ * mutes below its level. The screen keeps the last sweep, the marker column shows the live level. */
+static void listen_tune(CcCtx* ctx, uint32_t hz, uint8_t mode) {
+    furi_hal_subghz_idle();
+    furi_hal_subghz_set_frequency_and_path(hz);
+    furi_hal_spi_acquire(cc_spi);
+    cc_strobe(CC_SIDLE);
+    cc_wait(CC_STATE_IDLE, 1000);
+    cc_write(CC_IOCFG0, 0x0D); /* GDO0: asynchronous serial data out */
+    cc_write(CC_PKTCTRL0, 0x32);
+    cc_write(CC_MDMCFG4, 0xFC); /* 58 kHz filter, high data rate: no extra smoothing of the audio */
+    cc_write(CC_MDMCFG3, 0x93);
+    cc_write(CC_MDMCFG2, mode == ListenAm ? 0x30 : 0x00); /* OOK / 2-FSK, no sync */
+    cc_write(CC_DEVIATN, 0x15); /* ~5 kHz (narrow FM) */
+    cc_write(CC_AGCCTRL2, 0x43);
+    cc_write(CC_AGCCTRL1, 0x40);
+    cc_write(CC_AGCCTRL0, 0x91);
+    cc_strobe(CC_SRX);
+    cc_wait(CC_STATE_RX, 2000);
+    furi_hal_spi_release(cc_spi);
+    ctx->listen_hz = hz;
+    ctx->listen_mode = mode;
+    ctx->listen_open = false;
+    ctx->active = -1; /* the sweep must reload its window afterwards */
+}
+
+static void listen_stop(CcCtx* ctx) {
+    if(ctx->listen_mode == ListenOff) return;
+    sdr_audio_mirror(false);
+    ctx->listen_mode = ListenOff;
+    ctx->listen_open = false;
+    cc_sweep_regs();
+}
+
+bool cc1101_listen(RfSpectrumApp* app, uint8_t marker, float* level, SpecWindow* win, char* info) {
+    CcCtx* ctx = app->source_ctx;
+    const uint8_t mode = app->settings.listen;
+    if(!ctx) return false;
+    if(mode == ListenOff || !ctx->last_win.f_step_hz) {
+        listen_stop(ctx);
+        return false; /* sweep instead */
+    }
+    const SpecWindow* lw = &ctx->last_win;
+    const uint32_t hz = lw->f_start_khz * 1000u + lw->f_step_hz * marker + lw->f_step_hz / 2;
+    if(!furi_hal_subghz_is_frequency_valid(hz)) {
+        listen_stop(ctx);
+        return false;
+    }
+    if(hz != ctx->listen_hz || mode != ctx->listen_mode) listen_tune(ctx, hz, mode);
+
+    furi_delay_ms(40);
+    const float rssi = furi_hal_subghz_get_rssi();
+    const bool open = app->settings.squelch == 0 || rssi >= (float)app->settings.squelch;
+    if(open != ctx->listen_open) {
+        ctx->listen_open = open;
+        sdr_audio_mirror(open);
+    }
+
+    memcpy(level, ctx->last, sizeof(ctx->last));
+    for(int d = -1; d <= 1; d++) {
+        const int x = (int)marker + d;
+        if(x >= 0 && x < SPEC_W) level[x] = rssi;
+    }
+    *win = *lw;
+    snprintf(win->title, sizeof(win->title), "%s %lu.%03lu", mode == ListenAm ? "AM" : "FM",
+             (unsigned long)(hz / 1000000u), (unsigned long)((hz / 1000u) % 1000u));
+    snprintf(info, 16, "%s", open ? "Ton" : "Squelch");
     return true;
 }
 
 static void cc1101_stop(RfSpectrumApp* app) {
     if(!app->source_ctx) return; /* start failed before touching the radio */
+    listen_stop(app->source_ctx);
     furi_hal_subghz_idle();
     furi_hal_subghz_sleep();
     furi_hal_power_insomnia_exit();

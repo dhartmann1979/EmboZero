@@ -317,6 +317,7 @@ void pocsag_reset(PocsagDecoder* d) {
 
 void pocsag_feed(PocsagDecoder* d, bool level, uint32_t duration_us) {
     for(int i = 0; i < 3; i++) {
+        if(d->lane_mask && !(d->lane_mask & (1u << i))) continue;
         PocsagLane* l = &d->lane[i];
         const uint64_t ns = (uint64_t)duration_us * 1000u;
         uint32_t bits = (uint32_t)((ns + l->period_ns / 2) / l->period_ns);

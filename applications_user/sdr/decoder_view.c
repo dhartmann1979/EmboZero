@@ -21,6 +21,8 @@ typedef struct {
     void* cb_ctx;
     DecExitCallback exit_cb;
     void* exit_ctx;
+    DecOkCallback ok_cb;
+    void* ok_ctx;
 } DecHolder;
 
 /* One decoder screen per app (view_get_context is not exported to apps). */
@@ -234,7 +236,18 @@ static bool decoder_input(InputEvent* event, void* context) {
         handled = true;
         break;
     case InputKeyOk:
-        if(event->type != InputTypeShort) break;
+        if(event->type == InputTypeShort && h->ok_cb) {
+            /* short press: OK menu (settings of this decoder); long press: whole message */
+            bool detail = false;
+            with_view_model(h->view, DecModel * m, { detail = m->detail; }, false);
+            if(!detail) {
+                h->ok_cb(h->ok_ctx);
+                handled = true;
+                break;
+            }
+        } else if(event->type != InputTypeLong && !(event->type == InputTypeShort && !h->ok_cb)) {
+            break;
+        }
         with_view_model(
             h->view,
             DecModel * m,
@@ -344,7 +357,29 @@ void decoder_view_push_level(View* view, uint8_t level) {
         true);
 }
 
-void decoder_view_add(View* view, const char* meta, const char* text) {
+void decoder_view_set_ok_callback(View* view, DecOkCallback cb, void* ctx) {
+    UNUSED(view);
+    holder->ok_cb = cb;
+    holder->ok_ctx = ctx;
+}
+
+void decoder_view_update(View* view, uint32_t serial, const char* meta, const char* text) {
+    with_view_model(
+        view,
+        DecModel * m,
+        {
+            const uint32_t back = m->msg_total - serial;
+            if(serial && back < m->msg_count) {
+                DecMessage* msg = &m->msg[(m->msg_head + DEC_MSGS - back) % DEC_MSGS];
+                snprintf(msg->meta, sizeof(msg->meta), "%s", meta);
+                snprintf(msg->text, sizeof(msg->text), "%s", text);
+            }
+        },
+        true);
+}
+
+uint32_t decoder_view_add(View* view, const char* meta, const char* text) {
+    uint32_t serial = 0;
     with_view_model(
         view,
         DecModel * m,
@@ -358,6 +393,8 @@ void decoder_view_add(View* view, const char* meta, const char* text) {
             /* keep the reader's place when scrolled, else follow the newest */
             if(m->scroll > 0 && m->scroll + 1 < m->msg_count) m->scroll++;
             m->status[0] = '\0';
+            serial = m->msg_total;
         },
         true);
+    return serial;
 }

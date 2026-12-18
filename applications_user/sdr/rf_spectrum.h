@@ -94,6 +94,7 @@ typedef enum {
     DecoderPocsag,
     DecoderMeshtastic,
     DecoderMeshcore,
+    DecoderDmr,
     DecoderCount,
 } DecoderId;
 
@@ -106,6 +107,14 @@ typedef enum {
 
 #define SDR_HOST_LEN 40
 
+/* Listening on the spectrum marker (CC1101 demodulator on the speaker). */
+typedef enum {
+    ListenOff,
+    ListenFm, /* 2-FSK slicer: hard-limited FM audio */
+    ListenAm, /* OOK slicer: carrier on/off, AM-ish */
+    ListenCount,
+} ListenMode;
+
 /* Saved settings (apps_data/sdr/sdr.conf). */
 typedef struct {
     uint32_t pocsag_hz;
@@ -114,7 +123,45 @@ typedef struct {
     char meshtastic_host[SDR_HOST_LEN];
     char meshcore_host[SDR_HOST_LEN];
     bool log_to_sd;
+
+    /* audio */
+    uint8_t volume; /* 0..10 */
+    bool beep; /* short tone for every decoded message */
+
+    /* spectrum */
+    uint8_t spec_mode; /* DisplayMode */
+    uint8_t spec_avg; /* 0 off, 1..3 = average over 2, 4, 8 sweeps */
+    uint8_t spec_peak; /* peak hold: 0 endless, 1 slow decay, 2 fast decay */
+    uint8_t spec_range; /* scale: 0 auto, 1 -110..-30, 2 -120..-20, 3 -100..-60 dBm */
+    uint8_t spec_wf_speed; /* waterfall rows per sweep: 0 = 1, 1 = every 2nd sweep, 2 = every 4th */
+    uint8_t cc_preset; /* CC1101 band */
+    uint8_t listen; /* ListenMode */
+    int8_t squelch; /* dBm, 0 = open */
+    uint8_t marker_step; /* index: 1, 2, 4, 8 columns per detent */
+
+    /* POCSAG */
+    uint8_t pocsag_baud; /* 0 auto, 1 = 512, 2 = 1200, 3 = 2400 */
+    bool pocsag_tone_only; /* also list tone-only pages */
+
+    /* DMR */
+    uint32_t dmr_hz;
+    uint8_t dmr_cc; /* 0..15, 16 = all */
+    uint8_t dmr_ts; /* 0 = both, 1, 2 */
+    bool dmr_voice; /* voice on the speaker */
+    bool dmr_data; /* list CSBK / data bursts */
+    uint8_t dmr_step; /* 0 = 12.5 kHz, 1 = 6.25 kHz, 2 = 25 kHz */
+
+    /* protocol scanner */
+    uint8_t scan_hop; /* 0 = hop over all bands, k = band k - 1 fixed */
 } SdrSettings;
+
+/* Where the OK menu (quick settings) was opened from. */
+typedef enum {
+    SdrCtxMain, /* main menu > Einstellungen: everything */
+    SdrCtxSpectrum,
+    SdrCtxScanner,
+    SdrCtxDecoder,
+} SdrSettingsContext;
 
 struct RfSpectrumApp {
     Gui* gui;
@@ -148,6 +195,12 @@ struct RfSpectrumApp {
 
     View* scanner_view; /* protocol scanner (scanner.c) */
     void* scanner; /* its state, owned by scanner.c */
+
+    /* OK menu */
+    SdrSettingsContext settings_ctx;
+    uint8_t text_mode; /* what the text input edits (sdr_app.c) */
+    bool resume_decoder; /* restart the decoder worker when the OK menu closes */
+    volatile bool settings_dirty; /* workers re-read settings (frequency, filters) */
 };
 
 extern const SourceDriver source_cc1101;
@@ -159,12 +212,21 @@ extern const SourceDriver source_wifi;
 View* spectrum_view_alloc(RfSpectrumApp* app);
 const char* spectrum_source_name(SourceId source);
 
-/* CC1101 window table (shared with the help text). */
+/* CC1101 window table (shared with the help text and the OK menu). */
 uint8_t cc1101_preset_count(void);
+const char* cc1101_preset_label(uint8_t preset);
+/* Listening on the marker instead of sweeping (settings.listen). Returns false when the source should sweep. */
+bool cc1101_listen(RfSpectrumApp* app, uint8_t marker, float* level, SpecWindow* win, char* info);
 
 /* Decoders (decoder worker thread entry points). */
 int32_t pocsag_worker(void* context);
 int32_t mesh_worker(void* context);
+int32_t dmr_worker(void* context);
+const char* dmr_preset_name(uint32_t hz);
+uint8_t dmr_preset_count(void);
+uint32_t dmr_preset_hz(uint8_t i);
+uint8_t pocsag_preset_count(void);
+uint32_t pocsag_preset_hz(uint8_t i);
 const char* pocsag_preset_name(uint32_t hz);
 uint32_t sdr_mesh_baud(uint8_t index);
 uint8_t sdr_mesh_baud_count(void);
@@ -175,6 +237,26 @@ void sdr_settings_save(const SdrSettings* s);
 void sdr_log(RfSpectrumApp* app, const char* file, const char* line);
 /* "HH:MM" of the RTC. */
 void sdr_clock(char* out, size_t len);
+
+/* Audio (sdr_audio.c): one thread owns the speaker and plays decoded voice, tones and the demodulator. */
+bool sdr_audio_start(RfSpectrumApp* app);
+void sdr_audio_stop(void);
+/* AMBE+2 frame (9 bytes) to the N8 vocoder and the speaker. */
+void sdr_audio_voice(const uint8_t frame[9]);
+/* Short tone (message received). Ignored while voice plays. */
+void sdr_audio_beep(uint16_t hz, uint16_t ms);
+/* CC1101 GDO0 (demodulated data) on the speaker, or off. */
+void sdr_audio_mirror(bool on);
+/* Volume 0..10 from the settings, applied to everything. */
+void sdr_audio_set_volume(uint8_t volume);
+/* Frames decoded / lost since start (for the info line). */
+uint32_t sdr_audio_frames(void);
+bool sdr_audio_vocoder_ok(void);
+
+/* OK menu (sdr_app.c): opens the settings for the current screen. */
+void sdr_open_settings(RfSpectrumApp* app, SdrSettingsContext ctx);
+/* Display helpers for the settings list. */
+void sdr_format_mhz(char* out, size_t len, uint32_t hz);
 
 /* Protocol scanner (scanner.c). */
 View* scanner_view_alloc(RfSpectrumApp* app);

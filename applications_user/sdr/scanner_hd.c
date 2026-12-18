@@ -115,7 +115,7 @@ static void hd_list(HdcAppSurface* s, const ScanModel* m) {
     for(uint8_t i = 0; i < m->n; i++)
         if(m->e[i].kind != KindUnknown) known++;
     snprintf(left, sizeof(left), "Gefunden %u, bekannt %u", m->n, known);
-    hd_footer(s, left, "OK: Details");
+    hd_footer(s, left, "OK: Menü · Lang: Details");
 }
 
 static void hd_pulses(HdcAppSurface* s, const ScanEntry* e, int x0, int y0, int w, int h, uint16_t c) {

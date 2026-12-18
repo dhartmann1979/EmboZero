@@ -69,6 +69,14 @@ typedef struct {
     PocsagDecoder dec;
 } PocsagCtx;
 
+uint8_t pocsag_preset_count(void) {
+    return PRESET_COUNT;
+}
+
+uint32_t pocsag_preset_hz(uint8_t i) {
+    return presets[i % PRESET_COUNT].hz;
+}
+
 const char* pocsag_preset_name(uint32_t hz) {
     for(int i = 0; i < PRESET_COUNT; i++) {
         if(presets[i].hz == hz) return presets[i].name;
@@ -112,6 +120,7 @@ static bool tune(PocsagCtx* c, bool running) {
 static void on_message(const PocsagMessage* m, void* context) {
     PocsagCtx* c = context;
     RfSpectrumApp* app = c->app;
+    if(m->tone_only && !app->settings.pocsag_tone_only) return;
     char clock[8], meta[DEC_META_LEN];
     sdr_clock(clock, sizeof(clock));
     static const char fn[4] = {'A', 'B', 'C', 'D'};
@@ -131,6 +140,7 @@ static void on_message(const PocsagMessage* m, void* context) {
         snprintf(shown, sizeof(shown), "%s", text);
     }
     decoder_view_add(app->decoder_view, meta, shown);
+    if(app->settings.beep) sdr_audio_beep(m->tone_only ? 880 : 1760, m->tone_only ? 120 : 60);
 
     if(app->settings.log_to_sd) {
         char line[POCSAG_TEXT + 64];
@@ -174,6 +184,7 @@ int32_t pocsag_worker(void* context) {
     c->app = app;
     c->edges = furi_message_queue_alloc(EDGE_QUEUE, sizeof(Edge));
     pocsag_init(&c->dec, on_message, c);
+    c->dec.lane_mask = app->settings.pocsag_baud ? (uint8_t)(1u << (app->settings.pocsag_baud - 1)) : 0;
 
     subghz_devices_init();
     c->device = subghz_devices_get_by_name(SUBGHZ_DEVICE_CC1101_INT_NAME);
@@ -199,6 +210,16 @@ int32_t pocsag_worker(void* context) {
             app->dec_key = 0;
             handle_key(c, key);
             tune(c, true);
+        }
+        if(app->settings_dirty) {
+            app->settings_dirty = false;
+            c->dec.lane_mask =
+                app->settings.pocsag_baud ? (uint8_t)(1u << (app->settings.pocsag_baud - 1)) : 0;
+            if(app->settings.pocsag_hz != c->hz &&
+               subghz_devices_is_frequency_valid(c->device, app->settings.pocsag_hz)) {
+                c->hz = app->settings.pocsag_hz;
+                tune(c, true);
+            }
         }
 
         /* drain the demodulator runs */

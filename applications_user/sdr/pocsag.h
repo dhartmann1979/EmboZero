@@ -66,6 +66,7 @@ typedef struct {
     uint32_t batches; /* sync words seen */
     uint32_t messages;
     int8_t active_lane; /* lane in a batch, -1 = none */
+    uint8_t lane_mask; /* bit i = lane i (512, 1200, 2400 baud) decodes; 0 = all */
 } PocsagDecoder;
 
 void pocsag_init(PocsagDecoder* d, PocsagCallback cb, void* ctx);
