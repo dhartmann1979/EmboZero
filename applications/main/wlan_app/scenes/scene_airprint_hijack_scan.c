@@ -3,6 +3,7 @@
  * und wechselt zur Hijack-Scene. Der Scan läuft in einem pthread (wlan_printhijack_scan
  * blockiert für die Dauer des Timeouts), damit die GUI nicht einfriert. */
 
+#include <esp_attr.h> /* EXT_RAM_BSS_ATTR: big tables in PSRAM, internal RAM is scarce */
 #include "../wlan_app.h"
 
 #include <freertos/FreeRTOS.h>
@@ -13,7 +14,7 @@
 
 #define PH_SCAN_TIMEOUT_MS 2500
 
-static WlanPrinterEntry s_printers[WLAN_PRINTHIJACK_MAX];
+static EXT_RAM_BSS_ATTR WlanPrinterEntry s_printers[WLAN_PRINTHIJACK_MAX];
 static volatile int s_count;
 static volatile bool s_scanning;
 static volatile bool s_scan_complete;

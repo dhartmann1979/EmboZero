@@ -6,6 +6,7 @@
  * name (IP fallback) in the shared LAN list view; OK continues to the remote
  * scene, which connects (or routes to pairing if not paired yet). */
 
+#include <esp_attr.h> /* EXT_RAM_BSS_ATTR: big tables in PSRAM, internal RAM is scarce */
 #include "../wlan_app.h"
 
 #include <freertos/FreeRTOS.h>
@@ -34,7 +35,7 @@ typedef struct {
     char name[WLAN_APP_HOSTNAME_MAX];
 } AtvServer;
 
-static AtvServer s_servers[ATV_SCAN_MAX];
+static EXT_RAM_BSS_ATTR AtvServer s_servers[ATV_SCAN_MAX];
 static volatile uint8_t s_count;
 static volatile bool s_scanning;
 static volatile bool s_scan_complete;

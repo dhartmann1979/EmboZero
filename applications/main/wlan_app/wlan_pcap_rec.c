@@ -1,3 +1,4 @@
+#include <esp_attr.h> /* EXT_RAM_BSS_ATTR: big tables in PSRAM, internal RAM is scarce */
 #include "wlan_pcap_rec.h"
 #include "wlan_pcap.h" // Low-Level pcap-Primitive (open/write_packet/close)
 
@@ -41,7 +42,7 @@ static char s_path[112];
 
 // Staging-Puffer für ein Ring-Item. Nur der WiFi-Task (Promiscuous-Callback)
 // schreibt hier — Single-Producer, daher static unbedenklich.
-static uint8_t s_stage[WLAN_PCAP_REC_TS_LEN + WLAN_PCAP_REC_SNAPLEN];
+static EXT_RAM_BSS_ATTR uint8_t s_stage[WLAN_PCAP_REC_TS_LEN + WLAN_PCAP_REC_SNAPLEN];
 
 // Elternverzeichnis des Dateipfads rekursiv anlegen. wlan_pcap_open() legt nur
 // "/ext/wifi" an, nicht tiefere Ebenen wie "/ext/wifi/sniffer".

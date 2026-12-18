@@ -4,6 +4,7 @@
  * applications/services/desktop/animations/embo_calendar.c.
  */
 #include "embo_calendar_sync.h"
+#include "wifi_update_check.h"
 
 #include <furi.h>
 #include <furi_hal_rtc.h>
@@ -389,6 +390,8 @@ static void sync_task(void* arg) {
 
 void embo_calendar_sync_poll(bool connected) {
     if(!connected || sync_running) return;
+    /* one TLS task at a time: both need a 6 KB stack plus TLS buffers */
+    if(wifi_update_check_busy()) return;
     if(next_tick && (int32_t)(furi_get_tick() - next_tick) < 0) return;
     DateTime dt;
     furi_hal_rtc_get_datetime(&dt);

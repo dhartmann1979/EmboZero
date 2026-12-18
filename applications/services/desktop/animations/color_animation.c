@@ -32,6 +32,24 @@ static inline uint32_t rd32(const uint8_t* p) {
            ((uint32_t)p[3] << 24);
 }
 
+/* Pointer to the file bytes [off, off + size): straight into the data for
+ * built-in animations, read from SD into a reusable PSRAM buffer otherwise. */
+static const uint8_t* tca_block(ColorAnimation* a, uint32_t off, uint32_t size) {
+    if(off > a->size || size > a->size - off) return NULL;
+    if(!a->file) return a->data + off;
+    if(size > a->buf_cap) {
+        heap_caps_free(a->buf);
+        a->buf_cap = 0;
+        a->buf = heap_caps_malloc(size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+        if(!a->buf) return NULL;
+        a->buf_cap = size;
+    }
+    File* file = a->file;
+    if(!storage_file_seek(file, off, true)) return NULL;
+    if(storage_file_read(file, a->buf, size) != size) return NULL;
+    return a->buf;
+}
+
 static bool tca_header(const ColorAnimation* a, uint16_t* w, uint16_t* h, uint16_t* frames) {
     if(!a || !a->data || a->size < TCA_HEADER_SIZE) return false;
     if(memcmp(a->data, "TCA2", 4) != 0) return false;
@@ -50,19 +68,25 @@ static bool tca_rect_ok(const ColorAnimation* a, const TcaRect* r, uint16_t w, u
 typedef struct {
     uint16_t count;
     TcaRect area[TCA_MAX_AREAS];
+    const uint8_t* block; /* bytes of the frame block, block[0] = file offset block_off */
+    uint32_t block_off;
 } TcaFrame;
 
 /* Parse frame index into its changed areas (offsets made absolute). */
-static bool tca_frame(const ColorAnimation* a, uint16_t index, uint16_t w, uint16_t h, TcaFrame* f) {
+static bool tca_frame(ColorAnimation* a, uint16_t index, uint16_t w, uint16_t h, TcaFrame* f) {
     const uint8_t* e = a->data + TCA_HEADER_SIZE + (size_t)index * TCA_ENTRY_SIZE;
     const uint32_t off = rd32(e), size = rd32(e + 4);
     f->count = 0;
     if(off > a->size || size > a->size - off || size < 2) return false;
-    const uint16_t count = rd16(a->data + off);
+    const uint8_t* blk = tca_block(a, off, size);
+    if(!blk) return false;
+    f->block = blk;
+    f->block_off = off;
+    const uint16_t count = rd16(blk);
     if(count > TCA_MAX_AREAS || 2u + (uint32_t)count * TCA_AREA_SIZE > size) return false;
     uint32_t data = off + 2u + (uint32_t)count * TCA_AREA_SIZE;
     for(uint16_t i = 0; i < count; i++) {
-        const uint8_t* p = a->data + off + 2 + (size_t)i * TCA_AREA_SIZE;
+        const uint8_t* p = blk + 2 + (size_t)i * TCA_AREA_SIZE;
         TcaRect* r = &f->area[i];
         r->x = rd16(p);
         r->y = rd16(p + 2);
@@ -78,8 +102,13 @@ static bool tca_frame(const ColorAnimation* a, uint16_t index, uint16_t w, uint1
 }
 
 /* Decode an RLE stream into the rectangle r of dst (stride = panel width). */
-static bool tca_decode(const ColorAnimation* a, const TcaRect* r, uint16_t* dst, uint16_t stride) {
-    const uint8_t* p = a->data + r->offset;
+static bool tca_decode(
+    const uint8_t* block,
+    uint32_t block_off,
+    const TcaRect* r,
+    uint16_t* dst,
+    uint16_t stride) {
+    const uint8_t* p = block + (r->offset - block_off);
     const uint8_t* end = p + r->size;
     const uint32_t total = (uint32_t)r->w * r->h;
     uint32_t n = 0;
@@ -130,33 +159,39 @@ ColorAnimation* color_animation_load_file(Storage* storage, const char* path) {
         FURI_LOG_E(TAG, "Bad size %llu: %s", info.size, path);
         return NULL;
     }
-    uint8_t* data = heap_caps_malloc((size_t)info.size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-    if(!data) {
-        FURI_LOG_E(TAG, "No PSRAM for %s", path);
-        return NULL;
-    }
     File* file = storage_file_alloc(storage);
-    bool ok = storage_file_open(file, path, FSAM_READ, FSOM_OPEN_EXISTING);
-    size_t done = 0;
-    while(ok && done < info.size) {
-        size_t chunk = info.size - done;
-        if(chunk > TCA_READ_CHUNK) chunk = TCA_READ_CHUNK;
-        const size_t got = storage_file_read(file, data + done, chunk);
-        if(got != chunk) ok = false;
-        done += got;
+    uint8_t hdr[TCA_HEADER_SIZE];
+    bool ok = storage_file_open(file, path, FSAM_READ, FSOM_OPEN_EXISTING) &&
+              storage_file_read(file, hdr, sizeof(hdr)) == sizeof(hdr) &&
+              memcmp(hdr, "TCA2", 4) == 0;
+    /* keep only header + frame index in RAM, frames are streamed */
+    const size_t index_size = ok ? (size_t)TCA_HEADER_SIZE + (size_t)rd16(hdr + 8) * TCA_ENTRY_SIZE : 0;
+    uint8_t* data = NULL;
+    if(ok && index_size <= info.size) {
+        data = heap_caps_malloc(index_size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+        if(data) {
+            memcpy(data, hdr, sizeof(hdr));
+            const size_t rest = index_size - sizeof(hdr);
+            ok = storage_file_read(file, data + sizeof(hdr), rest) == rest;
+        } else {
+            FURI_LOG_E(TAG, "No memory for %s", path);
+            ok = false;
+        }
+    } else {
+        ok = false;
     }
-    storage_file_close(file);
-    storage_file_free(file);
     if(!ok) {
         FURI_LOG_E(TAG, "Read failed: %s", path);
         heap_caps_free(data);
+        storage_file_close(file);
+        storage_file_free(file);
         return NULL;
     }
-    ColorAnimation* a = malloc(sizeof(ColorAnimation));
+    ColorAnimation* a = calloc(1, sizeof(ColorAnimation));
     a->data = data;
     a->size = (size_t)info.size;
-    a->id = 0;
     a->owned = true;
+    a->file = file;
     if(!color_animation_frame_count(a)) {
         FURI_LOG_E(TAG, "Invalid colour animation: %s", path);
         color_animation_free(a);
@@ -169,6 +204,11 @@ void color_animation_free(ColorAnimation* a) {
     if(!a) return;
     if(a->id && a->id == shown_id) shown_id = 0;
     if(a->owned) {
+        if(a->file) {
+            storage_file_close(a->file);
+            storage_file_free(a->file);
+        }
+        heap_caps_free(a->buf);
         heap_caps_free((void*)a->data);
         free(a);
     }
@@ -197,7 +237,8 @@ bool color_animation_show(ColorAnimation* a, uint8_t frame) {
             if(!base_buf) return false;
         }
         TcaRect base = {0, 0, w, h, rd32(a->data + 12), rd32(a->data + 16)};
-        if(!tca_rect_ok(a, &base, w, h) || !tca_decode(a, &base, base_buf, w)) {
+        const uint8_t* blk = tca_rect_ok(a, &base, w, h) ? tca_block(a, base.offset, base.size) : NULL;
+        if(!blk || !tca_decode(blk, base.offset, &base, base_buf, w)) {
             FURI_LOG_E(TAG, "Base image corrupt");
             return false;
         }
@@ -211,23 +252,30 @@ bool color_animation_show(ColorAnimation* a, uint8_t frame) {
         /* Static so the 400-byte area list stays off the GUI thread stack;
          * only ever used from the GUI thread. */
         static TcaFrame f;
-        if(shown_frame >= 0 && shown_frame < frames && tca_frame(a, (uint16_t)shown_frame, w, h, &f)) {
-            for(uint16_t i = 0; i < f.count; i++) {
-                const TcaRect* r = &f.area[i];
+        /* areas of the frame on screen: restored from the base without
+         * reading its block again */
+        static uint16_t last_count = 0;
+        static TcaRect last[TCA_MAX_AREAS];
+        if(shown_frame >= 0) {
+            for(uint16_t i = 0; i < last_count; i++) {
+                const TcaRect* r = &last[i];
                 tca_restore(r, buf, w);
                 furi_hal_display_backdrop_mark_dirty(r->x, r->y, r->x + r->w, r->y + r->h);
             }
         }
+        last_count = 0;
         shown_frame = -1;
         if(tca_frame(a, frame, w, h, &f)) {
             bool ok = true;
             for(uint16_t i = 0; i < f.count && ok; i++) {
                 const TcaRect* r = &f.area[i];
-                ok = tca_decode(a, r, buf, w);
+                ok = tca_decode(f.block, f.block_off, r, buf, w);
                 furi_hal_display_backdrop_mark_dirty(r->x, r->y, r->x + r->w, r->y + r->h);
             }
             if(ok) {
                 shown_frame = frame;
+                last_count = f.count;
+                memcpy(last, f.area, (size_t)f.count * sizeof(TcaRect));
             } else {
                 /* Corrupt data: show the base image instead of half a frame. */
                 for(uint16_t i = 0; i < f.count; i++) tca_restore(&f.area[i], buf, w);

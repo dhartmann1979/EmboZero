@@ -88,6 +88,10 @@ static void check_task(void* arg) {
     vTaskDelete(NULL);
 }
 
+bool wifi_update_check_busy(void) {
+    return check_running;
+}
+
 void wifi_update_check_poll(bool connected) {
     if(!connected || check_done || check_running) return;
     if(check_tries >= UPDATE_CHECK_MAX_TRIES) return;

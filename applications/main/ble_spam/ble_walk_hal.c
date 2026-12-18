@@ -1,3 +1,4 @@
+#include <esp_attr.h> /* EXT_RAM_BSS_ATTR: big tables in PSRAM, internal RAM is scarce */
 #include "ble_walk_hal.h"
 
 #include <esp_bt.h>
@@ -13,7 +14,7 @@
 #define TAG "BleWalkHal"
 #define WALK_GATTC_APP_ID 0
 
-static BleWalkDevice s_devices[BLE_WALK_MAX_DEVICES];
+static EXT_RAM_BSS_ATTR BleWalkDevice s_devices[BLE_WALK_MAX_DEVICES];
 static uint16_t s_device_count = 0;
 static volatile bool s_scanning = false;
 
@@ -21,7 +22,7 @@ static BleWalkService s_services[BLE_WALK_MAX_SERVICES];
 static uint16_t s_service_count = 0;
 static volatile bool s_services_ready = false;
 
-static BleWalkChar s_chars[BLE_WALK_MAX_CHARS];
+static EXT_RAM_BSS_ATTR BleWalkChar s_chars[BLE_WALK_MAX_CHARS];
 static uint16_t s_char_count = 0;
 static volatile bool s_chars_ready = false;
 

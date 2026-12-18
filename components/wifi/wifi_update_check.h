@@ -25,6 +25,9 @@ void wifi_update_check_poll(bool connected);
 /** true, wenn eine andere Firmware-Version veroeffentlicht ist; kopiert sie nach out. */
 bool wifi_update_check_available(char* out, size_t out_size);
 
+/** True while the check task runs (other TLS jobs wait, internal RAM is scarce). */
+bool wifi_update_check_busy(void);
+
 #ifdef __cplusplus
 }
 #endif
