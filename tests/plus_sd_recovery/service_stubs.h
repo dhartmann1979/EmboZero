@@ -74,6 +74,8 @@ void furi_hal_rtc_reset_flag(int flag);
 bool sd_remove_recursive(const char* path);
 void view_port_enabled_set(void* vp,bool enabled);
 void view_port_update(void* vp);
+typedef enum {ViewPortHdStatusNone,ViewPortHdStatusSd,ViewPortHdStatusBt,ViewPortHdStatusWifi,ViewPortHdStatusRpc} ViewPortHdStatus;
+void view_port_set_hd_status(void* vp,ViewPortHdStatus kind,uint8_t state);
 void furi_pubsub_publish(void* pubsub,const void* event);
 Storage* storage_app_alloc(void);
 void storage_process_message(Storage* app,StorageMessage* msg);

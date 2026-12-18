@@ -121,5 +121,8 @@ void main() {
     expect(hasForkUpdateChannel('2.0.0-dh3'), isTrue);
     expect(hasForkUpdateChannel('2.0.0-dh10'), isTrue);
     expect(hasForkUpdateChannel(''), isFalse);
+    expect(hasForkUpdateChannel('2.5.0'), isTrue); // Embo Zero 2.5 ohne -dh
+    expect(hasForkUpdateChannel('2.6.1'), isTrue);
+    expect(isNewer('2.5.0', '2.0.0-dh27'), isTrue);
   });
 }

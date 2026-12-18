@@ -54,6 +54,7 @@ void furi_hal_rtc_reset_flag(int flag){UNUSED(flag);rtc=false;}
 bool sd_remove_recursive(const char* path){UNUSED(path);++deletions;return true;}
 void view_port_enabled_set(void* vp,bool enabled){UNUSED(vp);UNUSED(enabled);}
 void view_port_update(void* vp){UNUSED(vp);++redraws;}
+void view_port_set_hd_status(void* vp,ViewPortHdStatus kind,uint8_t state){UNUSED(vp);UNUSED(kind);UNUSED(state);}
 void furi_pubsub_publish(void* pubsub,const void* event){UNUSED(pubsub);++events[((const StorageEvent*)event)->type];}
 Storage* storage_app_alloc(void){return &app;}
 void storage_process_message(Storage* a,StorageMessage* msg){UNUSED(a);UNUSED(msg);++processed;}

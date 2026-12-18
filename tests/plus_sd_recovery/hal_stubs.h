@@ -83,6 +83,8 @@ esp_err_t sdspi_host_remove_device(sdspi_dev_handle_t h) {
 #endif
     assert(h==1&&device_count);--device_count;++device_removes;cs_output=false;return ESP_OK;
 }
+static inline int64_t esp_timer_get_time(void) {static int64_t t;return t+=10;}
+static inline esp_err_t sdspi_host_get_real_freq(sdspi_dev_handle_t h,int* khz) {(void)h;*khz=20000;return ESP_OK;}
 esp_err_t sdspi_host_deinit(void) {++global_deinits;device_count=0;return ESP_OK;}
 esp_err_t sdmmc_card_init(const sdmmc_host_t* h,sdmmc_card_t* c) {
     assert(lock_depth&&device_count==1&&card_inits<32);rates[card_inits++]=h->max_freq_khz;
