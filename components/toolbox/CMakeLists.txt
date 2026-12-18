@@ -41,5 +41,5 @@ idf_component_register(
         "../../lib/toolbox/str_buffer.c"
     INCLUDE_DIRS "." "stream" "../../lib/toolbox/protocols" "../../lib/toolbox/pulse_protocols" "../.."
     REQUIRES mlib furi storage flipper_application loader gui archive mbedtls
-    PRIV_REQUIRES heatshrink
+    PRIV_REQUIRES heatshrink furi_hal
 )

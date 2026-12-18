@@ -16,6 +16,7 @@
  *   - Timeout                       → still verwerfen, Footer zurück.
  */
 
+#include <esp_attr.h>
 #include <furi.h>
 #include <gui/scene_manager.h>
 
@@ -50,8 +51,9 @@ typedef struct {
     uint32_t running_mask;
 } ClientStatus;
 
-/* Scene-State (single-instance Scene → file-static OK). */
-static struct {
+/* Scene-State (single-instance Scene → file-static OK). 4.6 KB, only touched by the
+ * desktop thread: lives in PSRAM (EXT_RAM_BSS_ATTR, zeroed at boot) to keep internal RAM free. */
+static EXT_RAM_BSS_ATTR struct {
     /* Vereinigte Liste: erst gepairte, dann session-discovered. Wird beim
      * Refresh aus mesh_config_load_clients + s_discovered neu aufgebaut. */
     MeshPeer all[MESH_CLIENTS_MAX];

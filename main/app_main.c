@@ -6,6 +6,25 @@
 #include <esp_log.h>
 #include <esp_rom_uart.h>
 #include <esp_system.h>
+#include <esp_heap_caps.h>
+#include <esp_rom_sys.h>
+
+/* Flipper code assumes malloc never fails; on the ESP32 it returns NULL when both
+ * internal RAM and PSRAM are exhausted. Log every failed allocation with its size
+ * and the remaining heap so a later crash or core dump points at the real cause. */
+static volatile uint32_t app_main_alloc_failures = 0;
+static void app_main_alloc_failed(size_t size, uint32_t caps, const char* function_name) {
+    app_main_alloc_failures++;
+    esp_rom_printf(
+        "ALLOC FAILED: %u bytes caps 0x%lx in %s (internal free %u, largest %u, psram free %u) #%lu\n",
+        (unsigned)size,
+        (unsigned long)caps,
+        function_name ? function_name : "?",
+        (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
+        (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL),
+        (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM),
+        (unsigned long)app_main_alloc_failures);
+}
 
 static const char* TAG = "Main";
 
@@ -115,6 +134,7 @@ static void furi_log_esp_callback(const uint8_t* data, size_t size, void* contex
 }
 
 void app_main(void) {
+    heap_caps_register_failed_alloc_callback(app_main_alloc_failed);
     ESP_LOGI(TAG, "Starting Furi Core on ESP32...");
     {
         static const char* reset_names[] = {

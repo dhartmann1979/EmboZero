@@ -13,6 +13,7 @@
 #include "class/hid/hid_device.h"
 #if CONFIG_IDF_TARGET_ESP32S3
 #include "furi_hal_usb_hid_u2f.h"
+#include "furi_hal_usb_tinyusb_composite.h"
 #endif
 
 #define TAG "FuriHalUsbHid"

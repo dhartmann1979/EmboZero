@@ -5,6 +5,7 @@
 #include <core/common_defines.h>
 #include <esp_err.h>
 #include <furi.h>
+#include <furi_hal_memory.h>
 #include <furi_hal_random.h>
 #include <esp_efuse.h>
 #include <esp_efuse_table.h>
@@ -263,6 +264,16 @@ static bool furi_hal_crypto_u2f_storage_key_load_locked(bool create_if_missing) 
     return true;
 }
 
+typedef struct {
+    bool create_if_missing;
+    bool ready;
+} FuriHalCryptoKeyLoadJob;
+
+static void furi_hal_crypto_u2f_storage_key_load_job(void* ctx) {
+    FuriHalCryptoKeyLoadJob* job = ctx;
+    job->ready = furi_hal_crypto_u2f_storage_key_load_locked(job->create_if_missing);
+}
+
 static bool furi_hal_crypto_u2f_storage_key_get(bool create_if_missing) {
     if(!s_u2f_storage_mutex) {
         FURI_LOG_E(TAG, "U2F storage mutex is not initialized");
@@ -273,7 +284,16 @@ static bool furi_hal_crypto_u2f_storage_key_get(bool create_if_missing) {
         FURI_LOG_E(TAG, "Unable to acquire U2F storage mutex");
         return false;
     }
-    bool ready = furi_hal_crypto_u2f_storage_key_load_locked(create_if_missing);
+    /* The first load may write the key to NVS (nvs_commit switches the flash cache off),
+     * and the U2F app calls this from a Furi thread with a PSRAM stack: run it on an
+     * internal-RAM stack. */
+    FuriHalCryptoKeyLoadJob job = {.create_if_missing = create_if_missing, .ready = false};
+    if(s_u2f_storage_key_ready) {
+        job.ready = true;
+    } else if(!furi_hal_memory_run_internal(furi_hal_crypto_u2f_storage_key_load_job, &job)) {
+        FURI_LOG_E(TAG, "No internal RAM to load the U2F storage key");
+    }
+    bool ready = job.ready;
     furi_mutex_release(s_u2f_storage_mutex);
     return ready;
 }

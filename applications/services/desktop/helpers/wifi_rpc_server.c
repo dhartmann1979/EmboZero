@@ -4,6 +4,7 @@
 
 #include <furi.h>
 #include <furi_hal_version.h>
+#include <furi_hal_memory.h>
 #include <rpc/rpc.h>
 #include <storage/storage.h>
 #include <dialogs/dialogs.h>
@@ -53,12 +54,21 @@ static void tokens_load(TokenStore* t) {
     nvs_close(h);
 }
 
-static void tokens_save(const TokenStore* t) {
+/* Runs on an internal-RAM stack: nvs_commit switches the flash cache off, and this
+ * server's Furi thread has its stack in PSRAM (DoubleException otherwise). */
+static void tokens_save_internal(void* ctx) {
+    TokenStore copy;
+    memcpy(&copy, ctx, sizeof(copy));
     nvs_handle_t h;
     if(nvs_open(WIFI_RPC_NVS_NS, NVS_READWRITE, &h) != ESP_OK) return;
-    nvs_set_blob(h, WIFI_RPC_NVS_KEY, t, sizeof(*t));
-    nvs_commit(h);
+    if(nvs_set_blob(h, WIFI_RPC_NVS_KEY, &copy, sizeof(copy)) == ESP_OK) nvs_commit(h);
     nvs_close(h);
+}
+
+static void tokens_save(const TokenStore* t) {
+    if(!furi_hal_memory_run_internal(tokens_save_internal, (void*)t)) {
+        FURI_LOG_E(TAG, "Schluessel nicht gespeichert (kein interner RAM)");
+    }
 }
 
 void wifi_rpc_server_forget_all(void) {

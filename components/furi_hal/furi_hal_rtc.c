@@ -6,6 +6,9 @@
 
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
+#include <freertos/timers.h>
+#include <esp_system.h>
+#include <core/log.h>
 
 #include <time.h>
 
@@ -25,6 +28,23 @@ typedef struct {
     uint32_t pin_value;
 } FuriHalRtcPersistentState;
 
+/* Second blob (own key, so the PIN blob above keeps its size and old firmware still
+ * reads it): settings a real Flipper keeps in its backup registers. */
+#define FURI_HAL_RTC_NVS_KEY_EXT   "settings"
+#define FURI_HAL_RTC_NVS_EXT_MAGIC 0x52544358U
+typedef struct {
+    uint32_t magic;
+    uint8_t log_level;
+    uint8_t locale_timeformat;
+    uint8_t locale_dateformat;
+    uint8_t locale_units;
+    uint8_t alarm_enabled;
+    uint8_t alarm_hour;
+    uint8_t alarm_minute;
+    uint8_t reserved;
+    int64_t time_offset;
+} FuriHalRtcPersistentExt;
+
 typedef struct {
     FuriHalRtcHeapTrackMode heap_track_mode;
     FuriHalRtcBootMode boot_mode;
@@ -39,6 +59,9 @@ typedef struct {
     FuriHalRtcLocaleTimeFormat locale_timeformat;
     FuriHalRtcLocaleDateFormat locale_dateformat;
     FuriHalRtcLocaleUnits locale_units;
+    bool alarm_enabled;
+    uint8_t alarm_hour;
+    uint8_t alarm_minute;
 } FuriHalRtcState;
 
 static FuriHalRtcState furi_hal_rtc = {
@@ -55,7 +78,15 @@ static FuriHalRtcState furi_hal_rtc = {
     .locale_timeformat = FuriHalRtcLocaleTimeFormat24h,
     .locale_dateformat = FuriHalRtcLocaleDateFormatDMY,
     .locale_units = FuriHalRtcLocaleUnitsMetric,
+    .alarm_enabled = false,
+    .alarm_hour = 7,
+    .alarm_minute = 0,
 };
+
+static FuriHalRtcAlarmCallback furi_hal_rtc_alarm_callback = NULL;
+static void* furi_hal_rtc_alarm_context = NULL;
+static TimerHandle_t furi_hal_rtc_alarm_timer = NULL;
+static int32_t furi_hal_rtc_alarm_last_fired = -1; /* day*1440 + minute that already rang */
 
 static esp_err_t furi_hal_rtc_persistent_state_open(nvs_handle_t* nvs, nvs_open_mode_t mode) {
     const esp_err_t err = nvs_open(FURI_HAL_RTC_NVS_NAMESPACE, mode, nvs);
@@ -89,10 +120,36 @@ static bool furi_hal_rtc_persistent_state_load(void) {
     return true;
 }
 
+static void furi_hal_rtc_persistent_ext_load(void) {
+    nvs_handle_t nvs;
+    if(nvs_open(FURI_HAL_RTC_NVS_NAMESPACE, NVS_READONLY, &nvs) != ESP_OK) return;
+    FuriHalRtcPersistentExt ext = {0};
+    size_t size = sizeof(ext);
+    esp_err_t err = nvs_get_blob(nvs, FURI_HAL_RTC_NVS_KEY_EXT, &ext, &size);
+    nvs_close(nvs);
+    if(err != ESP_OK || size != sizeof(ext) || ext.magic != FURI_HAL_RTC_NVS_EXT_MAGIC) return;
+
+    if(ext.log_level <= FuriLogLevelTrace) furi_hal_rtc.log_level = ext.log_level;
+    if(ext.locale_timeformat <= FuriHalRtcLocaleTimeFormat12h)
+        furi_hal_rtc.locale_timeformat = ext.locale_timeformat;
+    if(ext.locale_dateformat <= FuriHalRtcLocaleDateFormatYMD)
+        furi_hal_rtc.locale_dateformat = ext.locale_dateformat;
+    if(ext.locale_units <= FuriHalRtcLocaleUnitsImperial) furi_hal_rtc.locale_units = ext.locale_units;
+    furi_hal_rtc.alarm_enabled = ext.alarm_enabled != 0;
+    if(ext.alarm_hour < 24) furi_hal_rtc.alarm_hour = ext.alarm_hour;
+    if(ext.alarm_minute < 60) furi_hal_rtc.alarm_minute = ext.alarm_minute;
+    /* The RTC counter survives software resets but not a power loss (no backup
+     * battery): after a cold start the stored offset would point to a random time. */
+    if(esp_reset_reason() != ESP_RST_POWERON && esp_reset_reason() != ESP_RST_BROWNOUT) {
+        furi_hal_rtc.time_offset = ext.time_offset;
+    }
+}
+
 /* Argument für den NVS-Write-Helper-Task. Lebt auf dem Stack des Aufrufers
  * (ggf. PSRAM); wird nur mit aktivem Flash-Cache gelesen/geschrieben. */
 typedef struct {
     FuriHalRtcPersistentState state;
+    FuriHalRtcPersistentExt ext;
     volatile bool result;
     volatile bool done;
 } FuriHalRtcNvsWriteCtx;
@@ -112,11 +169,13 @@ static void furi_hal_rtc_nvs_write_task(void* p) {
      * PSRAM-Zeigers auf ctx->state), damit nvs_set_blob den Blob auch während
      * des Flash-Writes aus internem RAM lesen kann. */
     const FuriHalRtcPersistentState state = ctx->state;
+    const FuriHalRtcPersistentExt ext = ctx->ext;
 
     bool result = false;
     nvs_handle_t nvs;
     if(furi_hal_rtc_persistent_state_open(&nvs, NVS_READWRITE) == ESP_OK) {
         esp_err_t err = nvs_set_blob(nvs, FURI_HAL_RTC_NVS_KEY_STATE, &state, sizeof(state));
+        if(err == ESP_OK) err = nvs_set_blob(nvs, FURI_HAL_RTC_NVS_KEY_EXT, &ext, sizeof(ext));
         if(err == ESP_OK) err = nvs_commit(nvs);
         nvs_close(nvs);
 
@@ -145,6 +204,19 @@ static bool furi_hal_rtc_persistent_state_save(void) {
                 .pin_fails = furi_hal_rtc.pin_fails,
                 .pin_value = furi_hal_rtc.pin_value,
             },
+        .ext =
+            {
+                .magic = FURI_HAL_RTC_NVS_EXT_MAGIC,
+                .log_level = furi_hal_rtc.log_level,
+                .locale_timeformat = (uint8_t)furi_hal_rtc.locale_timeformat,
+                .locale_dateformat = (uint8_t)furi_hal_rtc.locale_dateformat,
+                .locale_units = (uint8_t)furi_hal_rtc.locale_units,
+                .alarm_enabled = furi_hal_rtc.alarm_enabled ? 1 : 0,
+                .alarm_hour = furi_hal_rtc.alarm_hour,
+                .alarm_minute = furi_hal_rtc.alarm_minute,
+                .reserved = 0,
+                .time_offset = furi_hal_rtc.time_offset,
+            },
         .result = false,
         .done = false,
     };
@@ -171,8 +243,24 @@ void furi_hal_rtc_init_early(void) {
 void furi_hal_rtc_deinit_early(void) {
 }
 
+static void furi_hal_rtc_alarm_tick(TimerHandle_t timer) {
+    UNUSED(timer);
+    if(!furi_hal_rtc.alarm_enabled || !furi_hal_rtc_alarm_callback) return;
+    const time_t now = furi_hal_rtc_now();
+    struct tm tm_now = {0};
+    localtime_r(&now, &tm_now);
+    if(tm_now.tm_year < 120) return; /* clock not set yet (before 2020) */
+    if(tm_now.tm_hour != furi_hal_rtc.alarm_hour || tm_now.tm_min != furi_hal_rtc.alarm_minute) return;
+    const int32_t key = tm_now.tm_yday * 1440 + tm_now.tm_hour * 60 + tm_now.tm_min;
+    if(key == furi_hal_rtc_alarm_last_fired) return;
+    furi_hal_rtc_alarm_last_fired = key;
+    furi_hal_rtc_alarm_callback(furi_hal_rtc_alarm_context);
+}
+
 void furi_hal_rtc_init(void) {
     furi_hal_rtc_persistent_state_load();
+    furi_hal_rtc_persistent_ext_load();
+    if(furi_hal_rtc.log_level != FuriLogLevelDefault) furi_log_set_level(furi_hal_rtc.log_level);
 }
 
 void furi_hal_rtc_prepare_for_shutdown(void) {
@@ -191,7 +279,10 @@ void furi_hal_rtc_reset_registers(void) {
 }
 
 void furi_hal_rtc_set_log_level(uint8_t level) {
+    furi_log_set_level((FuriLogLevel)level);
+    if(furi_hal_rtc.log_level == level) return;
     furi_hal_rtc.log_level = level;
+    furi_hal_rtc_persistent_state_save();
 }
 
 uint8_t furi_hal_rtc_get_log_level(void) {
@@ -317,11 +408,47 @@ void furi_hal_rtc_set_datetime(DateTime* datetime) {
     const time_t target = mktime(&desired);
     if(target != (time_t)-1) {
         furi_hal_rtc.time_offset = (int64_t)target - (int64_t)time(NULL);
+        furi_hal_rtc_alarm_last_fired = -1;
+        furi_hal_rtc_persistent_state_save();
     }
 }
 
 void furi_hal_rtc_clear_time_offset(void) {
+    if(furi_hal_rtc.time_offset == 0) return;
     furi_hal_rtc.time_offset = 0;
+    /* Called from the SNTP callback in the lwIP task: keep the NVS write off that path;
+     * the next settings change stores the cleared offset, and after a reboot NTP
+     * clears it again. */
+}
+
+void furi_hal_rtc_set_alarm(const DateTime* datetime, bool enabled) {
+    if(datetime) {
+        if(datetime->hour < 24) furi_hal_rtc.alarm_hour = datetime->hour;
+        if(datetime->minute < 60) furi_hal_rtc.alarm_minute = datetime->minute;
+    }
+    furi_hal_rtc.alarm_enabled = enabled;
+    furi_hal_rtc_alarm_last_fired = -1;
+    furi_hal_rtc_persistent_state_save();
+}
+
+bool furi_hal_rtc_get_alarm(DateTime* datetime) {
+    if(datetime) {
+        furi_hal_rtc_get_datetime(datetime);
+        datetime->hour = furi_hal_rtc.alarm_hour;
+        datetime->minute = furi_hal_rtc.alarm_minute;
+        datetime->second = 0;
+    }
+    return furi_hal_rtc.alarm_enabled;
+}
+
+void furi_hal_rtc_set_alarm_callback(FuriHalRtcAlarmCallback callback, void* context) {
+    furi_hal_rtc_alarm_context = context;
+    furi_hal_rtc_alarm_callback = callback;
+    if(callback && !furi_hal_rtc_alarm_timer) {
+        furi_hal_rtc_alarm_timer =
+            xTimerCreate("rtc_alarm", pdMS_TO_TICKS(1000), pdTRUE, NULL, furi_hal_rtc_alarm_tick);
+        if(furi_hal_rtc_alarm_timer) xTimerStart(furi_hal_rtc_alarm_timer, 0);
+    }
 }
 
 uint32_t furi_hal_rtc_get_timestamp(void) {
@@ -333,7 +460,9 @@ FuriHalRtcLocaleTimeFormat furi_hal_rtc_get_locale_timeformat(void) {
 }
 
 void furi_hal_rtc_set_locale_timeformat(FuriHalRtcLocaleTimeFormat format) {
+    if(furi_hal_rtc.locale_timeformat == format) return;
     furi_hal_rtc.locale_timeformat = format;
+    furi_hal_rtc_persistent_state_save();
 }
 
 FuriHalRtcLocaleDateFormat furi_hal_rtc_get_locale_dateformat(void) {
@@ -341,7 +470,9 @@ FuriHalRtcLocaleDateFormat furi_hal_rtc_get_locale_dateformat(void) {
 }
 
 void furi_hal_rtc_set_locale_dateformat(FuriHalRtcLocaleDateFormat format) {
+    if(furi_hal_rtc.locale_dateformat == format) return;
     furi_hal_rtc.locale_dateformat = format;
+    furi_hal_rtc_persistent_state_save();
 }
 
 FuriHalRtcLocaleUnits furi_hal_rtc_get_locale_units(void) {
@@ -349,5 +480,7 @@ FuriHalRtcLocaleUnits furi_hal_rtc_get_locale_units(void) {
 }
 
 void furi_hal_rtc_set_locale_units(FuriHalRtcLocaleUnits format) {
+    if(furi_hal_rtc.locale_units == format) return;
     furi_hal_rtc.locale_units = format;
+    furi_hal_rtc_persistent_state_save();
 }
