@@ -3,6 +3,9 @@
 #include <assets_icons.h>
 #include <furi.h>
 #include <boards/board.h>
+#include <nui_screen.h>
+#include <nui_dialog.h>
+#include <nui_list.h>
 
 struct TextInput {
     View* view;
@@ -267,7 +270,7 @@ static void text_input_backspace_cb(TextInputModel* model) {
     }
 }
 
-static void text_input_view_draw_callback(Canvas* canvas, void* _model) {
+static void text_input_view_draw_callback_classic(Canvas* canvas, void* _model) {
     TextInputModel* model = _model;
     uint8_t text_length = model->text_buffer ? strlen(model->text_buffer) : 0;
     uint8_t needed_string_width = canvas_width(canvas) - 8;
@@ -389,6 +392,128 @@ static void text_input_view_draw_callback(Canvas* canvas, void* _model) {
         elements_multiline_text(canvas, 62, 20, furi_string_get_cstr(model->validator_text));
         canvas_set_font(canvas, FontKeyboard);
     }
+}
+
+/* ---- HD: keyboard drawn natively (sharp keys, real fonts) ------------------ */
+#define TI_HD_X(mx) (4 + (int)((mx) * 2.4375f))
+
+static int ti_hd_key_w(const TextInputKey* keys, size_t n, size_t i) {
+    const char c = keys[i].text;
+    if(c == BACKSPACE_KEY) return 38;
+    if(c == ENTER_KEY) return 56;
+    if(c == SWITCH_KEYBOARD_KEY) return 26;
+    int slot = (i + 1 < n ? TI_HD_X(keys[i + 1].x) : 320 - 2) - TI_HD_X(keys[i].x);
+    if(slot > 24) slot = 24;
+    return slot - 2;
+}
+
+static bool text_input_draw_hd(TextInputModel* model) {
+    NuiTheme t;
+    NuiSurface* s = nui_screen_begin(&t);
+    if(!s) return false;
+    nui_draw_background(s, &t);
+    const NuiFont* sf = &nui_font_small;
+    const NuiFont* bf = &nui_font_body;
+    if(model->header) nui_text(s, sf, 8, 1, model->header, t.text_dim, s->w - 16);
+
+    /* input field */
+    const int fx = 4, fy = 18, fw = s->w - 8, fh = 26;
+    nui_fill_round_rect(s, fx, fy, fw, fh, 7, model->cursor_select ? t.accent : nui_mix(t.panel, t.accent, 90));
+    nui_fill_round_rect(s, fx + 1, fy + 1, fw - 2, fh - 2, 6, t.bg);
+    const char* text = model->text_buffer ? model->text_buffer : "";
+    const size_t len = strlen(text);
+    const size_t cur = model->cursor_pos > len ? len : model->cursor_pos;
+    char pre[128];
+    size_t start = 0;
+    /* scroll so the cursor stays visible */
+    for(;;) {
+        size_t n = cur - start;
+        if(n >= sizeof(pre)) n = sizeof(pre) - 1;
+        memcpy(pre, text + start, n);
+        pre[n] = 0;
+        if(start >= cur || nui_text_width(bf, pre) <= fw - 26) break;
+        start++;
+    }
+    const int tx = fx + 10;
+    const int ty = fy + (fh - bf->line_height) / 2;
+    const int pre_w = nui_text_width(bf, pre);
+    if(model->clear_default_text && len) {
+        const int all_w = nui_text_width(bf, text + start);
+        nui_fill_round_rect(s, tx - 3, fy + 4, (all_w < fw - 20 ? all_w : fw - 20) + 6, fh - 8, 4, t.accent);
+        nui_text(s, bf, tx, ty, text + start, t.on_accent, fw - 20);
+    } else {
+        nui_text(s, bf, tx, ty, text + start, t.text, fw - 20);
+        nui_fill_rect(s, tx + pre_w, fy + 5, 2, fh - 10, t.accent);
+    }
+    if(start) nui_text(s, sf, fx + 2, ty + 1, "‹", t.text_dim, 0);
+
+    /* keys */
+    const bool symbols_active = model->selected_keyboard != letters_keyboard.keyboard_index;
+    const bool uppercase = (model->clear_default_text || len == 0) && !symbols_active;
+    const int row_y[3] = {50, 85, 120};
+    const int kh = 31;
+    for(uint8_t row = 0; row < keyboard_row_count; row++) {
+        const uint8_t n = get_row_size(model, row);
+        const TextInputKey* keys = get_row(model, row);
+        for(size_t col = 0; col < n; col++) {
+            const bool sel = !model->cursor_select && model->selected_row == row &&
+                             model->selected_column == col;
+            const char c = keys[col].text;
+            int x = TI_HD_X(keys[col].x);
+            if(c == SWITCH_KEYBOARD_KEY) x = 4;
+            const int w = ti_hd_key_w(keys, n, col);
+            const bool special = c == BACKSPACE_KEY || c == ENTER_KEY || c == SWITCH_KEYBOARD_KEY;
+            uint16_t bg = sel ? t.accent : (special ? nui_mix(t.panel, t.text, 30) : t.panel);
+            if(c == ENTER_KEY && !sel) bg = nui_mix(t.panel, t.accent, 110);
+            nui_fill_round_rect(s, x, row_y[row], w, kh - 3, 6, bg);
+            const uint16_t fg = sel ? t.on_accent : t.text;
+            char lbl[8];
+            const char* l = lbl;
+            const NuiFont* f = bf;
+            if(c == BACKSPACE_KEY) {
+                /* arrow drawn as shapes: the fonts have no backspace glyph */
+                const int cx = x + w / 2, cy = row_y[row] + (kh - 3) / 2;
+                nui_fill_rect(s, cx - 5, cy - 1, 13, 2, fg);
+                for(int i = 0; i < 6; i++) nui_fill_rect(s, cx - 8 + i, cy - i, 1, 2 * i + 1, fg);
+                continue;
+            } else if(c == ENTER_KEY) {
+                l = "OK";
+            } else if(c == SWITCH_KEYBOARD_KEY) {
+                l = model->selected_keyboard == 0 ? "#+" : (model->selected_keyboard == 1 ? "\\|" : "ab");
+                f = sf;
+            } else {
+                lbl[0] = uppercase ? char_to_uppercase(c) : c;
+                if(lbl[0] == ' ') lbl[0] = '_'; /* shifted '_' types a space */
+                lbl[1] = 0;
+            }
+            const int lw = nui_text_width(f, l);
+            nui_text(s, f, x + (w - lw) / 2, row_y[row] + (kh - 3 - f->line_height) / 2, l, fg, 0);
+        }
+    }
+
+    if(model->validator_message_visible) {
+        const int bx = 24, by = 30, bw = s->w - 48, bh = s->h - 60;
+        nui_fill_round_rect(s, bx - 1, by - 1, bw + 2, bh + 2, 11, t.accent);
+        nui_fill_round_rect(s, bx, by, bw, bh, 10, t.bg);
+        const int lines = nui_text_wrap(s, bf, 0, 0, bw - 24, furi_string_get_cstr(model->validator_text), 0, 4, true, false);
+        nui_text_wrap(s, bf, bx + 12, by + (bh - lines * bf->line_height) / 2, bw - 24,
+                      furi_string_get_cstr(model->validator_text), t.text, 4, true, true);
+    }
+    nui_screen_end();
+    return true;
+}
+
+static void text_input_view_draw_callback(Canvas* canvas, void* _model) {
+    TextInputModel* model = _model;
+    if(model->text_buffer) {
+        const size_t l = strlen(model->text_buffer);
+        if(model->cursor_pos > l) model->cursor_pos = l;
+    }
+    if(text_input_draw_hd(model)) {
+        canvas_clear(canvas);
+        return;
+    }
+    text_input_view_draw_callback_classic(canvas, _model);
 }
 
 static void text_input_handle_up(TextInput* text_input, TextInputModel* model) {

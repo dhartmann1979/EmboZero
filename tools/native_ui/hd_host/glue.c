@@ -74,3 +74,8 @@ void hdc_sprites_init(void) {}
 void furi_hal_display_hd_set_sprites(const FuriHalDisplayHdSprite* s, size_t n) { (void)s; (void)n; }
 NuiSurface* nui_screen_begin(NuiTheme* t) { (void)t; return NULL; }
 void nui_screen_end(void) {}
+void furi_hal_display_hd_set_opaque(const uint8_t* mask) { (void)mask; }
+bool furi_hal_display_backdrop_claim(uint32_t owner) { (void)owner; return false; }
+uint16_t furi_hal_display_topbar_height(void) { return 0; }
+void furi_hal_display_topbar_set(const uint16_t* px, uint16_t h) { (void)px; (void)h; }
+void furi_hal_display_topbar_invalidate(void) {}

@@ -1,6 +1,8 @@
 #include "popup.h"
 #include "../elements.h"
 #include <furi.h>
+#include <nui_screen.h>
+#include <nui_dialog.h>
 
 struct Popup {
     View* view;
@@ -34,6 +36,26 @@ typedef struct {
 
 static void popup_view_draw_callback(Canvas* canvas, void* _model) {
     PopupModel* model = _model;
+
+    /* HD: text natively next to the picture, when the picture leaves room */
+    NuiDialog d = {.header = model->header.text, .text = model->text.text};
+    if(model->icon.icon != NULL) {
+        d.avoid_x0 = 4 + (int)(model->icon.x * 2.4375f);
+        d.avoid_x1 = 4 + (int)((model->icon.x + icon_get_width(model->icon.icon)) * 2.4375f + 0.5f);
+    }
+    if(nui_dialog_fits(&d, 320)) {
+        NuiTheme theme;
+        NuiSurface* surface = nui_screen_begin(&theme);
+        if(surface) {
+            canvas_clear(canvas);
+            canvas_set_color(canvas, ColorBlack);
+            if(model->icon.icon != NULL)
+                canvas_draw_icon(canvas, model->icon.x, model->icon.y, model->icon.icon);
+            nui_dialog_draw(surface, &theme, &d);
+            nui_screen_end();
+            return;
+        }
+    }
 
     // Prepare canvas
     canvas_clear(canvas);
