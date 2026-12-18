@@ -781,6 +781,41 @@ class AppController extends ChangeNotifier {
     return ok == true;
   }
 
+  /// Kein verbundenes Gerät, aber die RPC-Bridge (0483:5740) ist da, z. B. weil die App gerade nicht verbunden
+  /// war: kurz eine RPC-Sitzung öffnen und daraus in den Download-Modus neu starten. Ohne das meldete das Flashen
+  /// „Kein Gerät gefunden“, obwohl der T-Embed angesteckt war und lief.
+  Future<bool> _dfuViaBridge(Job j) async {
+    final bridge = findBridge();
+    if (bridge == null) return false;
+    status(j, 'Gerät über ${bridge.path} in den Download-Modus schicken …');
+    RpcClient? rpc;
+    try {
+      rpc = await connectDevice(wait: const Duration(seconds: 6), wake: false);
+      Device(rpc).reboot('dfu');
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      await rpc.close(sendStop: false);
+      info('DFU-Neustart über die Bridge ${bridge.path} angefordert');
+      return true;
+    } catch (e) {
+      info('DFU über die Bridge fehlgeschlagen: $e');
+      try {
+        await rpc?.close(sendStop: false);
+      } catch (_) {}
+      return false;
+    }
+  }
+
+  /// Wartet auf den Download-Port (ROM: 303a:1001 über USJ oder 303a:0009 über USB-OTG).
+  Future<FoundPort?> _waitForConsole(Duration max) async {
+    final end = DateTime.now().add(max);
+    FoundPort? c;
+    while ((c = findConsole()) == null) {
+      if (DateTime.now().isAfter(end)) return null;
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    }
+    return c;
+  }
+
   /// T-Embed ohne BOOT-Taste in den Flash-(Download-)Modus schicken.
   /// Verbunden: per RPC-Neustart (DFU). Sonst über die USB-Konsole mit der Reset-Sequenz von esptool (DTR/RTS).
   Future<bool> resetToFlashMode() async {
@@ -799,6 +834,8 @@ class AppController extends ChangeNotifier {
         status(j, 'Gerät startet in den Flash-Modus …');
         dev.reboot('dfu');
         await dev.rpc.close(sendStop: false);
+      } else if (findConsole() == null && await _dfuViaBridge(j)) {
+        // über die Bridge neu gestartet – unten auf den ROM-Port warten
       } else {
         final console = findConsole();
         if (console == null) {
@@ -816,8 +853,9 @@ class AppController extends ChangeNotifier {
           await ch.close();
         }
       }
-      // Warten, bis der Download-Port da ist und der ROM-Bootloader antwortet.
-      final end = DateTime.now().add(const Duration(seconds: 20));
+      // Warten, bis der Download-Port da ist und der ROM-Bootloader antwortet. Unter Linux prüft ModemManager
+      // neue ttyACM-Ports einige Sekunden lang – daher großzügig warten und mehrfach synchronisieren.
+      final end = DateTime.now().add(const Duration(seconds: 30));
       await Future<void>.delayed(const Duration(milliseconds: 800));
       while (DateTime.now().isBefore(end)) {
         final c = findConsole();
@@ -908,17 +946,17 @@ class AppController extends ChangeNotifier {
       var console = findConsole();
       var fromDfu = false;
       if (console == null) {
-        if (dev == null) throw const FlashError('Kein Gerät gefunden. BOOT-Taste halten und einstecken.');
-        status(j, 'Gerät startet in den Download-Modus …');
-        dev.reboot('dfu');
-        await dev.rpc.close(sendStop: false);
+        if (dev != null) {
+          status(j, 'Gerät startet in den Download-Modus …');
+          dev.reboot('dfu');
+          await dev.rpc.close(sendStop: false);
+        } else if (!await _dfuViaBridge(j)) {
+          throw const FlashError('Kein Gerät gefunden. USB-Kabel prüfen – oder BOOT-Taste halten und einstecken.');
+        }
         fromDfu = true;
-        final end = DateTime.now().add(const Duration(seconds: 30));
-        while ((console = findConsole()) == null) {
-          if (DateTime.now().isAfter(end)) {
-            throw const FlashError('Kein Download-Port erschienen. BOOT halten, einstecken und erneut versuchen.');
-          }
-          await Future<void>.delayed(const Duration(milliseconds: 300));
+        console = await _waitForConsole(const Duration(seconds: 30));
+        if (console == null) {
+          throw const FlashError('Kein Download-Port erschienen. BOOT halten, einstecken und erneut versuchen.');
         }
         await Future<void>.delayed(const Duration(milliseconds: 600));
       } else if (dev != null) {
