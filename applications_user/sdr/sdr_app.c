@@ -47,6 +47,8 @@ static const char* const decoder_names[DecoderCount] = {
     "Meshtastic",
     "MeshCore",
     "DMR",
+    "BLE-Geraete",
+    "2,4-GHz-Geraete",
 };
 
 static const char* const decoder_hints[DecoderCount] = {
@@ -54,6 +56,8 @@ static const char* const decoder_hints[DecoderCount] = {
     "Warte auf Pakete ...",
     "Warte auf Pakete ...",
     "Warte auf DMR ...\nOK: Menue, Links/Rechts: Kanal",
+    "Suche BLE-Geraete (ESP32) ...",
+    "Suche Tastaturen/Maeuse (nRF24) ...",
 };
 
 static RfSpectrumApp* g_app; /* one SDR app at a time; for the settings callbacks */
@@ -81,6 +85,15 @@ static const char help_text[] =
     "70-cm-DMR mit dem CC1101 (4-FSK, 4800 Baud): Repeater/Hotspot (beide Zeitschlitze) und "
     "Direktbetrieb. Zeigt TG bzw. Privatruf, DMR-ID, Farbcode, Zeitschlitz, Dauer und Bitfehler. "
     "Sprache ueber den N8-Vocoder auf dem Lautsprecher. Farbcode- und Zeitschlitz-Filter im OK-Menue.\n"
+    "\n"
+    "BLE-GERAETE\n"
+    "Passiver BLE-Scan mit dem ESP32 (sendet nichts): Hersteller, iBeacon/Eddystone, "
+    "Sensoren (BTHome, Xiaomi/ATC, Govee, Ruuvi), Tracker (AirTag/FindMy, SmartTag, Tile, "
+    "Google-Finder) mit Pegel. Tracker-Ton im OK-Menue.\n"
+    "\n"
+    "2,4 GHZ TASTATUR/MAUS\n"
+    "nRF24 im Lauschmodus (nur Empfang): findet Enhanced-ShockBurst-Geraete wie Logitech "
+    "Unifying, Microsoft-Funkmaeuse und Presenter. Zeigt Adresse, Kanal und Paketzahl.\n"
     "\n"
     "OK-MENUE\n"
     "In jedem Bildschirm oeffnet Druecken die Einstellungen dieses Bildschirms "
@@ -128,6 +141,10 @@ static FuriThreadCallback decoder_entry(DecoderId id) {
         return pocsag_worker;
     case DecoderDmr:
         return dmr_worker;
+    case DecoderBle:
+        return ble_worker;
+    case DecoderNrf24:
+        return nrf24_sniff_worker;
     default:
         return mesh_worker;
     }
@@ -921,6 +938,9 @@ int32_t sdr_app(void* p) {
     submenu_add_item(app->menu, "Meshtastic (LoRa)", MENU_DECODER + DecoderMeshtastic, menu_callback, app);
     submenu_add_item(app->menu, "MeshCore (LoRa)", MENU_DECODER + DecoderMeshcore, menu_callback, app);
     submenu_add_item(app->menu, "DMR (70 cm, Sprache)", MENU_DECODER + DecoderDmr, menu_callback, app);
+    submenu_add_item(app->menu, "BLE-Geraete (ESP32)", MENU_DECODER + DecoderBle, menu_callback, app);
+    submenu_add_item(
+        app->menu, "2,4 GHz Tastatur/Maus (nRF24)", MENU_DECODER + DecoderNrf24, menu_callback, app);
     for(uint32_t i = 0; i < COUNT_OF(launchers); i++) {
         char label[32];
         snprintf(label, sizeof(label), "> %s", launchers[i].label);

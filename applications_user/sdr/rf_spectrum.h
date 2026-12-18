@@ -95,6 +95,8 @@ typedef enum {
     DecoderMeshtastic,
     DecoderMeshcore,
     DecoderDmr,
+    DecoderBle,
+    DecoderNrf24,
     DecoderCount,
 } DecoderId;
 
@@ -222,6 +224,8 @@ bool cc1101_listen(RfSpectrumApp* app, uint8_t marker, float* level, SpecWindow*
 int32_t pocsag_worker(void* context);
 int32_t mesh_worker(void* context);
 int32_t dmr_worker(void* context);
+int32_t ble_worker(void* context);
+int32_t nrf24_sniff_worker(void* context);
 const char* dmr_preset_name(uint32_t hz);
 uint8_t dmr_preset_count(void);
 uint32_t dmr_preset_hz(uint8_t i);

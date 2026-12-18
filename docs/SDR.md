@@ -12,8 +12,11 @@ Start: *Apps → Sub-GHz → SDR*.
 | **POCSAG-Pager** | Funkrufe dekodieren (CC1101) |
 | **Meshtastic (LoRa)** | Pakete eines Meshtastic-Knotens anzeigen |
 | **MeshCore (LoRa)** | Pakete eines MeshCore-Knotens anzeigen |
+| **DMR (70 cm, Sprache)** | DMR-Rufe dekodieren, Sprache über den N8-Vocoder (CC1101) |
+| **BLE-Geräte (ESP32)** | passiver BLE-Scan mit Hersteller, Beacons, Sensoren, Trackern |
+| **2,4 GHz Tastatur/Maus (nRF24)** | Funktastaturen, -mäuse und Presenter (Enhanced ShockBurst) finden |
 | > rtl_433 Sensoren, > Wetterstationen, > wM-Bus Zähler, > Kfz-Funkschlüssel, > Sub-GHz Analyzer | startet die passende Decoder-App von der SD-Karte (SDR schließt sich, die App öffnet sich) |
-| Einstellungen | Verbindung zum LoRa-Knoten, SD-Protokoll |
+| Einstellungen | alle Einstellungen aller Bildschirme an einem Ort (siehe *OK-Menü*) |
 | Hilfe | Kurzanleitung auf dem Gerät |
 
 > Noch nicht auf Hardware getestet. Die Decoder sind am PC mit erzeugten Signalen und Protokollrahmen geprüft
@@ -27,12 +30,32 @@ darunter einen Pegelstreifen (Empfangsstärke über die Zeit, neueste rechts) un
 | Eingabe | Wirkung |
 |---|---|
 | Drehen | durch die Meldungen blättern |
-| Kurz drücken | ganze Meldung anzeigen (Drehen scrollt), nochmal drücken oder Zurück: Liste |
+| Kurz drücken | **OK-Menü** mit den Einstellungen dieses Decoders |
+| Lang drücken | ganze Meldung anzeigen (Drehen scrollt), nochmal drücken oder Zurück: Liste |
 | Gedrückt halten + drehen | je nach Decoder: Frequenz bzw. neu verbinden |
 | Zurück | Menü |
 
-Jede Meldung wird außerdem in `apps_data/sdr/pocsag.csv`, `meshtastic.csv` bzw. `meshcore.csv` angehängt
-(Zeitstempel;Daten). Abschalten unter *Einstellungen → SD-Protokoll*.
+Jede Meldung wird außerdem in `apps_data/sdr/pocsag.csv`, `meshtastic.csv`, `meshcore.csv`, `dmr.csv`, `ble.csv` bzw. `nrf24.csv` angehängt
+(Zeitstempel;Daten). Abschalten im OK-Menü unter *SD-Protokoll*.
+
+### OK-Menü und Audio
+
+In jedem Bildschirm (Spektrum, Scanner, jeder Decoder) öffnet kurzes Drücken die Einstellungen dieses Bildschirms;
+Zurück übernimmt sie, der Empfang läuft mit den neuen Werten weiter. Alle Werte bleiben auf der SD-Karte
+(`apps_data/sdr/sdr.conf`). Frequenzen lassen sich drehend im Raster verstellen oder mit OK als MHz eintippen.
+
+| Bereich | Einstellungen |
+|---|---|
+| Audio | Lautstärke, Töne bei Treffern (Funkruf, Tracker, DMR-Ruf, Scanner) |
+| Spektrum | Ansicht, Mittelung, Spitzen halten/abklingen, Pegelbereich, Wasserfall-Tempo, Markerschritt, CC1101-Band, **Mithören FM/AM** mit Squelch |
+| Scanner | Bänder fürs Hopping |
+| POCSAG | Frequenz, Kanal, Baudraten, nur-Ton-Rufe zeigen |
+| DMR | Frequenz, Kanal, Raster (6,25/12,5/25 kHz), Farbcode-Filter, Zeitschlitz-Filter, Sprache an/aus, Datenrufe zeigen |
+| Meshtastic/MeshCore | Verbindung (WLAN/UART), Baudrate, IP-Adressen |
+
+**Mithören:** Im Spektrum (CC1101) bleibt der Empfänger auf der Markerfrequenz, der Demodulator geht über den
+Lautsprecher (FM begrenzt, AM als Hüllkurve). Squelch schaltet unter dem eingestellten Pegel stumm.
+
 
 ### POCSAG-Pager (CC1101)
 
@@ -72,6 +95,33 @@ Handy-Apps tun:
   Rolle (Chat, Repeater, Raum, Sensor) und Position.
 - Links/Rechts: sofort neu verbinden. Bricht die Verbindung ab, versucht es die App alle 5 s erneut.
 - Die App sendet nichts über LoRa; sie liest nur mit.
+
+### DMR (CC1101, N8-Vocoder)
+
+- CC1101 im 4-FSK-Modus, 4800 Baud (9600 bit/s), Daten aus dem FIFO. Repeater/Hotspot (beide Zeitschlitze,
+  CACH) und Direktbetrieb; die Symbolzuordnung des CC1101 wird an den Synchronwörtern erkannt und bestätigt.
+- Dekodiert: Slot-Type (Golay), Voice-LC-Header und Terminator (BPTC 196,96 + RS 12,9), eingebettetes LC aus den
+  Superframes (Late Entry), CSBK und Datenkopf. Anzeige: TG oder Privatruf, Quell-ID, Farbcode, Zeitschlitz,
+  Dauer, Bitfehler; jeder Ruf ist eine Zeile, die sich laufend aktualisiert.
+- **Sprache:** AMBE+2-Rahmen (3 pro Burst) gehen an den **N8schicht-Vocoder 2.0.0** (`components/n8vocoder`,
+  GPL-3.0, aus N8Crosslink) und als 8 kHz → 44,1 kHz auf den Lautsprecher. Eigener Audio-Thread (16 KB Stack).
+- Kanäle (Links/Rechts): 433,450 (S0), 433,6125, 433,400, 433,500, 438,800, 439,950 MHz; lang ±Raster.
+- Verschlüsselte Rufe (Privacy-Bits) werden angezeigt, aber nicht hörbar gemacht.
+
+### BLE-Geräte (ESP32)
+
+- Passiver Scan über den Bluetooth-Teil des ESP32 (sendet nichts), eine Zeile je Gerät mit Pegel und Zähler.
+- Erkennt: Apple (FindMy/AirTag, AirPods, Nearby), iBeacon, Microsoft, Samsung (SmartTag), Google (Fast Pair,
+  Finder-Netz), Tile, Eddystone UID/URL/TLM, BTHome v2, Xiaomi MiBeacon, ATC/pvvx-Thermometer, Govee, Ruuvi,
+  Exposure Notification, DULT-Tracker; Herstellername aus der Company-ID.
+- Tracker-Ton (OK-Menü): piept, wenn ein neuer Tracker auftaucht.
+
+### 2,4 GHz Tastatur/Maus (nRF24)
+
+- nRF24L01+ im Lauschmodus (Goodspeed-Trick: 2-Byte-Adresse = Präambel, CRC aus, 2 Mbit/s), Kanäle 2–84.
+  Jede Aufnahme wird nach einem Enhanced-ShockBurst-Paket mit gültiger CRC16 durchsucht. Nur Empfang.
+- Erkennt Logitech Unifying (Prüfsumme), Microsoft-Funkmäuse/-tastaturen und sonstige ESB-Verbindungen.
+  Anzeige: Adresse, Kanal, Paketzahl. Bei einem Treffer bleibt der Empfänger 1,5 s auf dem Kanal.
 
 ### Weitere Decoder (eigene Apps)
 
@@ -184,8 +234,9 @@ Empfangene läuft durch sämtliche Decoder von Sub-GHz → Lesen (Princeton, CAM
 |---|---|
 | Drehen | Marker verschieben (2 Messpunkte) |
 | Gedrückt halten + drehen | CC1101: Frequenzfenster wechseln; sonst Marker in 16er-Schritten |
-| Kurz drücken | Anzeige wechseln: **Live**, **Peak** (mit Spitzenwerten), **Wasserf.** (Wasserfall), **Split** (Spektrum über Wasserfall) |
-| Zurück / lange drücken | zurück zur Quellenauswahl, dort beendet Zurück die App |
+| Kurz drücken | **OK-Menü** (Einstellungen des Spektrums, Mithören) |
+| Lang drücken | Anzeige wechseln: **Live**, **Peak** (mit Spitzenwerten), **Wasserf.** (Wasserfall), **Split** (Spektrum über Wasserfall) |
+| Zurück | zurück zur Quellenauswahl, dort beendet Zurück die App |
 
 Unten links stehen Frequenz und Pegel am Marker, unten rechts die Anzeigeart. Der Wasserfall zeigt die letzten 44
 Durchläufe, neueste oben; die Graustufen sind gerastert, Schwarz beginnt wenige dB über dem Grundrauschen.
@@ -214,7 +265,8 @@ Durchläufe, neueste oben; die Graustufen sind gerastert, Schwarz beginnt wenige
 Aufbau von `applications_user/sdr/`: `sdr_app.c` (Menü, Einstellungen, Start anderer Apps), `rf_spectrum.c` +
 `src_*.c` (Spektrum), `decoder_view.c` (Decoder-Bildschirm), `pocsag.c` (Decoder, ohne Furi-Abhängigkeiten) +
 `rx_pocsag.c` (CC1101), `mesh_proto.c` (Meshtastic-/MeshCore-Protokoll, ohne Furi) + `mesh_link.c` (TCP/UART) +
-`rx_mesh.c`, `spectrum_hd.c` (HD-Zeichnung Spektrum), `scanner.c` (Protokoll-Scanner: Funk, Decoder) +
+`rx_mesh.c`, `dmr.c` (DMR-Kern, ohne Furi) + `rx_dmr.c` (CC1101 4-FSK) + `sdr_audio.c`
+(Audio-Thread, N8-Vocoder), `ble_proto.c` + `rx_ble.c` (BLE), `esb.c` + `rx_nrf24.c` (nRF24), `sdr_settings.c`, `spectrum_hd.c` (HD-Zeichnung Spektrum), `scanner.c` (Protokoll-Scanner: Funk, Decoder) +
 `scanner_hd.c` (Zeichnung). Host-Tests: `bash applications_user/sdr/tests/run.sh`; HD-Bilder am PC:
 `applications_user/sdr/tests/hd_preview/run.sh`. Gezeichnet wird über `components/gui/hd_canvas/hdc_app.h`
 (siehe docs/APP_LOOK.md); sdr.fap braucht deshalb eine Firmware mit diesen Symbolen. Für den Start anderer Apps exportiert die Firmware
@@ -227,6 +279,11 @@ Den Speicherblock merkt sich die Firmware über eine Markierung im RTC-Speicher,
 übersteht; der Konstruktor gibt den Block bei jedem anderen Start mit `heap_caps_add_region()` frei.
 
 ## Auf Hardware noch zu prüfen
+
+- DMR: Lock auf einen echten Repeater/Hotspot (Symbolzuordnung des CC1101, Hub-Einstellung), Sprachqualität und
+  ob der Vocoder in Echtzeit mitkommt (3 Rahmen je 60 ms).
+- Mithören FM/AM: Pegel, Squelch, Rauschen.
+- BLE-Scan neben WLAN, nRF24-Lauschmodus mit einer Logitech-/Microsoft-Maus.
 
 - Protokoll-Scanner: Erkennung echter Fernbedienungen, Hopping-Takt, Unbekannt-Filter gegen Rauschen,
   Speichern als .sub; HD-Spektrum: Bildrate bei 256 Punkten.
