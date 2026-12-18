@@ -106,6 +106,18 @@ void furi_hal_rtc_set_datetime(DateTime* datetime);
 /** The system clock was just set from the network (SNTP): drop the offset of a
  *  manually set time, it would now be counted twice. */
 void furi_hal_rtc_clear_time_offset(void);
+
+/** Daily alarm (software, checked once per second). Only hour and minute are used. */
+typedef void (*FuriHalRtcAlarmCallback)(void* context);
+
+/** Set the alarm time and switch it on or off. datetime may be NULL to keep the time. */
+void furi_hal_rtc_set_alarm(const DateTime* datetime, bool enabled);
+
+/** Read the alarm time. Returns whether the alarm is on. */
+bool furi_hal_rtc_get_alarm(DateTime* datetime);
+
+/** Callback that runs when the alarm goes off (from the timer task). */
+void furi_hal_rtc_set_alarm_callback(FuriHalRtcAlarmCallback callback, void* context);
 uint32_t furi_hal_rtc_get_timestamp(void);
 
 FuriHalRtcLocaleTimeFormat furi_hal_rtc_get_locale_timeformat(void);

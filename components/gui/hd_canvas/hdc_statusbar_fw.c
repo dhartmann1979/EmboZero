@@ -60,6 +60,11 @@ void hdc_statusbar_poll(void) {
     furi_hal_rtc_get_datetime(&dt);
     c.time_valid = dt.year >= 2024 && dt.month >= 1 && dt.month <= 12;
     c.hour = dt.hour;
+    /* Settings -> System -> Time Format */
+    if(furi_hal_rtc_get_locale_timeformat() == FuriHalRtcLocaleTimeFormat12h) {
+        c.hour = dt.hour % 12;
+        if(c.hour == 0) c.hour = 12;
+    }
     c.minute = dt.minute;
     c.day = dt.day;
     c.month = dt.month;

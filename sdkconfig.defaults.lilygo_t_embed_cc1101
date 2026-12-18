@@ -37,3 +37,9 @@ CONFIG_ESP_COREDUMP_DATA_FORMAT_ELF=y
 CONFIG_ESP_COREDUMP_CHECKSUM_CRC32=y
 CONFIG_ESP_COREDUMP_MAX_TASKS_NUM=64
 CONFIG_ESP_COREDUMP_STACK_SIZE=2048
+
+# Compiler: optimise for size instead of the IDF default -Og (debug). -Os runs
+# faster than -Og and shrinks the app; with SPIRAM_FETCH_INSTRUCTIONS/RODATA the
+# code is copied into PSRAM at boot, so every KB saved here is a KB more PSRAM heap.
+# (m5stick_s3 and cardputer_adv already build with -Os.)
+CONFIG_COMPILER_OPTIMIZATION_SIZE=y

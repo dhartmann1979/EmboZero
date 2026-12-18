@@ -8,10 +8,10 @@
 #include <string.h>
 
 #define PILL_H 18
-#define LINE_MAX 96
+#define NUI_LINE_MAX 96
 
 static int text_width_n(const NuiFont* f, const char* s, size_t n) {
-    char buf[LINE_MAX];
+    char buf[NUI_LINE_MAX];
     if(n >= sizeof(buf)) n = sizeof(buf) - 1;
     memcpy(buf, s, n);
     buf[n] = 0;
@@ -35,7 +35,7 @@ int nui_text_wrap(
     while(*p && lines < max_lines) {
         /* longest run up to the next newline that fits, broken at a space */
         size_t end = 0, fit = 0, last_space = 0;
-        while(p[end] && p[end] != '\n' && end < LINE_MAX - 1) {
+        while(p[end] && p[end] != '\n' && end < NUI_LINE_MAX - 1) {
             /* advance one UTF-8 code point */
             size_t n = 1;
             while((p[end + n] & 0xC0) == 0x80) n++;
@@ -53,7 +53,7 @@ int nui_text_wrap(
         }
         const bool last = lines == max_lines - 1;
         if(draw) {
-            char buf[LINE_MAX];
+            char buf[NUI_LINE_MAX];
             size_t n = take < sizeof(buf) - 1 ? take : sizeof(buf) - 1;
             memcpy(buf, p, n);
             buf[n] = 0;
@@ -63,7 +63,7 @@ int nui_text_wrap(
             const int tw = lw > w ? w : lw;
             const int tx = center ? x + (w - tw) / 2 : x;
             if(last) {
-                char tail[LINE_MAX];
+                char tail[NUI_LINE_MAX];
                 size_t m = 0;
                 while(rest[m] && rest[m] != '\n' && m < sizeof(tail) - 1) {
                     tail[m] = rest[m];

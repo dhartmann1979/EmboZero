@@ -6,6 +6,7 @@
 #include <stdbool.h>
 #include <time.h>
 #include <furi.h>
+#include <furi_hal_rtc.h>
 
 const char* const name_generator_left[] = {
     "super",  "big",   "little", "liquid", "unknown", "cheeky",  "tricky",
@@ -24,10 +25,32 @@ void name_generator_make_auto_datetime(
     size_t max_name_size,
     const char* prefix,
     DateTime* custom_time) {
-    /* ESP32 port: no FuriHalRtcFlagDetailedFilename flag available,
-       default to random name generation */
-    UNUSED(custom_time);
-    name_generator_make_random_prefixed(name, max_name_size, prefix);
+    /* Settings -> System -> File Naming: "Detailed" names files by date and time. */
+    if(!furi_hal_rtc_is_flag_set(FuriHalRtcFlagDetailedFilename)) {
+        name_generator_make_random_prefixed(name, max_name_size, prefix);
+        return;
+    }
+    furi_check(name);
+    furi_check(max_name_size);
+
+    DateTime dt;
+    if(custom_time) {
+        dt = *custom_time;
+    } else {
+        furi_hal_rtc_get_datetime(&dt);
+    }
+    snprintf(
+        name,
+        max_name_size,
+        "%s%s%.4d_%.2d_%.2d-%.2d_%.2d_%.2d",
+        prefix ? prefix : "",
+        prefix ? "-" : "",
+        dt.year,
+        dt.month,
+        dt.day,
+        dt.hour,
+        dt.minute,
+        dt.second);
 }
 
 void name_generator_make_auto(char* name, size_t max_name_size, const char* prefix) {
@@ -35,10 +58,11 @@ void name_generator_make_auto(char* name, size_t max_name_size, const char* pref
 }
 
 void name_generator_make_auto_basic(char* name, size_t max_name_size, const char* prefix) {
-    /* ESP32 port: no FuriHalRtcFlagDetailedFilename flag available,
-       default to random name generation */
-    name_generator_make_random(name, max_name_size);
-    UNUSED(prefix);
+    if(furi_hal_rtc_is_flag_set(FuriHalRtcFlagDetailedFilename)) {
+        name_generator_make_auto_datetime(name, max_name_size, prefix, NULL);
+    } else {
+        name_generator_make_random(name, max_name_size);
+    }
 }
 
 void name_generator_make_random_prefixed(char* name, size_t max_name_size, const char* prefix) {

@@ -7,6 +7,7 @@
  */
 
 #include <furi_hal_infrared.h>
+#include <furi_hal_memory.h>
 #include <furi.h>
 
 #include <freertos/FreeRTOS.h>
@@ -1078,14 +1079,21 @@ uint16_t furi_hal_infrared_get_ext_tx_pin(void) {
     return BOARD_PIN_IR_TX_EXT;
 }
 
-void furi_hal_infrared_save_tx_output(FuriHalInfraredTxPin tx_pin) {
-    furi_hal_infrared_set_tx_output(tx_pin);
+/* Runs on an internal-RAM stack (the IR app's Furi thread has a PSRAM stack and
+ * nvs_commit switches the flash cache off). */
+static void furi_hal_infrared_save_tx_output_internal(void* ctx) {
+    const uint8_t value = *(const uint8_t*)ctx;
     nvs_handle_t nvs;
     if(nvs_open(IR_TX_NVS_NAMESPACE, NVS_READWRITE, &nvs) == ESP_OK) {
-        nvs_set_u8(nvs, IR_TX_NVS_KEY, (uint8_t)ir_tx_output_cfg);
-        nvs_commit(nvs);
+        if(nvs_set_u8(nvs, IR_TX_NVS_KEY, value) == ESP_OK) nvs_commit(nvs);
         nvs_close(nvs);
     }
+}
+
+void furi_hal_infrared_save_tx_output(FuriHalInfraredTxPin tx_pin) {
+    furi_hal_infrared_set_tx_output(tx_pin);
+    uint8_t value = (uint8_t)ir_tx_output_cfg;
+    furi_hal_memory_run_internal(furi_hal_infrared_save_tx_output_internal, &value);
 }
 #else
 void furi_hal_infrared_set_tx_output(FuriHalInfraredTxPin tx_pin) {
