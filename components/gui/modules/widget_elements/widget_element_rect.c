@@ -44,12 +44,13 @@ WidgetElement* widget_element_rect_create(
     model->fill = fill;
 
     // Allocate and init Element
-    WidgetElement* gui_rect = malloc(sizeof(WidgetElement));
+    WidgetElement* gui_rect = calloc(1, sizeof(WidgetElement));
     gui_rect->parent = NULL;
     gui_rect->input = NULL;
     gui_rect->draw = gui_rect_draw;
     gui_rect->free = gui_rect_free;
     gui_rect->model = model;
+    gui_rect->hd_opaque = fill;
 
     return gui_rect;
 }

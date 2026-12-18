@@ -34,12 +34,13 @@ WidgetElement* widget_element_circle_create(uint8_t x, uint8_t y, uint8_t radius
     model->fill = fill;
 
     // Allocate and init Element
-    WidgetElement* gui_circle = malloc(sizeof(WidgetElement));
+    WidgetElement* gui_circle = calloc(1, sizeof(WidgetElement));
     gui_circle->parent = NULL;
     gui_circle->input = NULL;
     gui_circle->draw = gui_circle_draw;
     gui_circle->free = gui_circle_free;
     gui_circle->model = model;
+    gui_circle->hd_opaque = fill;
 
     return gui_circle;
 }

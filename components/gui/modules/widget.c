@@ -2,6 +2,7 @@
 #include "widget_elements/widget_element_i.h"
 #include <furi.h>
 #include <m-array.h>
+#include <nui_screen.h>
 
 ARRAY_DEF(ElementArray, WidgetElement*, M_PTR_OPLIST); // NOLINT
 
@@ -18,16 +19,30 @@ static void gui_widget_view_draw_callback(Canvas* canvas, void* _model) {
     GuiWidgetModel* model = _model;
     canvas_clear(canvas);
 
-    // Draw all elements
+    /* Native HD: text and buttons in the real fonts on the backdrop, pictures
+     * and lines stay on the mono canvas on top. Widgets with opaque filled
+     * shapes (inverted text) stay classic. */
+    bool hd = !ElementArray_empty_p(model->element);
     ElementArray_it_t it;
+    for(ElementArray_it(it, model->element); hd && !ElementArray_end_p(it); ElementArray_next(it)) {
+        if((*ElementArray_ref(it))->hd_opaque) hd = false;
+    }
+    NuiTheme theme;
+    NuiSurface* surface = hd ? nui_screen_begin(&theme) : NULL;
+    if(surface) nui_draw_background(surface, &theme);
+
+    // Draw all elements
     ElementArray_it(it, model->element);
     while(!ElementArray_end_p(it)) {
         WidgetElement* element = *ElementArray_ref(it);
-        if(element->draw != NULL) {
+        if(surface && element->draw_hd != NULL) {
+            element->draw_hd(canvas, surface, &theme, element);
+        } else if(element->draw != NULL) {
             element->draw(canvas, element);
         }
         ElementArray_next(it);
     }
+    if(surface) nui_screen_end();
 }
 
 static bool gui_widget_view_input_callback(InputEvent* event, void* context) {

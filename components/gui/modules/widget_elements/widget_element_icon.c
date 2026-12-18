@@ -33,7 +33,7 @@ WidgetElement* widget_element_icon_create(uint8_t x, uint8_t y, const Icon* icon
     model->icon = icon;
 
     // Allocate and init Element
-    WidgetElement* gui_icon = malloc(sizeof(WidgetElement));
+    WidgetElement* gui_icon = calloc(1, sizeof(WidgetElement));
     gui_icon->parent = NULL;
     gui_icon->input = NULL;
     gui_icon->draw = gui_icon_draw;

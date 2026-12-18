@@ -30,5 +30,7 @@ typedef struct {
 extern const NuiFont nui_font_title;
 extern const NuiFont nui_font_body;
 extern const NuiFont nui_font_small;
+extern const NuiFont nui_font_big;
+extern const NuiFont nui_font_mono;
 extern const NuiIconEntry nui_icon_table[];
 extern const size_t nui_icon_table_count;

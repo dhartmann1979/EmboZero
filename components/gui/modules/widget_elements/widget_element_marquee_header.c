@@ -1,4 +1,5 @@
 #include "widget_element_i.h"
+#include "widget_element_hd.h"
 
 /* One header line: a title on the left and a fixed text right-aligned at
  * right_x (e.g. SSID + "-60 dBm"). The right text is always fully drawn; a
@@ -139,6 +140,26 @@ static void gui_marquee_header_free(WidgetElement* element) {
     free(element);
 }
 
+static void gui_marquee_header_draw_hd(
+    Canvas* canvas,
+    NuiSurface* s,
+    const NuiTheme* t,
+    WidgetElement* element) {
+    UNUSED(canvas);
+    GuiMarqueeHeaderModel* model = element->model;
+    const NuiFont* tf = widget_hd_font(model->title_font);
+    const NuiFont* rf = widget_hd_font(model->right_font);
+    const int y = WH_Y(model->y);
+    int rx = WH_X(model->right_x);
+    const char* right = furi_string_get_cstr(model->right_text);
+    if(*right) {
+        widget_hd_text_aligned(s, rf, rx, y, AlignRight, AlignBottom, right, t->text_dim);
+        rx -= nui_text_width(rf, right) + 10;
+    }
+    const int x = WH_X(model->x);
+    if(rx > x) nui_text(s, tf, x, y - tf->ascent, furi_string_get_cstr(model->title), t->text, rx - x);
+}
+
 WidgetElement* widget_element_marquee_header_create(
     uint8_t x,
     uint8_t y,
@@ -160,10 +181,11 @@ WidgetElement* widget_element_marquee_header_create(
     model->right_text = furi_string_alloc_set(right_text);
     model->start_tick = furi_get_tick();
 
-    WidgetElement* element = malloc(sizeof(WidgetElement));
+    WidgetElement* element = calloc(1, sizeof(WidgetElement));
     element->parent = NULL;
     element->input = NULL;
     element->draw = gui_marquee_header_draw;
+    element->draw_hd = gui_marquee_header_draw_hd;
     element->free = gui_marquee_header_free;
     element->model = model;
 

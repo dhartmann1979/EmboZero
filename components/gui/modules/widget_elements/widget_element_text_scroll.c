@@ -1,6 +1,8 @@
 #include "widget_element_i.h"
+#include "widget_element_hd.h"
 #include "../../elements.h"
 #include <m-array.h>
+#include <nui_app.h>
 
 #define WIDGET_ELEMENT_TEXT_SCROLL_BAR_OFFSET (4)
 
@@ -176,6 +178,49 @@ static void widget_element_text_scroll_draw(Canvas* canvas, WidgetElement* eleme
     furi_mutex_release(element->model_mutex);
 }
 
+static void widget_element_text_scroll_draw_hd(
+    Canvas* canvas,
+    NuiSurface* s,
+    const NuiTheme* t,
+    WidgetElement* element) {
+    furi_mutex_acquire(element->model_mutex, FuriWaitForever);
+    WidgetElementTextScrollModel* model = element->model;
+    if(!model->text_formatted) {
+        /* wrap with the mono metrics so scrolling stays line-for-line */
+        widget_element_text_scroll_fill_lines(canvas, element);
+        model->text_formatted = true;
+    }
+    const int x0 = WH_X(model->x), x1 = WH_X(model->x + model->width);
+    const int bottom = WH_Y(model->y + model->height);
+    int y = model->y; /* mono y, mapped per line */
+    uint16_t curr_line = 0;
+    TextScrollLineArray_it_t it;
+    for(TextScrollLineArray_it(it, model->line_array); !TextScrollLineArray_end_p(it);
+        TextScrollLineArray_next(it), curr_line++) {
+        if(curr_line < model->scroll_pos_current) continue;
+        TextScrollLineArray* line = TextScrollLineArray_ref(it);
+        const CanvasFontParameters* params = canvas_get_font_params(canvas, line->font);
+        if(y + params->descender > model->y + model->height) break;
+        const NuiFont* f = widget_hd_font(line->font);
+        const int hy = WH_Y(y);
+        if(hy + f->ascent > bottom + 4) break;
+        int x = x0;
+        if(line->horizontal == AlignCenter) x = (x0 + x1) / 2;
+        else if(line->horizontal == AlignRight) x = x1;
+        widget_hd_text_aligned(
+            s, f, x, hy, line->horizontal, AlignTop, furi_string_get_cstr(line->text),
+            line->font == FontPrimary ? t->text : nui_mix(t->bg, t->text, 225));
+        y += params->leading_default;
+    }
+    if(model->scroll_pos_total > 1) {
+        const int sy = WH_Y(model->y);
+        nui_scrollbar(
+            s, t, WH_X(model->x + model->width + WIDGET_ELEMENT_TEXT_SCROLL_BAR_OFFSET) - 2, sy,
+            bottom - sy, model->scroll_pos_current, 1, model->scroll_pos_total);
+    }
+    furi_mutex_release(element->model_mutex);
+}
+
 static bool widget_element_text_scroll_input(InputEvent* event, WidgetElement* element) {
     furi_assert(event);
     furi_assert(element);
@@ -241,9 +286,10 @@ WidgetElement* widget_element_text_scroll_create(
     TextScrollLineArray_init(model->line_array);
     model->text = furi_string_alloc_set(text);
 
-    WidgetElement* text_scroll = malloc(sizeof(WidgetElement));
+    WidgetElement* text_scroll = calloc(1, sizeof(WidgetElement));
     text_scroll->parent = NULL;
     text_scroll->draw = widget_element_text_scroll_draw;
+    text_scroll->draw_hd = widget_element_text_scroll_draw_hd;
     text_scroll->input = widget_element_text_scroll_input;
     text_scroll->free = widget_element_text_scroll_free;
     text_scroll->model = model;

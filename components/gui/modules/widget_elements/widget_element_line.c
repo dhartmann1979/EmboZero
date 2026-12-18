@@ -30,7 +30,7 @@ WidgetElement* widget_element_line_create(uint8_t x1, uint8_t y1, uint8_t x2, ui
     model->y2 = y2;
 
     // Allocate and init Element
-    WidgetElement* gui_line = malloc(sizeof(WidgetElement));
+    WidgetElement* gui_line = calloc(1, sizeof(WidgetElement));
     gui_line->parent = NULL;
     gui_line->input = NULL;
     gui_line->draw = gui_line_draw;

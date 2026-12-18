@@ -8,6 +8,9 @@
 
 #include <assets_icons.h>
 #include <float_tools.h>
+#include <nui_screen.h>
+#include <nui_app.h>
+#include <stdio.h>
 
 #define TAG "frequency_analyzer"
 
@@ -154,8 +157,102 @@ static void subghz_frequency_analyzer_history_frequency_draw(
     }
 }
 
+/* ---- Native HD frequency analyzer ------------------------------------ */
+
+static int subghz_fa_hd_x(float rssi, int x0, int w) {
+    if(rssi < RSSI_MIN) rssi = RSSI_MIN;
+    if(rssi > RSSI_MAX) rssi = RSSI_MAX;
+    return x0 + (int)((rssi - RSSI_MIN) * (float)w / (RSSI_MAX - RSSI_MIN));
+}
+
+static bool subghz_frequency_analyzer_draw_hd(SubGhzFrequencyAnalyzerModel* model) {
+    NuiTheme t;
+    NuiSurface* s = nui_screen_begin(&t);
+    if(!s) return false;
+    nui_draw_background(s, &t);
+    char buf[40];
+
+    /* footer: trigger and feedback */
+    const char* fb = model->feedback_level == SubGHzFrequencyAnalyzerFeedbackLevelAll   ? "Sound" :
+                     model->feedback_level == SubGHzFrequencyAnalyzerFeedbackLevelVibro ? "Vibro" :
+                                                                                           "Mute";
+    snprintf(buf, sizeof(buf), "Trigger %d dBm  \xC2\xB7  %s", (int)model->trigger, fb);
+    const int fy = nui_footer(s, &t, "T-", buf, "+T");
+
+    /* big frequency card */
+    const int cx = 8, cy = 4, cw = s->w - 16, ch = 58;
+    if(model->signal) {
+        nui_fill_round_rect(s, cx, cy, cw, ch, 12, t.accent);
+    } else {
+        nui_fill_round_rect(s, cx, cy, cw, ch, 12, nui_mix(t.bg, t.panel, 200));
+    }
+    const uint16_t fg = model->signal ? t.on_accent : t.text;
+    snprintf(
+        buf,
+        sizeof(buf),
+        "%03lu.%03lu",
+        (unsigned long)(model->frequency / 1000000 % 1000),
+        (unsigned long)(model->frequency / 1000 % 1000));
+    const NuiFont* big = &nui_font_big;
+    const int bw = nui_text_width(big, buf);
+    const int mw = nui_text_width(&nui_font_title, "MHz");
+    const int bx = cx + (cw - bw - mw - 8) / 2;
+    const int by = cy + (ch - big->line_height) / 2 + 1;
+    nui_text(s, big, bx, by, buf, fg, 0);
+    nui_text(s, &nui_font_title, bx + bw + 8, by + big->ascent - nui_font_title.ascent, "MHz", model->signal ? fg : t.text_dim, 0);
+
+    /* RSSI meter with peak and trigger markers */
+    const int my = cy + ch + 10, mx = 56, mw2 = s->w - mx - 14, mh = 10;
+    nui_text(s, &nui_font_small, 12, my - 3, "RSSI", t.text_dim, 0);
+    nui_fill_round_rect(s, mx, my, mw2, mh, mh / 2, nui_mix(t.bg, t.panel, 220));
+    if(!float_is_equal(model->rssi, 0.f)) {
+        const int w = subghz_fa_hd_x(model->rssi, mx, mw2) - mx;
+        if(w >= mh) nui_fill_round_rect(s, mx, my, w, mh, mh / 2, model->signal ? nui_rgb(240, 90, 70) : t.accent);
+    }
+    if(!float_is_equal(model->rssi_last, 0.f)) {
+        const int px = subghz_fa_hd_x(model->rssi_last, mx, mw2);
+        nui_fill_rect(s, px - 1, my - 3, 2, mh + 6, t.text);
+    }
+    const int tx = subghz_fa_hd_x(model->trigger, mx, mw2);
+    for(int i = 0; i < 5; i++) nui_fill_rect(s, tx - i, my + mh + 2 + i, 2 * i + 1, 1, t.text_dim);
+
+    /* last frequencies */
+    const int hy = my + mh + 12, hh = fy - 6 - hy;
+    const int hw = (s->w - 16 - 3 * 6) / 4;
+    const bool frame = model->show_frame && model->max_index > 0;
+    for(int i = 0; i < MAX_HISTORY; i++) {
+        const int hx = 8 + i * (hw + 6);
+        const bool sel = frame && i == model->selected_index;
+        if(sel) nui_fill_round_rect(s, hx - 1, hy - 1, hw + 2, hh + 2, 8, t.accent);
+        nui_fill_round_rect(s, hx, hy, hw, hh, 7, sel ? nui_mix(t.bg, t.accent, 70) : nui_mix(t.bg, t.panel, 170));
+        if(model->history_frequency[i]) {
+            snprintf(
+                buf,
+                sizeof(buf),
+                "%lu.%02lu",
+                (unsigned long)(model->history_frequency[i] / 1000000 % 1000),
+                (unsigned long)(model->history_frequency[i] / 10000 % 100));
+        } else {
+            snprintf(buf, sizeof(buf), "---.--");
+        }
+        const NuiFont* f = &nui_font_body;
+        const int w = nui_text_width(f, buf);
+        const int has_cnt = model->history_frequency_rx_count[i] > 0;
+        const int ty = hy + (hh - f->line_height - (has_cnt ? nui_font_small.line_height - 4 : 0)) / 2;
+        nui_text(s, f, hx + (hw - w) / 2, ty, buf, model->history_frequency[i] ? t.text : t.text_dim, hw - 4);
+        if(has_cnt) {
+            snprintf(buf, sizeof(buf), "\xC3\x97%d", model->history_frequency_rx_count[i]);
+            const int cw2 = nui_text_width(&nui_font_small, buf);
+            nui_text(s, &nui_font_small, hx + (hw - cw2) / 2, ty + f->line_height - 4, buf, t.accent, 0);
+        }
+    }
+    nui_screen_end();
+    return true;
+}
+
 void subghz_frequency_analyzer_draw(Canvas* canvas, SubGhzFrequencyAnalyzerModel* model) {
     char buffer[64] = {0};
+    if(subghz_frequency_analyzer_draw_hd(model)) return;
 
     // Title
     canvas_set_color(canvas, ColorBlack);

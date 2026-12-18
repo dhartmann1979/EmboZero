@@ -10,6 +10,7 @@
 #include <furi.h>
 #include "../../view.h"
 #include <input.h>
+#include <nui.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -32,6 +33,11 @@ struct WidgetElement {
 
     // pointer to widget that hold our element
     Widget* parent;
+
+    // native HD draw (NULL: the element draws on the mono canvas as before)
+    void (*draw_hd)(Canvas* canvas, NuiSurface* s, const NuiTheme* t, WidgetElement* element);
+    // element paints opaque mono areas (filled rect/circle): keep the widget classic
+    bool hd_opaque;
 };
 
 /** Create multi string element */

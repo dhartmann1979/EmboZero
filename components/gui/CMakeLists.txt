@@ -53,6 +53,7 @@ idf_component_register(
         "modules/widget_elements/widget_element_string_multiline.c"
         "modules/widget_elements/widget_element_text_box.c"
         "modules/widget_elements/widget_element_text_scroll.c"
+        "modules/widget_elements/widget_element_hd.c"
         "native_ui/nui.c"
         "native_ui/nui_list.c"
         "native_ui/nui_dialog.c"

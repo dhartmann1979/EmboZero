@@ -1,4 +1,5 @@
 #include "widget_element_i.h"
+#include "widget_element_hd.h"
 #include "../../elements.h"
 
 typedef struct {
@@ -36,6 +37,19 @@ static void gui_string_multiline_free(WidgetElement* gui_string) {
     free(gui_string);
 }
 
+static void gui_string_multiline_draw_hd(
+    Canvas* canvas,
+    NuiSurface* s,
+    const NuiTheme* t,
+    WidgetElement* element) {
+    UNUSED(canvas);
+    GuiStringMultiLineModel* model = element->model;
+    if(!furi_string_size(model->text)) return;
+    widget_hd_multiline_aligned(
+        s, widget_hd_font(model->font), WH_X(model->x), WH_Y(model->y), model->horizontal,
+        model->vertical, furi_string_get_cstr(model->text), t->text);
+}
+
 WidgetElement* widget_element_string_multiline_create(
     uint8_t x,
     uint8_t y,
@@ -55,10 +69,11 @@ WidgetElement* widget_element_string_multiline_create(
     model->text = furi_string_alloc_set(text);
 
     // Allocate and init Element
-    WidgetElement* gui_string = malloc(sizeof(WidgetElement));
+    WidgetElement* gui_string = calloc(1, sizeof(WidgetElement));
     gui_string->parent = NULL;
     gui_string->input = NULL;
     gui_string->draw = gui_string_multiline_draw;
+    gui_string->draw_hd = gui_string_multiline_draw_hd;
     gui_string->free = gui_string_multiline_free;
     gui_string->model = model;
 
