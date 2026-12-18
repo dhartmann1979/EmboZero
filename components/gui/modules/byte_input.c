@@ -4,6 +4,9 @@
 #include <furi.h>
 #include <assets_icons.h>
 #include <boards/board.h>
+#include <nui_screen.h>
+#include <nui_dialog.h>
+#include <nui_list.h>
 
 /** ByteInput type */
 struct ByteInput {
@@ -631,10 +634,104 @@ static void byte_input_handle_ok(ByteInputModel* model) {
  * @param      canvas  The canvas
  * @param      _model  The model
  */
+/* ---- HD: hex editor drawn natively ----------------------------------------- */
+static bool byte_input_draw_hd(ByteInputModel* model) {
+    NuiTheme t;
+    NuiSurface* s = nui_screen_begin(&t);
+    if(!s) return false;
+    nui_draw_background(s, &t);
+    const NuiFont* sf = &nui_font_small;
+    const NuiFont* bf = &nui_font_body;
+    const NuiFont* tf = &nui_font_title;
+
+    const char* hint = model->selected_row == -2 ? "↑↓ change value · Back: keyboard" :
+                       model->selected_row == -1 ? "↑ for direct input" :
+                                                   model->header;
+    if(hint) nui_text(s, sf, 8, 1, hint, model->selected_row < 0 ? t.accent : t.text_dim, s->w - 16);
+
+    /* bytes */
+    const int n_vis = MIN(model->bytes_count, max_drawable_bytes);
+    const int pitch = 38, bw = 34, bh = 30, by = 24;
+    const int x0 = (s->w - n_vis * pitch + (pitch - bw)) / 2;
+    if(model->first_visible_byte > 0) nui_text(s, bf, 1, by + 5, "‹", t.text_dim, 0);
+    if(model->first_visible_byte + n_vis < model->bytes_count)
+        nui_text(s, bf, s->w - 8, by + 5, "›", t.text_dim, 0);
+    for(int k = 0; k < n_vis; k++) {
+        const uint8_t i = model->first_visible_byte + k;
+        const bool sel = i == model->selected_byte;
+        const int x = x0 + k * pitch;
+        if(sel && model->selected_row == -1) {
+            nui_fill_round_rect(s, x, by, bw, bh, 7, t.accent);
+        } else if(sel) {
+            nui_fill_round_rect(s, x, by, bw, bh, 7, t.accent);
+            nui_fill_round_rect(s, x + 1, by + 1, bw - 2, bh - 2, 6, nui_mix(t.bg, t.accent, 60));
+        } else {
+            nui_fill_round_rect(s, x, by, bw, bh, 7, t.panel);
+        }
+        char hi[2] = {byte_input_get_nibble_text(model->bytes[i], true), 0};
+        char lo[2] = {byte_input_get_nibble_text(model->bytes[i], false), 0};
+        const int cw = nui_text_width(tf, "0");
+        const int tx = x + (bw - 2 * cw - 1) / 2, ty = by + (bh - tf->line_height) / 2;
+        uint16_t fg = sel && model->selected_row == -1 ? t.on_accent : t.text;
+        if(sel && model->selected_row >= 0) {
+            /* the nibble that the keyboard writes next */
+            const int nx = model->selected_high_nibble ? tx - 1 : tx + cw;
+            nui_fill_round_rect(s, nx, by + 4, cw + 2, bh - 8, 3, t.accent);
+        }
+        nui_text(s, tf, tx, ty, hi, sel && model->selected_row >= 0 && model->selected_high_nibble ? t.on_accent : fg, 0);
+        nui_text(s, tf, tx + cw + 1, ty, lo, sel && model->selected_row >= 0 && !model->selected_high_nibble ? t.on_accent : fg, 0);
+        if(sel && model->selected_row == -2) {
+            for(int a = 0; a < 4; a++) {
+                nui_fill_rect(s, x + bw / 2 - a, by - 6 + a, 2 * a + 1, 1, t.accent);
+                nui_fill_rect(s, x + bw / 2 - a, by + bh + 5 - a, 2 * a + 1, 1, t.accent);
+            }
+        }
+    }
+
+    if(model->selected_row == -2) {
+        nui_pill(s, &t, s->w / 2, s->h - 22, "Save", 0, true);
+        nui_screen_end();
+        return true;
+    }
+
+    /* keyboard: 2 x 8 hex keys, backspace and OK at the right */
+    const int ky[2] = {66, 104};
+    const int kh = 34, kp = 32, kw = 30, kx = 6;
+    for(int8_t row = 0; row < keyboard_row_count; row++) {
+        const uint8_t cols = byte_input_get_row_size(row);
+        const ByteInputKey* keys = byte_input_get_row(row);
+        for(uint8_t col = 0; col < cols; col++) {
+            const bool sel = model->selected_row == row && model->selected_column == col;
+            const bool hint_frame = model->selected_row == -1 && row == 0 && model->selected_column == col;
+            const uint8_t v = keys[col].value;
+            const bool special = v == enter_symbol || v == backspace_symbol;
+            const int x = special ? kx + 8 * kp + 4 : kx + col * kp;
+            const int w = special ? s->w - 6 - x : kw;
+            uint16_t bg = sel ? t.accent : (v == enter_symbol ? nui_mix(t.panel, t.accent, 110) : t.panel);
+            if(hint_frame) bg = nui_mix(t.panel, t.accent, 80);
+            nui_fill_round_rect(s, x, ky[row], w, kh, 7, bg);
+            const uint16_t fg = sel ? t.on_accent : t.text;
+            if(v == backspace_symbol) {
+                const int cx = x + w / 2, cy = ky[row] + kh / 2;
+                nui_fill_rect(s, cx - 5, cy - 1, 13, 2, fg);
+                for(int a = 0; a < 6; a++) nui_fill_rect(s, cx - 8 + a, cy - a, 1, 2 * a + 1, fg);
+                continue;
+            }
+            char l[3] = {(char)v, 0, 0};
+            const char* lbl = v == enter_symbol ? "OK" : l;
+            const int lw = nui_text_width(bf, lbl);
+            nui_text(s, bf, x + (w - lw) / 2, ky[row] + (kh - bf->line_height) / 2, lbl, fg, 0);
+        }
+    }
+    nui_screen_end();
+    return true;
+}
+
 static void byte_input_view_draw_callback(Canvas* canvas, void* _model) {
     ByteInputModel* model = _model;
 
     canvas_clear(canvas);
+    if(byte_input_draw_hd(model)) return;
     canvas_set_color(canvas, ColorBlack);
     canvas_set_font(canvas, FontKeyboard);
 
