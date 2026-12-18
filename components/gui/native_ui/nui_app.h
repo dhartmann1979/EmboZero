@@ -1,0 +1,57 @@
+/**
+ * @file nui_app.h
+ * Building blocks for native HD app screens (cards, footer bar, rings,
+ * scrollbar). Used by built-in apps' own views; everything draws on the
+ * surface from nui_screen_begin().
+ */
+#pragma once
+#include "nui.h"
+#include "nui_dialog.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define NUI_FOOTER_H 24
+
+/** Card row: optional badge square on the left (badge text, coloured),
+ *  title in the body font, optional sub line in the small font. */
+void nui_card_row(
+    NuiSurface* s,
+    const NuiTheme* t,
+    int x,
+    int y,
+    int w,
+    int h,
+    const char* badge,
+    uint16_t badge_color,
+    const char* title,
+    const char* sub,
+    bool selected);
+
+/** Footer bar at the bottom: left/right pills (NULL = none), centre text
+ *  in the small font (dim). Returns the y of the bar's top edge. */
+int nui_footer(
+    NuiSurface* s,
+    const NuiTheme* t,
+    const char* left,
+    const char* center,
+    const char* right);
+
+/** Thin vertical scrollbar (nothing if count <= visible). */
+void nui_scrollbar(NuiSurface* s, const NuiTheme* t, int x, int y, int h, size_t first, size_t visible, size_t count);
+
+/** Anti-aliased ring (circle outline) of radius r and thickness th. */
+void nui_ring(NuiSurface* s, int cx, int cy, float r, float th, uint16_t c);
+/** Anti-aliased filled disc. */
+void nui_disc(NuiSurface* s, int cx, int cy, float r, uint16_t c);
+
+/** Horizontal level meter (0..255) with rounded track. */
+void nui_meter(NuiSurface* s, const NuiTheme* t, int x, int y, int w, int h, uint8_t level, uint16_t c);
+
+/** Small rounded chip with text; returns its width. */
+int nui_chip(NuiSurface* s, const NuiFont* f, int x, int y, const char* label, uint16_t bg, uint16_t fg);
+
+#ifdef __cplusplus
+}
+#endif

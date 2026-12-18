@@ -6,6 +6,10 @@
 #include <gui/elements.h>
 #include <assets_icons.h>
 #include <m-array.h>
+#include <nui_screen.h>
+#include <nui_app.h>
+#include <stdio.h>
+#include <string.h>
 
 #define FRAME_HEIGHT 12
 #define MAX_LEN_PX   111
@@ -268,8 +272,152 @@ static void subghz_view_rssi_draw(Canvas* canvas, SubGhzViewReceiverModel* model
     }
 }
 
+
+/* ---- Native HD receiver (320x156 surface) ---------------------------- */
+
+static const char* subghz_hd_trim(const char* s) {
+    while(*s == ' ') s++;
+    return s;
+}
+
+static bool subghz_view_receiver_draw_hd(SubGhzViewReceiverModel* model) {
+    NuiTheme t;
+    NuiSurface* s = nui_screen_begin(&t);
+    if(!s) return false;
+
+    if(model->bar_show == SubGhzViewReceiverBarShowToUnlockPress) {
+        NuiDialog d = {
+            .header = "Screen locked",
+            .text = "To unlock press Back\nthree times in a row.",
+            .center_text = true,
+        };
+        nui_dialog_draw(s, &t, &d);
+        nui_screen_end();
+        return true;
+    }
+
+    nui_draw_background(s, &t);
+    const bool live = model->mode == SubGhzViewReceiverModeLive;
+
+    char center[48];
+    if(model->bar_show == SubGhzViewReceiverBarShowLock) {
+        snprintf(center, sizeof(center), "Locked");
+    } else if(model->bar_show == SubGhzViewReceiverBarShowUnlock) {
+        snprintf(center, sizeof(center), "Unlocked");
+    } else if(!live) {
+        snprintf(center, sizeof(center), "%s", furi_string_get_cstr(model->progress_str));
+    } else {
+        snprintf(
+            center,
+            sizeof(center),
+            "%s MHz  %s",
+            furi_string_get_cstr(model->frequency_str),
+            furi_string_get_cstr(model->preset_str));
+    }
+    const char* stat = subghz_hd_trim(furi_string_get_cstr(model->history_stat_str));
+    const int fy = nui_footer(s, &t, live ? "Config" : NULL, center, NULL);
+    if(*stat) {
+        const int sw = nui_text_width(&nui_font_small, stat);
+        nui_text(s, &nui_font_small, s->w - 10 - sw, fy + 4, stat, t.text, 0);
+    }
+
+    /* signal level just above the footer */
+    if(live) {
+        int lvl = model->u_rssi * 255 / 60;
+        if(lvl > 255) lvl = 255;
+        const uint16_t mc = lvl > 150 ? nui_rgb(240, 90, 70) : t.accent;
+        nui_meter(s, &t, 12, fy - 7, s->w - 24, 4, (uint8_t)lvl, mc);
+    }
+    const int bottom = live ? fy - 11 : fy - 4;
+
+    if(model->history_item == 0) {
+        /* scanning: pulsing rings on the left, state on the right */
+        const int cx = 72, cy = bottom / 2 + 2;
+        const uint32_t ph = (furi_get_tick() / 40) % 48;
+        for(int i = 0; i < 3; i++) {
+            nui_ring(s, cx, cy, 16.0f + 16.0f * i, 2.0f, nui_mix(t.bg, t.accent, (uint8_t)(150 - i * 45)));
+        }
+        nui_ring(s, cx, cy, 6.0f + ph, 2.5f, nui_mix(t.bg, t.accent, (uint8_t)(230 - ph * 4)));
+        nui_disc(s, cx, cy, 7.0f, t.accent);
+        const char* head = !live ? "Decoding..." :
+                           model->hopping_enabled ? "Hopper scan..." :
+                                                    "Fixed scan...";
+        const int tx = 140;
+        nui_text(s, &nui_font_title, tx, cy - 26, head, t.text, s->w - tx - 8);
+        nui_text(s, &nui_font_small, tx, cy + 1, live ? "Waiting for signals" : "Reading file", t.text_dim, s->w - tx - 8);
+        if(live && model->bin_raw_enabled) {
+            nui_chip(s, &nui_font_small, tx, cy + 22, "BinRAW", nui_mix(t.bg, t.accent, 70), t.text);
+        }
+        nui_screen_end();
+        return true;
+    }
+
+    if(model->nodraw) {
+        nui_screen_end();
+        return true;
+    }
+
+    /* history list: two-line cards */
+    const int row_h = 36, gap = 3, top = 4;
+    const size_t visible = (size_t)((bottom - top + gap) / (row_h + gap));
+    static size_t first = 0;
+    const size_t count = model->history_item;
+    if(model->idx < first) first = model->idx;
+    if(model->idx >= first + visible) first = model->idx - visible + 1;
+    if(first + visible > count) first = count > visible ? count - visible : 0;
+    const bool scroll = count > visible;
+    const int rw = s->w - 16 - (scroll ? 8 : 0);
+
+    char title[40], sub[48];
+    for(size_t r = 0; r < visible && first + r < count; r++) {
+        const size_t idx = first + r;
+        SubGhzReceiverMenuItem* it = SubGhzReceiverMenuItemArray_get(model->history->data, idx);
+        if(!it || it->type == 0) break;
+        const char* full = furi_string_get_cstr(it->item_str);
+        const char* sp = strrchr(full, ' ');
+        const char* tm = furi_string_get_cstr(it->time);
+        size_t tl = strlen(tm);
+        while(tl && tm[tl - 1] == ' ') tl--;
+        if(sp && sp != full && sp[1]) {
+            size_t n = (size_t)(sp - full);
+            if(n >= sizeof(title)) n = sizeof(title) - 1;
+            memcpy(title, full, n);
+            title[n] = 0;
+            snprintf(sub, sizeof(sub), "%s  \xC2\xB7  %.*s", sp + 1, (int)tl, tm);
+        } else {
+            snprintf(title, sizeof(title), "%s", full);
+            snprintf(sub, sizeof(sub), "%.*s", (int)tl, tm);
+        }
+        const char* badge;
+        uint16_t bc;
+        switch(it->type) {
+        case SubGhzProtocolTypeStatic:
+            badge = "FIX";
+            bc = t.accent;
+            break;
+        case SubGhzProtocolTypeDynamic:
+            badge = "ROL";
+            bc = nui_rgb(90, 160, 255);
+            break;
+        case SubGhzProtocolTypeBinRAW:
+            badge = "RAW";
+            bc = nui_rgb(180, 120, 240);
+            break;
+        default:
+            badge = "?";
+            bc = t.text_dim;
+            break;
+        }
+        nui_card_row(s, &t, 8, top + (int)r * (row_h + gap), rw, row_h, badge, bc, title, sub, idx == model->idx);
+    }
+    if(scroll) nui_scrollbar(s, &t, s->w - 10, top, bottom - top, first, visible, count);
+    nui_screen_end();
+    return true;
+}
+
 void subghz_view_receiver_draw(Canvas* canvas, SubGhzViewReceiverModel* model) {
     canvas_clear(canvas);
+    if(subghz_view_receiver_draw_hd(model)) return;
     canvas_set_color(canvas, ColorBlack);
     canvas_set_font(canvas, FontSecondary);
 

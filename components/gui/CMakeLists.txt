@@ -56,6 +56,7 @@ idf_component_register(
         "native_ui/nui.c"
         "native_ui/nui_list.c"
         "native_ui/nui_dialog.c"
+        "native_ui/nui_app.c"
         "native_ui/nui_screen.c"
         "native_ui/nui_assets.c"
         "hd_canvas/hdc.c"

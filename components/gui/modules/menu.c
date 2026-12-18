@@ -292,8 +292,10 @@ static void menu_draw_callback(Canvas* canvas, void* _model) {
                     if(e) {
                         nui_icon_draw(surface, e, x + (tw - 34) / 2, y + 8, sel, sel ? theme.text : acc);
                     }
-                    const char* label = furi_string_get_cstr(name);
                     const NuiFont* f = &nui_font_small;
+                    if(nui_text_width(f, furi_string_get_cstr(name)) > tw - 6)
+                        menu_get_name(item, name, true); /* "125 kHz RFID" -> "RFID" */
+                    const char* label = furi_string_get_cstr(name);
                     const int lw = nui_text_width(f, label);
                     nui_text(
                         surface, f, x + (lw < tw - 6 ? (tw - lw) / 2 : 3), y + th - 21, label,
@@ -306,7 +308,9 @@ static void menu_draw_callback(Canvas* canvas, void* _model) {
                     const int dx = surface->w / 2 - (int)cols * 4 + (int)c * 8;
                     nui_fill_round_rect(
                         surface, dx, surface->h - 5, 4, 4, 2,
-                        c >= first_col && c < first_col + cols_vis ? theme.accent : theme.panel);
+                        c >= first_col && c < first_col + cols_vis ?
+                            theme.accent :
+                            nui_mix(theme.bg, theme.text_dim, 45));
                 }
             }
             nui_screen_end();
