@@ -301,6 +301,31 @@ bool fw_ota_take_resume_qflipper(void) {
     return set;
 }
 
+/* Restart tasks run from a static internal stack: when they are needed the
+ * internal heap is often exhausted (measured on dh19/dh20), xTaskCreate
+ * failed and "reset to flash mode" silently did nothing. Only one restart
+ * task can ever be started. */
+#define FW_OTA_RESTART_STACK 3072
+static StackType_t s_restart_stack[FW_OTA_RESTART_STACK / sizeof(StackType_t)];
+static StaticTask_t s_restart_tcb;
+static volatile bool s_restart_started = false;
+
+static bool fw_ota_spawn_restart(TaskFunction_t fn, const char* name, uint32_t delay_ms) {
+    FURI_CRITICAL_ENTER();
+    const bool busy = s_restart_started;
+    s_restart_started = true;
+    FURI_CRITICAL_EXIT();
+    if(busy) return true; /* already restarting */
+    return xTaskCreateStatic(
+               fn,
+               name,
+               FW_OTA_RESTART_STACK,
+               (void*)(uintptr_t)delay_ms,
+               5,
+               s_restart_stack,
+               &s_restart_tcb) != NULL;
+}
+
 static void fw_ota_reboot_task(void* arg) {
     uint32_t delay_ms = (uint32_t)(uintptr_t)arg;
     if(delay_ms) vTaskDelay(pdMS_TO_TICKS(delay_ms));
@@ -329,13 +354,7 @@ static void fw_ota_download_mode_task(void* arg) {
 
 bool fw_ota_reboot_to_download_mode_async(uint32_t delay_ms) {
 #if FW_OTA_HAVE_FORCE_DOWNLOAD_BOOT
-    if(xTaskCreate(
-           fw_ota_download_mode_task,
-           "FwOtaDlMode",
-           3072,
-           (void*)(uintptr_t)delay_ms,
-           5,
-           NULL) != pdPASS) {
+    if(!fw_ota_spawn_restart(fw_ota_download_mode_task, "FwOtaDlMode", delay_ms)) {
         FURI_LOG_E(TAG, "download-mode task spawn failed");
         return false;
     }
@@ -349,9 +368,7 @@ bool fw_ota_reboot_to_download_mode_async(uint32_t delay_ms) {
 void fw_ota_reboot_async(uint32_t delay_ms) {
     // Eigener Task mit internem Stack: esp_restart() laeuft mit deaktiviertem
     // Cache und darf nicht auf einem PSRAM-Stack (FuriThread) ausgefuehrt werden.
-    if(xTaskCreate(
-           fw_ota_reboot_task, "FwOtaReboot", 3072, (void*)(uintptr_t)delay_ms, 5, NULL) !=
-       pdPASS) {
+    if(!fw_ota_spawn_restart(fw_ota_reboot_task, "FwOtaReboot", delay_ms)) {
         FURI_LOG_E(TAG, "reboot task spawn failed, restarting inline");
         esp_restart();
     }
