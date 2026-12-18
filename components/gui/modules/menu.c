@@ -14,6 +14,7 @@
 #include <m-array.h>
 #include <saved_struct.h>
 #include <nui_screen.h>
+#include <hdc_app.h>
 
 /* Centered/aligned scrollable text line, using the port's _str helper
  * (same parameters as Momentum's elements_scrollable_text_line_centered). */
@@ -256,8 +257,62 @@ static void menu_draw_callback(Canvas* canvas, void* _model) {
         size_t shift_position;
         FuriString* name = furi_string_alloc();
         NuiTheme theme;
-        NuiSurface* surface =
-            (menu_get_style() == MenuStyleList) ? nui_screen_begin(&theme) : NULL;
+        const MenuStyle style = menu_get_style();
+        NuiSurface* surface = (style == MenuStyleList || style == MenuStyleWii) ?
+                                  nui_screen_begin(&theme) :
+                                  NULL;
+        if(surface && style == MenuStyleWii) {
+            /* Native tile grid (2 rows, column-major like the Wii style):
+             * colour icons, app accent per tile. */
+            nui_draw_background(surface, &theme);
+            const int cols_vis = 4, tw = 74, th = 70, gap = 4;
+            const int x0 = (surface->w - cols_vis * tw - (cols_vis - 1) * gap) / 2;
+            const int y0 = (surface->h - 2 * th - gap) / 2;
+            static size_t first_col = 0;
+            const size_t col = position / 2, cols = (items_count + 1) / 2;
+            if(col < first_col) first_col = col;
+            if(col >= first_col + cols_vis) first_col = col - cols_vis + 1;
+            if(first_col + cols_vis > cols) first_col = cols > (size_t)cols_vis ? cols - cols_vis : 0;
+            for(int c = 0; c < cols_vis; c++) {
+                for(int r = 0; r < 2; r++) {
+                    const size_t idx = (first_col + c) * 2 + r;
+                    if(idx >= items_count) continue;
+                    item = MenuItemArray_get(model->items, idx);
+                    menu_get_name(item, name, false);
+                    const bool sel = idx == position;
+                    const uint32_t rgb =
+                        hdc_app_accent_rgb(hdc_app_accent_for(furi_string_get_cstr(name), NULL));
+                    const uint16_t acc = nui_rgb(rgb >> 16, rgb >> 8, rgb);
+                    const int x = x0 + c * (tw + gap), y = y0 + r * (th + gap);
+                    if(sel) nui_fill_round_rect(surface, x - 1, y - 1, tw + 2, th + 2, 11, acc);
+                    nui_fill_round_rect(
+                        surface, x, y, tw, th, 10, nui_mix(theme.bg, acc, sel ? 90 : 34));
+                    const NuiIconEntry* e =
+                        item->icon ? nui_icon_find(item->icon->icon, 34) : NULL;
+                    if(e) {
+                        nui_icon_draw(surface, e, x + (tw - 34) / 2, y + 8, sel, sel ? theme.text : acc);
+                    }
+                    const char* label = furi_string_get_cstr(name);
+                    const NuiFont* f = &nui_font_small;
+                    const int lw = nui_text_width(f, label);
+                    nui_text(
+                        surface, f, x + (lw < tw - 6 ? (tw - lw) / 2 : 3), y + th - 21, label,
+                        sel ? theme.text : theme.text_dim, tw - 6);
+                }
+            }
+            /* scroll dots */
+            if(cols > (size_t)cols_vis) {
+                for(size_t c = 0; c < cols; c++) {
+                    const int dx = surface->w / 2 - (int)cols * 4 + (int)c * 8;
+                    nui_fill_round_rect(
+                        surface, dx, surface->h - 5, 4, 4, 2,
+                        c >= first_col && c < first_col + cols_vis ? theme.accent : theme.panel);
+                }
+            }
+            nui_screen_end();
+            furi_string_free(name);
+            return;
+        }
         if(surface) {
             /* Native 16-bit main menu: colour icons and IBM Plex text on the
              * backdrop; the mono canvas stays empty. */

@@ -77,7 +77,7 @@ static void status_bar_background_changed(VariableItem* item) {
 
 static const char* const menu_style_text[MenuStyleCount] = {
     "List",
-    "Wii",
+    "Tiles",
     "DSi",
     "PS4",
     "Vertical",
