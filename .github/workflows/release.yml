@@ -141,6 +141,8 @@ jobs:
           cp "$BUILD_DIR/bootloader/bootloader.bin"            "$OUT/bootloader.bin"
           cp "$BUILD_DIR/partition_table/partition-table.bin"  "$OUT/partition-table.bin"
           [ -f "$BUILD_DIR/flash_project_args" ] && cp "$BUILD_DIR/flash_project_args" "$OUT/flash_args.txt"
+          # flash_args.txt nennt 0xbf0000 ota_data_initial.bin – mitliefern (Komplett-Flash von Hand)
+          [ -f "$BUILD_DIR/ota_data_initial.bin" ] && cp "$BUILD_DIR/ota_data_initial.bin" "$OUT/ota_data_initial.bin"
           printf '%s' "$VERSION" > "$OUT/version.txt"
           # Prüfsumme für das WLAN-Update der Firmware (wird auf dem Gerät geprüft)
           (cd "$OUT" && sha256sum furi_esp32.bin | cut -d' ' -f1 > furi_esp32.bin.sha256)
@@ -166,6 +168,7 @@ jobs:
           cp "$OUT/bootloader.bin" pkg/bootloader/
           cp "$OUT/partition-table.bin" pkg/partition_table/
           [ -f "$OUT/flash_args.txt" ] && cp "$OUT/flash_args.txt" pkg/
+          [ -f "$OUT/ota_data_initial.bin" ] && cp "$OUT/ota_data_initial.bin" pkg/
           for f in flash_linux.sh flash_windows.bat; do
             sed -e "s/__BOARD_NAME__/${BOARD}/g" -e "s/__CHIP__/${CHIP}/g" -e "s/__FLASH_SIZE__/${FLASH_SIZE}/g" \
               "tools/$f" > "pkg/$f"
