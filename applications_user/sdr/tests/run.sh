@@ -11,6 +11,7 @@ gcc "${flags[@]}" -o "$out/test_dmr" test_dmr.c ../dmr.c
 gcc "${flags[@]}" -o "$out/test_dpmr" test_dpmr.c ../dpmr.c ../dmr.c
 gcc "${flags[@]}" -o "$out/test_ble" test_ble.c ../ble_proto.c
 gcc "${flags[@]}" -o "$out/test_esb" test_esb.c ../esb.c
+gcc "${flags[@]}" -o "$out/replay" replay.c ../dmr.c ../dpmr.c
 "$out/test_pocsag"
 "$out/test_mesh" >/dev/null
 "$out/test_dmr" >/dev/null

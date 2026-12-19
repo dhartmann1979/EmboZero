@@ -96,6 +96,9 @@ typedef struct {
     uint8_t lock_ts; /* time slot of the burst that carried the last sync (direct/MS: derived) */
     uint32_t lock_burst; /* burst counter of that burst */
     uint8_t misses; /* consecutive bursts without sync or valid EMB */
+    bool bs_ref_valid; /* base station: slot of a burst with sync, to count the alternation from */
+    uint8_t bs_ref_slot;
+    uint32_t bs_ref_burst;
     DmrSlot slot[2];
 
     /* statistics */
@@ -104,6 +107,9 @@ typedef struct {
     uint32_t frames_total;
     uint32_t lc_ok;
     uint32_t lc_bad;
+    uint32_t emb_ok;
+    uint32_t emb_bad;
+    uint32_t slips; /* bursts re-aligned by a symbol */
 } DmrDecoder;
 
 void dmr_init(DmrDecoder* d, DmrEventCallback on_event, DmrVoiceCallback on_voice, void* ctx);
@@ -130,6 +136,9 @@ bool dmr_rs129_check(const uint8_t lc[12], uint32_t mask);
 void dmr_rs129_parity(const uint8_t lc9[9], uint8_t parity[3]);
 bool dmr_emb_lc_decode(const uint8_t raw128[128], uint8_t lc72[72]);
 void dmr_emb_lc_encode(const uint8_t lc72[72], uint8_t raw128[128]);
+/* EMB QR(16,7,6): returns the bit errors to the nearest codeword (<= 2 correctable), value7 = CC<<3 | PI<<2 | LCSS. */
+int dmr_emb_decode(const uint8_t emb16[16], uint8_t* value7);
+void dmr_emb_encode(uint8_t value7, uint8_t emb16[16]);
 /* Dibit mapping: map[raw dibit] = DMR dibit. DMR_PERM_CC1101 is map[r] = r ^ 2. */
 #define DMR_PERM_CC1101 16
 void dmr_perm_map(int perm, uint8_t map[4]);

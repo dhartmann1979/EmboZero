@@ -90,10 +90,9 @@ static void voice_burst(int ts, uint8_t cc, int idx, int* frame_no, const uint8_
         put_value(DMR_SYNC_BS_VOICE, 48);
     } else {
         uint8_t emb[16] = {0};
-        value_bits(cc, 4, emb);
         /* LCSS: B first (1), C D continuation (3), E last (2), F single (0) */
         const uint8_t lcss = idx == 1 ? 1 : (idx == 4 ? 2 : (idx == 5 ? 0 : 3));
-        value_bits(lcss, 2, emb + 5);
+        dmr_emb_encode((uint8_t)((cc << 3) | lcss), emb);
         put_bits(emb, 8);
         uint8_t frag[32] = {0};
         if(idx >= 1 && idx <= 4 && emb_raw) memcpy(frag, emb_raw + (idx - 1) * 32, 32);
@@ -150,6 +149,19 @@ static void on_voice(uint8_t ts, const uint8_t frame[9], void* ctx) {
     voice_count++;
 }
 
+/* simplex hotspot: the other slot is silence (noise), the receiver may re-time by a symbol after every gap */
+static bool simplex;
+static void other_slot(void) {
+    if(!simplex) {
+        idle_burst(2);
+        return;
+    }
+    const int r = rand() % 6;
+    const int n = 288 + (r == 0 ? 2 : (r == 1 ? -2 : 0));
+    for(int i = 0; i < n; i++)
+        stream[nbits++] = (uint8_t)(rand() & 1);
+}
+
 static void build(bool header, const uint8_t lc9[9], int superframes) {
     nbits = 0;
     /* noise and an odd bit offset */
@@ -165,7 +177,7 @@ static void build(bool header, const uint8_t lc9[9], int superframes) {
     assert(!memcmp(check, lc72, 72));
 
     for(int i = 0; i < 4; i++) {
-        idle_burst(2);
+        other_slot();
         if(header) {
             lc_burst(1, 1, 1, lc9);
         } else {
@@ -174,11 +186,11 @@ static void build(bool header, const uint8_t lc9[9], int superframes) {
     }
     for(int sf = 0; sf < superframes; sf++) {
         for(int idx = 0; idx < 6; idx++) {
-            idle_burst(2);
+            other_slot();
             voice_burst(1, 1, idx, &frame_no, emb_raw);
         }
     }
-    idle_burst(2);
+    other_slot();
     lc_burst(1, 1, 2, lc9);
     for(int i = 0; i < 6; i++)
         idle_burst(i & 1 ? 1 : 2);
@@ -218,6 +230,7 @@ static void run(int perm, int errors) {
 }
 
 int main(void) {
+    setvbuf(stdout, NULL, _IONBF, 0);
     srand(7);
     /* group call TG 262 from 2621234 */
     const uint8_t lc[9] = {0x00, 0x00, 0x00, 0x00, 0x01, 0x06, 0x27, 0xFF, 0x32};
@@ -235,6 +248,16 @@ int main(void) {
     assert(starts == 1 && ends == 1);
     assert(infos >= 1 && last_dst == 262 && last_src == 0x27FF32);
     assert(voice_count >= 50);
+
+    printf("DMR: simplex hotspot (one slot, symbol slips after gaps), 4 superframes\n");
+    simplex = true;
+    build(true, lc, 4);
+    run(16, 6);
+    simplex = false;
+    assert(starts == 1 && ends == 1);
+    assert(last_dst == 262 && last_src == 0x27FF32);
+    printf("  voice %d of 72\n", voice_count);
+    assert(voice_count >= 60);
 
     printf("DMR: BPTC corrects single errors\n");
     {

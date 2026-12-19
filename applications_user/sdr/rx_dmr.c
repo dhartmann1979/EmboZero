@@ -13,6 +13,7 @@
 #include "dpmr.h"
 
 #include <furi_hal_power.h>
+#include <storage/storage.h>
 #include <furi_hal_spi.h>
 #include <furi_hal_subghz.h>
 #include <lib/subghz/devices/devices.h>
@@ -30,6 +31,12 @@
 #define CC_SIDLE    0x36
 #define CC_SFRX     0x3A
 #define CC_SRX      0x34
+#define CC_FREQEST  (0x32 | 0xC0)
+#define CC_FSCTRL0  0x0C
+
+#define AFC_LIMIT   40 /* FSCTRL0 steps of 1.59 kHz */
+#define RAW_SECONDS 30
+#define RAW_BUF     1024
 
 typedef struct {
     const char* name;
@@ -172,6 +179,19 @@ typedef struct {
     uint32_t call_msg[2]; /* decoder view entry of the call */
     char clock[2][8];
     bool audio;
+    /* last call per slot (cards on the HD screen) */
+    DmrEvent last[2];
+    bool have_last[2];
+    uint32_t last_end[2];
+    /* software AFC: FSCTRL0 follows the CC1101's frequency estimate while a signal is locked */
+    int8_t afc;
+    uint32_t afc_tick;
+    /* raw capture for diagnosis (OK menu > Rohdaten) */
+    File* raw;
+    uint32_t raw_until;
+    uint32_t raw_total;
+    uint16_t raw_n;
+    uint8_t raw_buf[RAW_BUF];
 } DmrCtx;
 
 uint8_t dmr_preset_count(void) {
@@ -242,6 +262,113 @@ static int cc_read_fifo(uint8_t* buf, int max) {
     return n;
 }
 
+static uint8_t cc_status(uint8_t addr) {
+    uint8_t tx[2] = {addr, 0}, rx[2] = {0};
+    furi_hal_spi_acquire(cc_spi);
+    furi_hal_spi_bus_trx(cc_spi, tx, rx, 2, 50);
+    furi_hal_spi_release(cc_spi);
+    return rx[1];
+}
+
+static void cc_write(uint8_t addr, uint8_t value) {
+    uint8_t tx[2] = {addr, value}, rx[2];
+    furi_hal_spi_acquire(cc_spi);
+    furi_hal_spi_bus_trx(cc_spi, tx, rx, 2, 50);
+    furi_hal_spi_release(cc_spi);
+}
+
+/* Moves the receiver towards the signal: the CC1101 crystal is often 5-10 kHz off at 433 MHz, more than the 2 kHz
+ * between the DMR symbols. FREQEST is the offset the demodulator measured; FSCTRL0 shifts the synthesizer. */
+static void afc_step(DmrCtx* c, bool signal) {
+    const uint32_t now = furi_get_tick();
+    if(!signal || now - c->afc_tick < 300) return;
+    c->afc_tick = now;
+    const int8_t est = (int8_t)cc_status(CC_FREQEST);
+    if(est == 0) return;
+    int step = est > 0 ? (est + 1) / 2 : (est - 1) / 2;
+    int next = c->afc + step;
+    if(next > AFC_LIMIT) next = AFC_LIMIT;
+    if(next < -AFC_LIMIT) next = -AFC_LIMIT;
+    if(next == c->afc) return;
+    c->afc = (int8_t)next;
+    cc_write(CC_FSCTRL0, (uint8_t)c->afc);
+}
+
+static int afc_hz(const DmrCtx* c) {
+    return (int)c->afc * 1587;
+}
+
+/* ---------------------------------------------------------------- raw capture */
+
+static void raw_flush(DmrCtx* c) {
+    if(c->raw && c->raw_n) {
+        storage_file_write(c->raw, c->raw_buf, c->raw_n);
+        c->raw_total += c->raw_n;
+    }
+    c->raw_n = 0;
+}
+
+static void raw_stop(DmrCtx* c) {
+    if(!c->raw) return;
+    raw_flush(c);
+    storage_file_close(c->raw);
+    storage_file_free(c->raw);
+    furi_record_close(RECORD_STORAGE);
+    c->raw = NULL;
+    char meta[DEC_META_LEN], text[DEC_TEXT_LEN], clock[8];
+    sdr_clock(clock, sizeof(clock));
+    snprintf(meta, sizeof(meta), "%s Rohdaten", clock);
+    snprintf(
+        text,
+        sizeof(text),
+        "%lu Bytes in apps_data/sdr/raw_%s_%lu.bin (bitte zur Auswertung schicken)",
+        (unsigned long)c->raw_total,
+        c->proto == SdrProtoDpmr ? "dpmr" : "dmr",
+        (unsigned long)c->hz);
+    decoder_view_add(c->app->decoder_view, meta, text);
+    c->app->settings.dmr_raw = false;
+    sdr_settings_save(&c->app->settings);
+}
+
+static void raw_start(DmrCtx* c) {
+    if(c->raw) return;
+    Storage* storage = furi_record_open(RECORD_STORAGE);
+    storage_simply_mkdir(storage, EXT_PATH("apps_data/sdr"));
+    char path[72];
+    snprintf(
+        path,
+        sizeof(path),
+        EXT_PATH("apps_data/sdr/raw_%s_%lu.bin"),
+        c->proto == SdrProtoDpmr ? "dpmr" : "dmr",
+        (unsigned long)c->hz);
+    c->raw = storage_file_alloc(storage);
+    if(!storage_file_open(c->raw, path, FSAM_WRITE, FSOM_CREATE_ALWAYS)) {
+        storage_file_free(c->raw);
+        furi_record_close(RECORD_STORAGE);
+        c->raw = NULL;
+        c->app->settings.dmr_raw = false;
+        decoder_view_set_status(c->app->decoder_view, "SD-Karte nicht beschreibbar");
+        return;
+    }
+    c->raw_total = 0;
+    c->raw_n = 0;
+    c->raw_until = furi_get_tick() + RAW_SECONDS * 1000;
+}
+
+static void raw_put(DmrCtx* c, const uint8_t* data, int n) {
+    if(!c->raw) return;
+    while(n > 0) {
+        int k = RAW_BUF - c->raw_n;
+        if(k > n) k = n;
+        memcpy(c->raw_buf + c->raw_n, data, (size_t)k);
+        c->raw_n += (uint16_t)k;
+        data += k;
+        n -= k;
+        if(c->raw_n == RAW_BUF) raw_flush(c);
+    }
+    if((int32_t)(furi_get_tick() - c->raw_until) >= 0) raw_stop(c);
+}
+
 static void show_tuning(DmrCtx* c) {
     char title[24], mhz[16];
     sdr_format_mhz(mhz, sizeof(mhz), c->hz);
@@ -258,6 +385,7 @@ static void tune(DmrCtx* c) {
         (uint8_t*)(c->proto == SdrProtoDpmr ? dpmr_regs : dmr_regs));
     /* keep the nominal frequency (channel list, display); the synthesizer rounds to ~400 Hz steps */
     subghz_devices_set_frequency(c->device, c->hz);
+    if(c->afc) cc_write(CC_FSCTRL0, (uint8_t)c->afc);
     subghz_devices_flush_rx(c->device);
     subghz_devices_set_rx(c->device);
     dmr_reset(&c->dec);
@@ -325,6 +453,8 @@ static void on_event(const DmrEvent* ev, void* context) {
 
     switch(ev->type) {
     case DmrEventCallStart:
+        c->last[si] = *ev;
+        c->have_last[si] = true;
         c->call_start[si] = furi_get_tick();
         c->call_open[si] = true;
         sdr_clock(c->clock[si], sizeof(c->clock[si]));
@@ -333,11 +463,16 @@ static void on_event(const DmrEvent* ev, void* context) {
         if(app->settings.beep && !app->settings.dmr_voice) sdr_audio_beep(1400, 60);
         break;
     case DmrEventCallInfo:
+        c->last[si] = *ev;
         if(!c->call_open[si]) break;
         format_call(c, ev, si, true, meta, text);
         decoder_view_update(app->decoder_view, c->call_msg[si], meta, text);
         break;
     case DmrEventCallEnd:
+        if(ev->ids_valid || !c->last[si].ids_valid) c->last[si] = *ev;
+        c->last[si].voice_frames = ev->voice_frames;
+        c->last[si].ber_permille = ev->ber_permille;
+        c->last_end[si] = furi_get_tick();
         if(!c->call_open[si]) break;
         c->call_open[si] = false;
         format_call(c, ev, si, false, meta, text);
@@ -441,6 +576,7 @@ static void on_dpmr_event(const DpmrEvent* ev, void* context) {
     switch(ev->type) {
     case DpmrEventCallStart:
         c->call_start[0] = furi_get_tick();
+        c->have_last[0] = true;
         c->call_open[0] = true;
         sdr_clock(c->clock[0], sizeof(c->clock[0]));
         format_dpmr(c, ev, true, meta, text);
@@ -453,6 +589,7 @@ static void on_dpmr_event(const DpmrEvent* ev, void* context) {
         decoder_view_update(app->decoder_view, c->call_msg[0], meta, text);
         break;
     case DpmrEventCallEnd:
+        c->last_end[0] = furi_get_tick();
         if(!c->call_open[0]) break;
         c->call_open[0] = false;
         format_dpmr(c, ev, false, meta, text);
@@ -480,6 +617,150 @@ static void on_dpmr_event(const DpmrEvent* ev, void* context) {
 static void on_dpmr_voice(const uint8_t frame[DPMR_AMBE_BYTES], void* context) {
     UNUSED(context);
     sdr_audio_voice(frame);
+}
+
+/* ---------------------------------------------------------------- HD cards and statistics */
+
+static void ago(char* out, size_t len, uint32_t since) {
+    const uint32_t s = (furi_get_tick() - since) / 1000u;
+    if(s < 3600) {
+        snprintf(out, len, "vor %lu:%02lu", (unsigned long)(s / 60), (unsigned long)(s % 60));
+    } else {
+        snprintf(out, len, "vor %lu h", (unsigned long)(s / 3600));
+    }
+}
+
+static void dmr_cards(DmrCtx* c) {
+    const bool two = c->dec.source_bs || c->dec.lock_ts;
+    for(int si = 0; si < 2; si++) {
+        DecCard card;
+        memset(&card, 0, sizeof(card));
+        if(si == 1 && !two) {
+            decoder_view_set_card(c->app->decoder_view, 1, &card);
+            continue;
+        }
+        card.used = true;
+        snprintf(card.label, sizeof(card.label), two ? "TS%d" : "Direkt", si + 1);
+        const bool live = c->call_open[si] && c->dec.slot[si].active;
+        card.live = live;
+        if(!c->have_last[si]) {
+            snprintf(card.head, sizeof(card.head), "-");
+            snprintf(card.line1, sizeof(card.line1), "kein Ruf");
+            snprintf(card.line2, sizeof(card.line2), "%s", c->dec.locked ? "Sync" : "warte");
+        } else {
+            const DmrEvent* ev = &c->last[si];
+            const bool ids = live ? c->dec.slot[si].ids_valid || ev->ids_valid : ev->ids_valid;
+            const DmrEvent* info = live && c->dec.slot[si].ids_valid ? &c->dec.slot[si].info : ev;
+            if(ids) {
+                snprintf(card.head, sizeof(card.head), "%s %lu", info->group ? "TG" : "Privat", (unsigned long)info->dst);
+                snprintf(card.line1, sizeof(card.line1), "ID %lu", (unsigned long)info->src);
+            } else {
+                snprintf(card.head, sizeof(card.head), "Sprache");
+                snprintf(card.line1, sizeof(card.line1), "ID ...");
+            }
+            const uint8_t cc = live ? c->dec.slot[si].cc : ev->cc;
+            char ccs[6] = "CC?";
+            if(cc <= 15) snprintf(ccs, sizeof(ccs), "CC%u", cc);
+            if(live) {
+                snprintf(
+                    card.line2,
+                    sizeof(card.line2),
+                    "%s  %lu s",
+                    ccs,
+                    (unsigned long)((furi_get_tick() - c->call_start[si]) / 1000u));
+            } else {
+                char a[16];
+                ago(a, sizeof(a), c->last_end[si]);
+                snprintf(
+                    card.line2,
+                    sizeof(card.line2),
+                    "%s  %s  BER %u.%u %%",
+                    ccs,
+                    a,
+                    ev->ber_permille / 10,
+                    ev->ber_permille % 10);
+            }
+            if(ids && (info->service & 0x80)) snprintf(card.flag, sizeof(card.flag), "NOTRUF");
+            else if(ids && (info->service & 0x40)) snprintf(card.flag, sizeof(card.flag), "verschl.");
+        }
+        decoder_view_set_card(c->app->decoder_view, (uint8_t)si, &card);
+    }
+    const uint32_t emb = c->dec.emb_ok + c->dec.emb_bad;
+    char stats[48];
+    const int af = afc_hz(c);
+    snprintf(
+        stats,
+        sizeof(stats),
+        "Sync %lu  EMB %lu%%  AFC %c%d.%d kHz%s",
+        (unsigned long)c->dec.syncs,
+        (unsigned long)(emb ? c->dec.emb_ok * 100u / emb : 0),
+        af < 0 ? '-' : '+',
+        (af < 0 ? -af : af) / 1000,
+        ((af < 0 ? -af : af) % 1000) / 100,
+        c->raw ? "  REC" : "");
+    decoder_view_set_stats(c->app->decoder_view, stats);
+}
+
+static void dpmr_cards(DmrCtx* c) {
+    DecCard card;
+    memset(&card, 0, sizeof(card));
+    card.used = true;
+    snprintf(card.label, sizeof(card.label), "dPMR");
+    const DpmrEvent* ev = &c->dpmr.call;
+    card.live = c->call_open[0] && c->dpmr.active;
+    char id[8];
+    if(!c->have_last[0]) {
+        snprintf(card.head, sizeof(card.head), "-");
+        snprintf(card.line1, sizeof(card.line1), "kein Ruf");
+        snprintf(card.line2, sizeof(card.line2), "%s", c->dpmr.locked ? "Sync" : "warte");
+    } else {
+        if(ev->dst_valid) {
+            dpmr_id_string(ev->dst, id);
+            snprintf(card.head, sizeof(card.head), "an %s", id);
+        } else {
+            snprintf(card.head, sizeof(card.head), "Sprache");
+        }
+        if(ev->src_valid) {
+            dpmr_id_string(ev->src, id);
+            snprintf(card.line1, sizeof(card.line1), "ID %s", id);
+        } else {
+            snprintf(card.line1, sizeof(card.line1), "ID ...");
+        }
+        char ccs[6] = "CC?";
+        if(ev->cc >= 0) snprintf(ccs, sizeof(ccs), "CC%d", ev->cc);
+        if(card.live) {
+            snprintf(
+                card.line2,
+                sizeof(card.line2),
+                "%s  %lu s",
+                ccs,
+                (unsigned long)((furi_get_tick() - c->call_start[0]) / 1000u));
+        } else {
+            char a[16];
+            ago(a, sizeof(a), c->last_end[0]);
+            snprintf(card.line2, sizeof(card.line2), "%s  %s", ccs, a);
+        }
+        if(ev->emergency) snprintf(card.flag, sizeof(card.flag), "NOTRUF");
+        else if(ev->version == 3) snprintf(card.flag, sizeof(card.flag), "verschl.");
+    }
+    decoder_view_set_card(c->app->decoder_view, 0, &card);
+    DecCard none;
+    memset(&none, 0, sizeof(none));
+    decoder_view_set_card(c->app->decoder_view, 1, &none);
+    const uint32_t cch = c->dpmr.cch_ok + c->dpmr.cch_bad;
+    char stats[48];
+    const int af = afc_hz(c);
+    snprintf(
+        stats,
+        sizeof(stats),
+        "Sync %lu  CCH %lu%%  AFC %c%d.%d kHz%s",
+        (unsigned long)c->dpmr.syncs,
+        (unsigned long)(cch ? c->dpmr.cch_ok * 100u / cch : 0),
+        af < 0 ? '-' : '+',
+        (af < 0 ? -af : af) / 1000,
+        ((af < 0 ? -af : af) % 1000) / 100,
+        c->raw ? "  REC" : "");
+    decoder_view_set_stats(c->app->decoder_view, stats);
 }
 
 static void handle_key(DmrCtx* c, int8_t key) {
@@ -563,6 +844,7 @@ int32_t dmr_worker(void* context) {
                 dmr_signal_lost(&c->dec);
             }
         } else if(n > 0) {
+            raw_put(c, buf, n);
             if(dpmr) {
                 dpmr_feed_bytes(&c->dpmr, buf, (size_t)n);
             } else {
@@ -570,6 +852,9 @@ int32_t dmr_worker(void* context) {
             }
         }
         if(n < 16) furi_delay_ms(8);
+        afc_step(c, dpmr ? c->dpmr.locked : c->dec.locked);
+        if(app->settings.dmr_raw && !c->raw) raw_start(c);
+        if(!app->settings.dmr_raw && c->raw) raw_stop(c);
 
         const uint32_t now = furi_get_tick();
         if(now - last_level >= 80) {
@@ -600,6 +885,11 @@ int32_t dmr_worker(void* context) {
         }
         if(now - last_info >= 500) {
             last_info = now;
+            if(dpmr) {
+                dpmr_cards(c);
+            } else {
+                dmr_cards(c);
+            }
             char info[24];
             if(dpmr) {
                 if(c->dpmr.active) {
@@ -634,6 +924,7 @@ int32_t dmr_worker(void* context) {
 
     dmr_signal_lost(&c->dec);
     dpmr_signal_lost(&c->dpmr);
+    raw_stop(c);
     subghz_devices_idle(c->device);
     subghz_devices_sleep(c->device);
     furi_hal_power_insomnia_exit();

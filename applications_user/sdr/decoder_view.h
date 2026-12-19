@@ -27,11 +27,23 @@ typedef struct {
     char text[DEC_TEXT_LEN];
 } DecMessage;
 
+/* Live cards above the list (HD screen): one per DMR time slot / dPMR call. */
+#define DEC_CARDS 2
+typedef struct {
+    bool used;
+    bool live; /* call running */
+    char label[8]; /* "TS1" */
+    char head[24]; /* "TG 262" */
+    char line1[32]; /* "ID 2621234" */
+    char line2[40]; /* "CC1  12 s  BER 0.4 %" */
+    char flag[12]; /* "NOTRUF", "verschl." */
+} DecCard;
+
 typedef struct {
     char title[24]; /* left of the header */
     char info[24]; /* right of the header */
     char status[64]; /* shown instead of the list when set */
-    char hint[40]; /* shown while the list is empty */
+    char hint[80]; /* shown while the list is empty */
     /* level history, newest at hist[(hist_head)]; 0..100 */
     uint8_t hist[DEC_HIST];
     uint8_t hist_head;
@@ -43,6 +55,9 @@ typedef struct {
     uint8_t scroll; /* index of the first message shown, 0 = newest */
     bool detail;
     uint8_t detail_line;
+    DecCard card[DEC_CARDS];
+    char stats[48]; /* footer, left (receiver statistics) */
+    char keys[32]; /* footer, right (key hint) */
 } DecModel;
 
 typedef void (*DecKeyCallback)(void* ctx, InputKey key, InputType type);
@@ -66,3 +81,9 @@ void decoder_view_push_level(View* view, uint8_t level);
 uint32_t decoder_view_add(View* view, const char* meta, const char* text);
 void decoder_view_update(View* view, uint32_t serial, const char* meta, const char* text);
 void decoder_view_set_ok_callback(View* view, DecOkCallback cb, void* ctx);
+void decoder_view_set_card(View* view, uint8_t index, const DecCard* card);
+void decoder_view_set_stats(View* view, const char* stats);
+void decoder_view_set_keys(View* view, const char* keys);
+
+/* Native HD drawing (decoder_hd.c); false on mono screens. */
+bool decoder_draw_hd(DecModel* m);

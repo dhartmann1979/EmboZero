@@ -236,6 +236,7 @@ typedef enum {
     OptDmrTs,
     OptDmrVoice,
     OptDmrData,
+    OptDmrRaw,
     /* LoRa nodes */
     OptMeshLink,
     OptMeshBaud,
@@ -270,6 +271,7 @@ static const char* const opt_labels[OptCount] = {
     [OptDmrTs] = "Zeitschlitz",
     [OptDmrVoice] = "DMR Sprache",
     [OptDmrData] = "DMR Daten/CSBK",
+    [OptDmrRaw] = "Rohdaten 30 s (SD)",
     [OptMeshLink] = "Mesh-Verbindung",
     [OptMeshBaud] = "UART-Baud",
     [OptMeshtasticIp] = "Meshtastic-IP",
@@ -324,6 +326,7 @@ static uint8_t opt_count(OptId id) {
     case OptPocsagTone:
     case OptDmrVoice:
     case OptDmrData:
+    case OptDmrRaw:
         return 2;
     case OptDmrProto:
         return SdrProtoCount;
@@ -423,6 +426,8 @@ static uint8_t opt_get(RfSpectrumApp* app, OptId id) {
         return st->dmr_voice;
     case OptDmrData:
         return st->dmr_data;
+    case OptDmrRaw:
+        return st->dmr_raw;
     case OptMeshLink:
         return st->mesh_link;
     case OptMeshBaud:
@@ -447,6 +452,7 @@ static void opt_text(RfSpectrumApp* app, OptId id, uint8_t i, char* out, size_t 
     case OptPocsagTone:
     case OptDmrVoice:
     case OptDmrData:
+    case OptDmrRaw:
         snprintf(out, len, "%s", on_off[i & 1]);
         break;
     case OptSpecMode:
@@ -637,6 +643,9 @@ static void opt_set(RfSpectrumApp* app, OptId id, uint8_t i) {
         break;
     case OptDmrData:
         st->dmr_data = i != 0;
+        break;
+    case OptDmrRaw:
+        st->dmr_raw = i != 0;
         break;
     case OptMeshLink:
         st->mesh_link = i % MeshLinkCount;
@@ -871,6 +880,7 @@ static void settings_build(RfSpectrumApp* app) {
         add_opt(app, OptDmrTs);
         add_opt(app, OptDmrVoice);
         add_opt(app, OptDmrData);
+        if(ctx == SdrCtxDecoder) add_opt(app, OptDmrRaw);
     }
     if((ctx == SdrCtxDecoder &&
         (app->decoder == DecoderMeshtastic || app->decoder == DecoderMeshcore)) ||

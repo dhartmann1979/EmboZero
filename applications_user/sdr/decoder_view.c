@@ -174,6 +174,7 @@ static void draw_detail(Canvas* canvas, DecModel* m) {
 static void decoder_draw(Canvas* canvas, void* model) {
     DecModel* m = model;
     canvas_clear(canvas);
+    if(decoder_draw_hd(m)) return;
     canvas_set_color(canvas, ColorBlack);
     canvas_set_font(canvas, FontSecondary);
 
@@ -397,4 +398,18 @@ uint32_t decoder_view_add(View* view, const char* meta, const char* text) {
         },
         true);
     return serial;
+}
+
+void decoder_view_set_card(View* view, uint8_t index, const DecCard* card) {
+    if(index >= DEC_CARDS) return;
+    with_view_model(view, DecModel * m, { m->card[index] = *card; }, true);
+}
+
+void decoder_view_set_stats(View* view, const char* stats) {
+    with_view_model(
+        view, DecModel * m, { snprintf(m->stats, sizeof(m->stats), "%s", stats); }, true);
+}
+
+void decoder_view_set_keys(View* view, const char* keys) {
+    with_view_model(view, DecModel * m, { snprintf(m->keys, sizeof(m->keys), "%s", keys); }, true);
 }

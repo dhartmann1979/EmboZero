@@ -24,8 +24,14 @@ Start: *Apps → Sub-GHz → SDR*.
 
 ## Decoder
 
-Der Decoder-Bildschirm zeigt oben Name und Frequenz, rechts den Zustand (z. B. `1200Bd` während eines Funkrufs),
-darunter einen Pegelstreifen (Empfangsstärke über die Zeit, neueste rechts) und dann die Meldungen, neueste oben.
+Der Decoder-Bildschirm zeichnet nativ in HD (320×170, Embo-Stil): oben Name und Frequenz, rechts der Zustand
+(z. B. `1200 Bd` oder `Ruf TS2`), darunter ein Pegelstreifen (Empfangsstärke über die Zeit, neueste rechts) und die
+Meldungen, neueste oben, die gewählte hervorgehoben. Bei DMR und dPMR stehen darüber **Infokarten** je Zeitschlitz:
+Sprechgruppe bzw. Ziel, sprechende ID, Farbcode, Dauer oder „vor m:ss“, Bitfehlerrate, Notruf/verschlüsselt. Unten
+stehen Empfangswerte (Syncs, EMB-/CCH-Quote, AFC-Korrektur) und der Tastenhinweis.
+
+![DMR mit beiden Zeitschlitzen](rf_spectrum/hd/dec_dmr.png) ![dPMR](rf_spectrum/hd/dec_dpmr.png)
+![POCSAG](rf_spectrum/hd/dec_pocsag.png) ![BLE-Geräte](rf_spectrum/hd/dec_ble.png)
 
 | Eingabe | Wirkung |
 |---|---|
@@ -107,6 +113,15 @@ Handy-Apps tun:
   GPL-3.0, aus N8Crosslink) und als 8 kHz → 44,1 kHz auf den Lautsprecher. Eigener Audio-Thread (16 KB Stack).
 - Kanäle: siehe *Kanalliste* unten; Links/Rechts blättert durch die Liste, lang ±Raster.
 - Verschlüsselte Rufe (Privacy-Bits) werden angezeigt, aber nicht hörbar gemacht.
+- Simplex-Hotspots senden nur in einem Zeitschlitz; der andere ist Rauschen. Der Zeitschlitz wird deshalb aus dem
+  Wechsel der Bursts bestimmt (nicht aus dem verrauschten CACH), das EMB wird mit dem QR(16,7)-Code geprüft und ein
+  um 1–2 Symbole verrutschter Burst (der CC1101 synchronisiert nach jeder Pause neu) wird wiedergefunden.
+- **AFC:** Solange ein Signal eingerastet ist, führt die App den Empfänger nach der Frequenzschätzung des CC1101
+  nach (FSCTRL0, ±63 kHz). Der Quarz des CC1101 liegt bei 433 MHz oft 5–10 kHz daneben, mehr als der Abstand der
+  DMR-Symbole (±648/±1944 Hz). Die Korrektur steht unten als „AFC ±x kHz“.
+- **Rohdaten 30 s (SD)** im OK-Menü: schreibt die Rohdaten des Demodulators nach
+  `apps_data/sdr/raw_dmr_<Hz>.bin` (bzw. `raw_dpmr_…`). Am PC wertet `applications_user/sdr/tests/replay.c` sie mit
+  demselben Decoder aus (`tests/run.sh` baut ihn nach `/tmp/sdr_tests/replay`).
 
 ### dPMR (CC1101, N8-Vocoder)
 
@@ -304,7 +319,7 @@ Den Speicherblock merkt sich die Firmware über eine Markierung im RTC-Speicher,
 
 ## Auf Hardware noch zu prüfen
 
-- DMR: Lock auf einen echten Repeater/Hotspot (Symbolzuordnung des CC1101, Hub-Einstellung), Sprachqualität und
+- DMR: mit Rohdaten eines echten Hotspots/Repeaters prüfen (siehe *Rohdaten*); Lock auf einen echten Repeater/Hotspot (Symbolzuordnung des CC1101, Hub-Einstellung), Sprachqualität und
   ob der Vocoder in Echtzeit mitkommt (3 Rahmen je 60 ms).
 - Mithören FM/AM: Pegel, Squelch, Rauschen.
 - dPMR446 mit einem echten Funkgerät (Hub ±1050 Hz gegen die 1,59-kHz-Einstellung des CC1101).

@@ -12,6 +12,7 @@
 #define SYNC_MASK    0xFFFFFFFFFFFFULL
 #define ACQUIRE_ERRS 4
 #define TRACK_ERRS   6
+#define SLIP_BITS    4 /* bursts are processed this late so that a late burst can still be read */
 #define LOST_BURSTS  34 /* ~1 s without sync, EMB or call */
 #define CALL_TIMEOUT 8 /* bursts of the other + own slot without voice (~240 ms) */
 
@@ -307,6 +308,44 @@ bool dmr_emb_lc_decode(const uint8_t raw128[128], uint8_t lc72[72]) {
     return crc == lc_checksum(lc72);
 }
 
+/* EMB: quadratic residue code QR(16,7,6) (colour code, PI, LCSS + 9 parity bits). Codewords by data value, from
+ * MMDVMHost QR1676.cpp (G4KLX, GPL-2.0-or-later). */
+static const uint16_t qr1676[128] = {
+    0x0000, 0x0273, 0x04E5, 0x0696, 0x09C9, 0x0BBA, 0x0D2C, 0x0F5F, 0x11E2, 0x1391, 0x1507, 0x1774,
+    0x182B, 0x1A58, 0x1CCE, 0x1EBD, 0x21B7, 0x23C4, 0x2552, 0x2721, 0x287E, 0x2A0D, 0x2C9B, 0x2EE8,
+    0x3055, 0x3226, 0x34B0, 0x36C3, 0x399C, 0x3BEF, 0x3D79, 0x3F0A, 0x411E, 0x436D, 0x45FB, 0x4788,
+    0x48D7, 0x4AA4, 0x4C32, 0x4E41, 0x50FC, 0x528F, 0x5419, 0x566A, 0x5935, 0x5B46, 0x5DD0, 0x5FA3,
+    0x60A9, 0x62DA, 0x644C, 0x663F, 0x6960, 0x6B13, 0x6D85, 0x6FF6, 0x714B, 0x7338, 0x75AE, 0x77DD,
+    0x7882, 0x7AF1, 0x7C67, 0x7E14, 0x804F, 0x823C, 0x84AA, 0x86D9, 0x8986, 0x8BF5, 0x8D63, 0x8F10,
+    0x91AD, 0x93DE, 0x9548, 0x973B, 0x9864, 0x9A17, 0x9C81, 0x9EF2, 0xA1F8, 0xA38B, 0xA51D, 0xA76E,
+    0xA831, 0xAA42, 0xACD4, 0xAEA7, 0xB01A, 0xB269, 0xB4FF, 0xB68C, 0xB9D3, 0xBBA0, 0xBD36, 0xBF45,
+    0xC151, 0xC322, 0xC5B4, 0xC7C7, 0xC898, 0xCAEB, 0xCC7D, 0xCE0E, 0xD0B3, 0xD2C0, 0xD456, 0xD625,
+    0xD97A, 0xDB09, 0xDD9F, 0xDFEC, 0xE0E6, 0xE295, 0xE403, 0xE670, 0xE92F, 0xEB5C, 0xEDCA, 0xEFB9,
+    0xF104, 0xF377, 0xF5E1, 0xF792, 0xF8CD, 0xFABE, 0xFC28, 0xFE5B,
+};
+
+int dmr_emb_decode(const uint8_t emb16[16], uint8_t* value7) {
+    uint16_t w = 0;
+    for(int i = 0; i < 16; i++)
+        w = (uint16_t)((w << 1) | (emb16[i] & 1));
+    int best = 0, best_e = 17;
+    for(int v = 0; v < 128; v++) {
+        const int e = popcount64((uint64_t)(w ^ qr1676[v]));
+        if(e < best_e) {
+            best_e = e;
+            best = v;
+        }
+    }
+    *value7 = (uint8_t)best;
+    return best_e;
+}
+
+void dmr_emb_encode(uint8_t value7, uint8_t emb16[16]) {
+    const uint16_t w = qr1676[value7 & 0x7F];
+    for(int i = 0; i < 16; i++)
+        emb16[i] = (uint8_t)((w >> (15 - i)) & 1);
+}
+
 void dmr_emb_lc_encode(const uint8_t lc72[72], uint8_t raw128[128]) {
     uint8_t m[128];
     memset(m, 0, sizeof(m));
@@ -582,7 +621,46 @@ static bool is_data_pat(int pat) {
     return pat == PatBsData || pat == PatMsData || pat == PatTs1Data || pat == PatTs2Data;
 }
 
+/* How well a burst at `start` fits: sync errors for a sync burst, EMB errors for a voice burst B..F; 99 = neither. */
+static int burst_fit(const DmrDecoder* d, uint32_t start) {
+    uint8_t all[24 + BURST_BITS];
+    extract(d, start, d->perm, all);
+    int errs;
+    if(classify(mid_bits(all + 24), &errs) >= 0) return errs;
+    uint8_t emb[16], v;
+    memcpy(emb, all + 24 + 108, 8);
+    memcpy(emb + 8, all + 24 + 148, 8);
+    const int e = dmr_emb_decode(emb, &v);
+    return e <= 1 ? e + 1 : 99;
+}
+
 static void process_burst(DmrDecoder* d, uint32_t start) {
+    /* the CC1101 re-times its symbols after a gap (simplex hotspots key up per burst), so a burst can arrive one or
+     * two symbols early or late: take the place where sync or EMB fit best */
+    if(d->perm_confirmed) {
+        int best_shift = 0, best = burst_fit(d, start);
+        if(best > 0) {
+            static const int8_t shifts[4] = {-2, 2, -4, 4};
+            for(int k = 0; k < 4; k++) {
+                const int f = burst_fit(d, start + (uint32_t)(int32_t)shifts[k]);
+#ifdef DMR_DEBUG
+                printf(" try %d -> %d\n", shifts[k], f);
+#endif
+                if(f < best) {
+                    best = f;
+                    best_shift = shifts[k];
+                }
+            }
+        }
+#ifdef DMR_DEBUG
+        printf("fit %d shift %d\n", best, best_shift);
+#endif
+        if(best_shift) {
+            start += (uint32_t)(int32_t)best_shift;
+            d->burst_start = start;
+            d->slips++;
+        }
+    }
     uint8_t all[24 + BURST_BITS];
     extract(d, start, d->perm, all);
     int errs;
@@ -639,7 +717,17 @@ static void process_burst(DmrDecoder* d, uint32_t start) {
         d->lock_ts = 2;
         d->lock_burst = d->bursts;
     } else if(d->source_bs) {
-        si = cach[4]; /* TACT bit TC */
+        if(pat == PatBsVoice || pat == PatBsData || !d->bs_ref_valid) {
+            si = cach[4]; /* TACT bit TC of a burst with a sync */
+            if(pat >= 0) {
+                d->bs_ref_valid = true;
+                d->bs_ref_slot = (uint8_t)si;
+                d->bs_ref_burst = d->bursts;
+            }
+        } else {
+            /* bursts alternate; a noisy CACH (silent slot of a simplex hotspot) must not pick the slot */
+            si = (int)((d->bs_ref_slot + (d->bursts - d->bs_ref_burst)) & 1);
+        }
     } else {
         /* mobile station: the slot of the last sync burst is slot 0, bursts alternate */
         const uint8_t base = d->lock_ts ? (uint8_t)(d->lock_ts - 1) : 0;
@@ -648,6 +736,7 @@ static void process_burst(DmrDecoder* d, uint32_t start) {
     if(pat == PatMsVoice || pat == PatMsData) {
         d->source_bs = false;
         d->lock_ts = 0;
+    d->bs_ref_valid = false;
         d->lock_burst = d->bursts;
         si = 0;
     }
@@ -679,14 +768,16 @@ static void process_burst(DmrDecoder* d, uint32_t start) {
         handle_data(d, si, bits, cc, dt);
     } else if(s->active && s->voice_index < 5) {
         /* voice burst B..F with EMB and an embedded signalling fragment */
-        s->voice_index++;
-        uint8_t emb[16];
+        uint8_t emb[16], ev7 = 0;
         memcpy(emb, bits + 108, 8);
         memcpy(emb + 8, bits + 148, 8);
-        const uint8_t cc = (uint8_t)bits_value(emb, 4);
-        const uint8_t lcss = (uint8_t)bits_value(emb + 5, 2);
-        if(s->cc > 15) s->cc = cc;
-        if(cc == s->cc) {
+        const int emb_errs = dmr_emb_decode(emb, &ev7);
+        const uint8_t cc = (uint8_t)(ev7 >> 3);
+        const uint8_t lcss = ev7 & 3;
+        if(emb_errs <= 2 && s->cc > 15) s->cc = cc;
+        if(emb_errs <= 2 && cc == s->cc) {
+            d->emb_ok++;
+            s->voice_index++;
             useful = true;
             s->last_burst = d->bursts;
             const uint8_t* frag = bits + 116;
@@ -716,9 +807,13 @@ static void process_burst(DmrDecoder* d, uint32_t start) {
                 }
             }
             voice_frames(d, si, bits);
-        } else {
-            /* EMB of another colour code or noise: voice is not ours */
+        } else if(emb_errs <= 2) {
+            /* EMB of another colour code: voice is not ours */
+            d->emb_bad++;
             s->voice_index = 0xFF;
+        } else {
+            /* noise (e.g. the silent slot of a simplex hotspot, whose CACH bit is random): not this slot's burst */
+            d->emb_bad++;
         }
     }
 
@@ -742,6 +837,7 @@ static void lock_at(DmrDecoder* d, int perm, uint32_t sync_end) {
     d->perm = (int8_t)perm;
     d->locked = true;
     d->misses = 0;
+    d->bs_ref_valid = false; /* the burst carrying this sync sets it again */
     /* sync_end = bit_pos after the last sync bit; the burst starts SYNC_OFFSET bits before the sync */
     d->burst_start = sync_end - 48 - SYNC_OFFSET;
     d->last_sync_pos = sync_end;
@@ -816,8 +912,8 @@ static inline void feed_bit(DmrDecoder* d, uint8_t bit) {
         d->syncs++;
     }
 
-    if(d->bit_pos - d->burst_start == BURST_BITS) {
-        process_burst(d, d->burst_start);
+    if(d->bit_pos - d->burst_start == BURST_BITS + SLIP_BITS) {
+        process_burst(d, d->burst_start); /* may move burst_start by a symbol slip */
         d->burst_start += FRAME_BITS;
     }
 }
@@ -835,6 +931,7 @@ void dmr_signal_lost(DmrDecoder* d) {
     end_call(d, 1);
     d->locked = false;
     d->misses = 0;
+    d->bs_ref_valid = false;
     /* keep the dibit mapping once found: the CC1101 always maps the same way */
 }
 

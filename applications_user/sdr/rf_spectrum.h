@@ -161,6 +161,7 @@ typedef struct {
     bool dmr_data; /* list CSBK / data bursts */
     uint8_t dmr_step; /* 0 = 12.5 kHz, 1 = 6.25 kHz, 2 = 25 kHz */
     uint8_t dmr_proto; /* SdrProto */
+    bool dmr_raw; /* record 30 s of raw demodulator data to the SD card (not saved) */
 
     /* protocol scanner */
     uint8_t scan_hop; /* 0 = hop over all bands, k = band k - 1 fixed */
