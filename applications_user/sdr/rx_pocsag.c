@@ -106,7 +106,8 @@ static bool tune(PocsagCtx* c, bool running) {
     subghz_devices_idle(c->device);
     subghz_devices_reset(c->device);
     subghz_devices_load_preset(c->device, FuriHalSubGhzPresetCustom, (uint8_t*)pocsag_regs);
-    c->hz = subghz_devices_set_frequency(c->device, c->hz);
+    /* keep the nominal frequency (channel list, display); the synthesizer rounds to ~400 Hz steps */
+    subghz_devices_set_frequency(c->device, c->hz);
     subghz_devices_flush_rx(c->device);
     Edge e;
     while(furi_message_queue_get(c->edges, &e, 0) == FuriStatusOk) {

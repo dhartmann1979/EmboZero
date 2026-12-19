@@ -31,6 +31,7 @@ static void defaults(SdrSettings* s) {
     s->dmr_ts = 0;
     s->dmr_voice = true;
     s->dmr_data = false;
+    s->dmr_proto = SdrProtoDmr;
 }
 
 /* Numeric settings: key, offset, size (1 or 4 bytes), signed, maximum. */
@@ -67,6 +68,7 @@ static const NumKey num_keys[] = {
     NK("dmr_voice", dmr_voice, 0, 1),
     NK("dmr_data", dmr_data, 0, 1),
     NK("dmr_step", dmr_step, 0, 2),
+    NK("dmr_proto", dmr_proto, 0, 1),
     NK("scan_hop", scan_hop, 0, 6),
 };
 

@@ -46,7 +46,7 @@ static const char* const decoder_names[DecoderCount] = {
     "POCSAG-Pager",
     "Meshtastic",
     "MeshCore",
-    "DMR",
+    "DMR / dPMR",
     "BLE-Geraete",
     "2,4-GHz-Geraete",
 };
@@ -55,7 +55,7 @@ static const char* const decoder_hints[DecoderCount] = {
     "Warte auf POCSAG ...\nLinks/Rechts: Frequenz",
     "Warte auf Pakete ...",
     "Warte auf Pakete ...",
-    "Warte auf DMR ...\nOK: Menue, Links/Rechts: Kanal",
+    "Warte auf DMR/dPMR ...\nOK: Menue (Kanalliste), Links/Rechts: Kanal",
     "Suche BLE-Geraete (ESP32) ...",
     "Suche Tastaturen/Maeuse (nRF24) ...",
 };
@@ -85,6 +85,11 @@ static const char help_text[] =
     "70-cm-DMR mit dem CC1101 (4-FSK, 4800 Baud): Repeater/Hotspot (beide Zeitschlitze) und "
     "Direktbetrieb. Zeigt TG bzw. Privatruf, DMR-ID, Farbcode, Zeitschlitz, Dauer und Bitfehler. "
     "Sprache ueber den N8-Vocoder auf dem Lautsprecher. Farbcode- und Zeitschlitz-Filter im OK-Menue.\n"
+    "\n"
+    "dPMR\n"
+    "dPMR446 (32 Kanaele, 6,25 kHz) und andere dPMR-Frequenzen: Ruf-ID, Absender-ID, Kanalcode, "
+    "Sprache ueber den N8-Vocoder. Kanalliste (Amateurfunk-DMR, DMR446, dPMR446) im OK-Menue unter "
+    "Kanal: OK oeffnet die Liste. Fuer freie Frequenzen die Betriebsart DMR/dPMR waehlen.\n"
     "\n"
     "BLE-GERAETE\n"
     "Passiver BLE-Scan mit dem ESP32 (sendet nichts): Hersteller, iBeacon/Eddystone, "
@@ -225,6 +230,7 @@ typedef enum {
     /* DMR */
     OptDmrFreq,
     OptDmrPreset,
+    OptDmrProto,
     OptDmrStep,
     OptDmrCc,
     OptDmrTs,
@@ -256,8 +262,9 @@ static const char* const opt_labels[OptCount] = {
     [OptPocsagPreset] = "POCSAG Kanal",
     [OptPocsagBaud] = "POCSAG Baud",
     [OptPocsagTone] = "Nur-Ton-Rufe",
-    [OptDmrFreq] = "DMR Frequenz",
-    [OptDmrPreset] = "DMR Kanal",
+    [OptDmrFreq] = "DMR/dPMR Frequenz",
+    [OptDmrPreset] = "Kanal (OK: Liste)",
+    [OptDmrProto] = "Betriebsart",
     [OptDmrStep] = "DMR Raster",
     [OptDmrCc] = "Farbcode",
     [OptDmrTs] = "Zeitschlitz",
@@ -296,6 +303,16 @@ void sdr_format_mhz(char* out, size_t len, uint32_t hz) {
         "%lu.%04lu",
         (unsigned long)(hz / 1000000u),
         (unsigned long)((hz % 1000000u) / 100u));
+    /* 6.25 kHz channels need 5 or 6 decimals (446.103125) */
+    const uint32_t rest = hz % 100u;
+    if(rest) {
+        const size_t n = strlen(out);
+        if(rest % 10u) {
+            snprintf(out + n, len > n ? len - n : 0, "%02lu", (unsigned long)rest);
+        } else {
+            snprintf(out + n, len > n ? len - n : 0, "%lu", (unsigned long)(rest / 10u));
+        }
+    }
 }
 
 static uint8_t opt_count(OptId id) {
@@ -308,6 +325,8 @@ static uint8_t opt_count(OptId id) {
     case OptDmrVoice:
     case OptDmrData:
         return 2;
+    case OptDmrProto:
+        return SdrProtoCount;
     case OptSpecMode:
         return 4;
     case OptCcBand:
@@ -392,6 +411,8 @@ static uint8_t opt_get(RfSpectrumApp* app, OptId id) {
         return st->pocsag_tone_only;
     case OptDmrPreset:
         return preset_index(st->dmr_hz, dmr_preset_count(), dmr_preset_hz);
+    case OptDmrProto:
+        return st->dmr_proto % SdrProtoCount;
     case OptDmrStep:
         return st->dmr_step % 3;
     case OptDmrCc:
@@ -486,10 +507,11 @@ static void opt_text(RfSpectrumApp* app, OptId id, uint8_t i, char* out, size_t 
         if(i == 0) {
             snprintf(out, len, "Frei");
         } else {
-            char mhz[16];
-            sdr_format_mhz(mhz, sizeof(mhz), dmr_preset_hz(i - 1));
-            snprintf(out, len, "%s", mhz);
+            snprintf(out, len, "%s", dmr_preset_label(i - 1));
         }
+        break;
+    case OptDmrProto:
+        snprintf(out, len, "%s", (i % SdrProtoCount) == SdrProtoDpmr ? "dPMR" : "DMR");
         break;
     case OptPocsagBaud:
         snprintf(out, len, "%s", pocsag_baud_names[i & 3]);
@@ -587,7 +609,13 @@ static void opt_set(RfSpectrumApp* app, OptId id, uint8_t i) {
         if(i) st->pocsag_hz = pocsag_preset_hz(i - 1);
         break;
     case OptDmrPreset:
-        if(i) st->dmr_hz = dmr_preset_hz(i - 1);
+        if(i) {
+            st->dmr_hz = dmr_preset_hz(i - 1);
+            st->dmr_proto = dmr_preset_proto(i - 1);
+        }
+        break;
+    case OptDmrProto:
+        st->dmr_proto = i % SdrProtoCount;
         break;
     case OptPocsagBaud:
         st->pocsag_baud = i & 3;
@@ -651,7 +679,10 @@ static void item_changed(VariableItem* item) {
     if(id == OptPocsagFreq) refresh_item(app, OptPocsagPreset);
     if(id == OptPocsagPreset) refresh_item(app, OptPocsagFreq);
     if(id == OptDmrFreq) refresh_item(app, OptDmrPreset);
-    if(id == OptDmrPreset) refresh_item(app, OptDmrFreq);
+    if(id == OptDmrPreset) {
+        refresh_item(app, OptDmrFreq);
+        refresh_item(app, OptDmrProto);
+    }
 }
 
 static void add_opt(RfSpectrumApp* app, OptId id) {
@@ -733,12 +764,46 @@ static void text_entered(void* context) {
     view_dispatcher_switch_to_view(app->view_dispatcher, SdrViewSettings);
 }
 
+/* DMR/dPMR channel list (OK on "Kanal"): picks frequency and mode. */
+static void channel_chosen(void* context, uint32_t index) {
+    RfSpectrumApp* app = context;
+    if(index < dmr_preset_count()) {
+        app->settings.dmr_hz = dmr_preset_hz((uint8_t)index);
+        app->settings.dmr_proto = dmr_preset_proto((uint8_t)index);
+        app->settings_dirty = true;
+        sdr_settings_save(&app->settings);
+    }
+    const uint8_t sel = variable_item_list_get_selected_item_index(app->settings_list);
+    settings_build(app);
+    variable_item_list_set_selected_item(app->settings_list, sel);
+    view_dispatcher_switch_to_view(app->view_dispatcher, SdrViewSettings);
+}
+
+static void open_channel_list(RfSpectrumApp* app) {
+    submenu_reset(app->channel_menu);
+    submenu_set_header(app->channel_menu, "Kanal waehlen");
+    const uint8_t n = dmr_preset_count();
+    uint32_t selected = 0;
+    for(uint8_t i = 0; i < n; i++) {
+        char label[40], mhz[16];
+        sdr_format_mhz(mhz, sizeof(mhz), dmr_preset_hz(i));
+        snprintf(label, sizeof(label), "%s  %s", dmr_preset_label(i), mhz);
+        submenu_add_item(app->channel_menu, label, i, channel_chosen, app);
+        if(dmr_preset_hz(i) == app->settings.dmr_hz) selected = i;
+    }
+    submenu_set_selected_item(app->channel_menu, selected);
+    view_dispatcher_switch_to_view(app->view_dispatcher, SdrViewChannels);
+}
+
 static void settings_enter(void* context, uint32_t index) {
     RfSpectrumApp* app = context;
     if(index >= g_item_count) return;
     const OptId id = g_items[index];
     const char* header = NULL;
     switch(id) {
+    case OptDmrPreset:
+        open_channel_list(app);
+        return;
     case OptMeshtasticIp:
         app->text_mode = TextMeshtastic;
         snprintf(app->text_buf, sizeof(app->text_buf), "%s", app->settings.meshtastic_host);
@@ -800,6 +865,7 @@ static void settings_build(RfSpectrumApp* app) {
     if((ctx == SdrCtxDecoder && app->decoder == DecoderDmr) || ctx == SdrCtxMain) {
         add_opt(app, OptDmrFreq);
         add_opt(app, OptDmrPreset);
+        add_opt(app, OptDmrProto);
         add_opt(app, OptDmrStep);
         add_opt(app, OptDmrCc);
         add_opt(app, OptDmrTs);
@@ -937,7 +1003,7 @@ int32_t sdr_app(void* p) {
     submenu_add_item(app->menu, "POCSAG-Pager", MENU_DECODER + DecoderPocsag, menu_callback, app);
     submenu_add_item(app->menu, "Meshtastic (LoRa)", MENU_DECODER + DecoderMeshtastic, menu_callback, app);
     submenu_add_item(app->menu, "MeshCore (LoRa)", MENU_DECODER + DecoderMeshcore, menu_callback, app);
-    submenu_add_item(app->menu, "DMR (70 cm, Sprache)", MENU_DECODER + DecoderDmr, menu_callback, app);
+    submenu_add_item(app->menu, "DMR / dPMR (Sprache)", MENU_DECODER + DecoderDmr, menu_callback, app);
     submenu_add_item(app->menu, "BLE-Geraete (ESP32)", MENU_DECODER + DecoderBle, menu_callback, app);
     submenu_add_item(
         app->menu, "2,4 GHz Tastatur/Maus (nRF24)", MENU_DECODER + DecoderNrf24, menu_callback, app);
@@ -980,6 +1046,11 @@ int32_t sdr_app(void* p) {
     view_dispatcher_add_view(
         app->view_dispatcher, SdrViewTextInput, text_input_get_view(app->text_input));
 
+    app->channel_menu = submenu_alloc();
+    view_set_previous_callback(submenu_get_view(app->channel_menu), settings_previous);
+    view_dispatcher_add_view(
+        app->view_dispatcher, SdrViewChannels, submenu_get_view(app->channel_menu));
+
     app->help = widget_alloc();
     widget_add_text_scroll_element(app->help, 0, 0, 128, 64, help_text);
     view_set_previous_callback(widget_get_view(app->help), menu_previous);
@@ -996,6 +1067,7 @@ int32_t sdr_app(void* p) {
     view_dispatcher_remove_view(app->view_dispatcher, SdrViewDecoder);
     view_dispatcher_remove_view(app->view_dispatcher, SdrViewSettings);
     view_dispatcher_remove_view(app->view_dispatcher, SdrViewTextInput);
+    view_dispatcher_remove_view(app->view_dispatcher, SdrViewChannels);
     view_dispatcher_remove_view(app->view_dispatcher, SdrViewHelp);
     view_dispatcher_remove_view(app->view_dispatcher, SdrViewScanner);
     scanner_view_free(app);
@@ -1005,6 +1077,7 @@ int32_t sdr_app(void* p) {
     decoder_view_free(app->decoder_view);
     variable_item_list_free(app->settings_list);
     text_input_free(app->text_input);
+    submenu_free(app->channel_menu);
     widget_free(app->help);
     view_dispatcher_free(app->view_dispatcher);
     furi_record_close(RECORD_GUI);

@@ -12,7 +12,7 @@ Start: *Apps → Sub-GHz → SDR*.
 | **POCSAG-Pager** | Funkrufe dekodieren (CC1101) |
 | **Meshtastic (LoRa)** | Pakete eines Meshtastic-Knotens anzeigen |
 | **MeshCore (LoRa)** | Pakete eines MeshCore-Knotens anzeigen |
-| **DMR (70 cm, Sprache)** | DMR-Rufe dekodieren, Sprache über den N8-Vocoder (CC1101) |
+| **DMR / dPMR (Sprache)** | DMR- und dPMR-Rufe dekodieren, Sprache über den N8-Vocoder (CC1101), Kanalliste |
 | **BLE-Geräte (ESP32)** | passiver BLE-Scan mit Hersteller, Beacons, Sensoren, Trackern |
 | **2,4 GHz Tastatur/Maus (nRF24)** | Funktastaturen, -mäuse und Presenter (Enhanced ShockBurst) finden |
 | > rtl_433 Sensoren, > Wetterstationen, > wM-Bus Zähler, > Kfz-Funkschlüssel, > Sub-GHz Analyzer | startet die passende Decoder-App von der SD-Karte (SDR schließt sich, die App öffnet sich) |
@@ -50,7 +50,7 @@ Zurück übernimmt sie, der Empfang läuft mit den neuen Werten weiter. Alle Wer
 | Spektrum | Ansicht, Mittelung, Spitzen halten/abklingen, Pegelbereich, Wasserfall-Tempo, Markerschritt, CC1101-Band, **Mithören FM/AM** mit Squelch |
 | Scanner | Bänder fürs Hopping |
 | POCSAG | Frequenz, Kanal, Baudraten, nur-Ton-Rufe zeigen |
-| DMR | Frequenz, Kanal, Raster (6,25/12,5/25 kHz), Farbcode-Filter, Zeitschlitz-Filter, Sprache an/aus, Datenrufe zeigen |
+| DMR / dPMR | Frequenz, **Kanal (OK öffnet die Kanalliste)**, Betriebsart DMR/dPMR, Raster (6,25/12,5/25 kHz), Farbcode-Filter, Zeitschlitz-Filter, Sprache an/aus, Datenrufe zeigen |
 | Meshtastic/MeshCore | Verbindung (WLAN/UART), Baudrate, IP-Adressen |
 
 **Mithören:** Im Spektrum (CC1101) bleibt der Empfänger auf der Markerfrequenz, der Demodulator geht über den
@@ -105,8 +105,32 @@ Handy-Apps tun:
   Dauer, Bitfehler; jeder Ruf ist eine Zeile, die sich laufend aktualisiert.
 - **Sprache:** AMBE+2-Rahmen (3 pro Burst) gehen an den **N8schicht-Vocoder 2.0.0** (`components/n8vocoder`,
   GPL-3.0, aus N8Crosslink) und als 8 kHz → 44,1 kHz auf den Lautsprecher. Eigener Audio-Thread (16 KB Stack).
-- Kanäle (Links/Rechts): 433,450 (S0), 433,6125, 433,400, 433,500, 438,800, 439,950 MHz; lang ±Raster.
+- Kanäle: siehe *Kanalliste* unten; Links/Rechts blättert durch die Liste, lang ±Raster.
 - Verschlüsselte Rufe (Privacy-Bits) werden angezeigt, aber nicht hörbar gemacht.
+
+### dPMR (CC1101, N8-Vocoder)
+
+- dPMR (ETSI TS 102 490/658) mit 2400 Baud 4-FSK im 6,25-kHz-Raster, z. B. **dPMR446**. Gleicher Bildschirm wie
+  DMR; die Betriebsart kommt aus dem gewählten Kanal (freie Frequenzen: *Betriebsart* im OK-Menü).
+- Erkennt Rahmen am Sync FS2 (bestätigt über die CRC7 der Steuerkanäle, Symbolzuordnung und gespiegeltes Spektrum
+  automatisch), auch mitten in einem Ruf (Late Entry). Ende über FS4 oder Signalverlust.
+- Anzeige: Ruf-ID (an …) und Absender-ID als 7-stellige dPMR-Nummer, Kanalcode (CC 0–63), Dauer, Sync-Fehlerrate,
+  Notruf; „verschl.“ bei Sprachverschleierung (Version 3). Sprache: 8 AMBE+2-Rahmen je 160 ms an den N8-Vocoder.
+- Hardware-Grenze: dPMR nutzt ±1050 Hz Hub (außen), die kleinste 4-FSK-Einstellung des CC1101 ist 1,59 kHz. Die
+  äußeren Symbole liegen dadurch nahe an der Entscheidungsschwelle – wie gut das in der Praxis dekodiert, muss am
+  Gerät geprüft werden.
+- Aufbau aus DSD/DSD-FME (ISC-Lizenz) übernommen: Syncs, Verwürfler, Verschachtelung, Hamming(12,8), CRC7,
+  Kanalcode-Tabelle, ID-Darstellung.
+
+### Kanalliste (DMR / dPMR)
+
+Im OK-Menü auf *Kanal* drücken öffnet die Liste; die Auswahl stellt Frequenz und Betriebsart ein.
+
+| Gruppe | Kanäle |
+|---|---|
+| DMR Amateurfunk (70 cm) | S0 433,450 · Simplex 433,6125 · Hotspot 433,400 / 433,500 / 438,800 / 439,950 MHz |
+| DMR446 (Tier I, anmeldefrei) | K1–K16: 446,00625 … 446,19375 MHz (12,5 kHz) |
+| dPMR446 (anmeldefrei) | K1–K32: 446,003125 … 446,196875 MHz (6,25 kHz); die ursprünglichen 16 dPMR446-Kanäle sind K17–K32 |
 
 ### BLE-Geräte (ESP32)
 
@@ -265,7 +289,7 @@ Durchläufe, neueste oben; die Graustufen sind gerastert, Schwarz beginnt wenige
 Aufbau von `applications_user/sdr/`: `sdr_app.c` (Menü, Einstellungen, Start anderer Apps), `rf_spectrum.c` +
 `src_*.c` (Spektrum), `decoder_view.c` (Decoder-Bildschirm), `pocsag.c` (Decoder, ohne Furi-Abhängigkeiten) +
 `rx_pocsag.c` (CC1101), `mesh_proto.c` (Meshtastic-/MeshCore-Protokoll, ohne Furi) + `mesh_link.c` (TCP/UART) +
-`rx_mesh.c`, `dmr.c` (DMR-Kern, ohne Furi) + `rx_dmr.c` (CC1101 4-FSK) + `sdr_audio.c`
+`rx_mesh.c`, `dmr.c` (DMR-Kern, ohne Furi) + `dpmr.c` (dPMR-Kern) + `rx_dmr.c` (CC1101 4-FSK, Kanalliste) + `sdr_audio.c`
 (Audio-Thread, N8-Vocoder), `ble_proto.c` + `rx_ble.c` (BLE), `esb.c` + `rx_nrf24.c` (nRF24), `sdr_settings.c`, `spectrum_hd.c` (HD-Zeichnung Spektrum), `scanner.c` (Protokoll-Scanner: Funk, Decoder) +
 `scanner_hd.c` (Zeichnung). Host-Tests: `bash applications_user/sdr/tests/run.sh`; HD-Bilder am PC:
 `applications_user/sdr/tests/hd_preview/run.sh`. Gezeichnet wird über `components/gui/hd_canvas/hdc_app.h`
@@ -283,6 +307,7 @@ Den Speicherblock merkt sich die Firmware über eine Markierung im RTC-Speicher,
 - DMR: Lock auf einen echten Repeater/Hotspot (Symbolzuordnung des CC1101, Hub-Einstellung), Sprachqualität und
   ob der Vocoder in Echtzeit mitkommt (3 Rahmen je 60 ms).
 - Mithören FM/AM: Pegel, Squelch, Rauschen.
+- dPMR446 mit einem echten Funkgerät (Hub ±1050 Hz gegen die 1,59-kHz-Einstellung des CC1101).
 - BLE-Scan neben WLAN, nRF24-Lauschmodus mit einer Logitech-/Microsoft-Maus.
 
 - Protokoll-Scanner: Erkennung echter Fernbedienungen, Hopping-Takt, Unbekannt-Filter gegen Rauschen,

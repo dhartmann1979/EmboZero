@@ -1,12 +1,16 @@
-/* DMR receiver: CC1101 in 4-FSK (4800 baud, outer deviation ~1.98 kHz, 58 kHz filter, no sync word, infinite
+/* DMR and dPMR receiver: CC1101 in 4-FSK (4800 baud, outer deviation ~1.98 kHz, 58 kHz filter, no sync word, infinite
  * packet length). The RX FIFO is read every few milliseconds and the raw dibits go to dmr.c, which finds the
  * syncs, separates the time slots and hands the AMBE+2 frames to the N8 vocoder (sdr_audio.c).
  *
  * Left/Right: preset frequency, long Left/Right: channel step (12.5 / 6.25 / 25 kHz, settings).
+ * dPMR (dpmr.c): same FIFO path at 2400 baud. dPMR's outer deviation is +-1050 Hz, the CC1101's smallest 4-FSK
+ * setting is 1.59 kHz, so outer symbols sit close to the slicer threshold (to be checked on hardware).
+ *
  * Calls go to the screen and (optional) to apps_data/sdr/dmr.csv. */
 #include "rf_spectrum.h"
 #include "decoder_view.h"
 #include "dmr.h"
+#include "dpmr.h"
 
 #include <furi_hal_power.h>
 #include <furi_hal_spi.h>
@@ -30,16 +34,69 @@
 typedef struct {
     const char* name;
     uint32_t hz;
+    uint8_t proto;
 } DmrPreset;
 
-/* IARU region 1 70 cm DMR simplex channels and typical hotspot frequencies (Germany). */
+/* Channel list (OK menu > Kanal, Left/Right):
+ *   - IARU region 1 70 cm DMR simplex channels and typical hotspot frequencies (Germany)
+ *   - DMR446 (DMR Tier I licence-free): 16 channels of 12.5 kHz, 446.00625 ... 446.19375 MHz
+ *   - dPMR446: 32 channels of 6.25 kHz, 446.003125 ... 446.196875 MHz (ECC/DEC(15)05; the original 16 dPMR446
+ *     channels are K17 ... K32) */
 static const DmrPreset presets[] = {
-    {"Simplex S0", 433450000}, /* DMR calling channel */
-    {"Simplex", 433612500},
-    {"Hotspot", 433400000},
-    {"Hotspot", 433500000},
-    {"Hotspot", 438800000},
-    {"Hotspot", 439950000},
+    {"DMR S0 Simplex", 433450000, SdrProtoDmr},
+    {"DMR Simplex", 433612500, SdrProtoDmr},
+    {"DMR Hotspot", 433400000, SdrProtoDmr},
+    {"DMR Hotspot", 433500000, SdrProtoDmr},
+    {"DMR Hotspot", 438800000, SdrProtoDmr},
+    {"DMR Hotspot", 439950000, SdrProtoDmr},
+    {"DMR446 K1", 446006250, SdrProtoDmr},
+    {"DMR446 K2", 446018750, SdrProtoDmr},
+    {"DMR446 K3", 446031250, SdrProtoDmr},
+    {"DMR446 K4", 446043750, SdrProtoDmr},
+    {"DMR446 K5", 446056250, SdrProtoDmr},
+    {"DMR446 K6", 446068750, SdrProtoDmr},
+    {"DMR446 K7", 446081250, SdrProtoDmr},
+    {"DMR446 K8", 446093750, SdrProtoDmr},
+    {"DMR446 K9", 446106250, SdrProtoDmr},
+    {"DMR446 K10", 446118750, SdrProtoDmr},
+    {"DMR446 K11", 446131250, SdrProtoDmr},
+    {"DMR446 K12", 446143750, SdrProtoDmr},
+    {"DMR446 K13", 446156250, SdrProtoDmr},
+    {"DMR446 K14", 446168750, SdrProtoDmr},
+    {"DMR446 K15", 446181250, SdrProtoDmr},
+    {"DMR446 K16", 446193750, SdrProtoDmr},
+    {"dPMR446 K1", 446003125, SdrProtoDpmr},
+    {"dPMR446 K2", 446009375, SdrProtoDpmr},
+    {"dPMR446 K3", 446015625, SdrProtoDpmr},
+    {"dPMR446 K4", 446021875, SdrProtoDpmr},
+    {"dPMR446 K5", 446028125, SdrProtoDpmr},
+    {"dPMR446 K6", 446034375, SdrProtoDpmr},
+    {"dPMR446 K7", 446040625, SdrProtoDpmr},
+    {"dPMR446 K8", 446046875, SdrProtoDpmr},
+    {"dPMR446 K9", 446053125, SdrProtoDpmr},
+    {"dPMR446 K10", 446059375, SdrProtoDpmr},
+    {"dPMR446 K11", 446065625, SdrProtoDpmr},
+    {"dPMR446 K12", 446071875, SdrProtoDpmr},
+    {"dPMR446 K13", 446078125, SdrProtoDpmr},
+    {"dPMR446 K14", 446084375, SdrProtoDpmr},
+    {"dPMR446 K15", 446090625, SdrProtoDpmr},
+    {"dPMR446 K16", 446096875, SdrProtoDpmr},
+    {"dPMR446 K17", 446103125, SdrProtoDpmr},
+    {"dPMR446 K18", 446109375, SdrProtoDpmr},
+    {"dPMR446 K19", 446115625, SdrProtoDpmr},
+    {"dPMR446 K20", 446121875, SdrProtoDpmr},
+    {"dPMR446 K21", 446128125, SdrProtoDpmr},
+    {"dPMR446 K22", 446134375, SdrProtoDpmr},
+    {"dPMR446 K23", 446140625, SdrProtoDpmr},
+    {"dPMR446 K24", 446146875, SdrProtoDpmr},
+    {"dPMR446 K25", 446153125, SdrProtoDpmr},
+    {"dPMR446 K26", 446159375, SdrProtoDpmr},
+    {"dPMR446 K27", 446165625, SdrProtoDpmr},
+    {"dPMR446 K28", 446171875, SdrProtoDpmr},
+    {"dPMR446 K29", 446178125, SdrProtoDpmr},
+    {"dPMR446 K30", 446184375, SdrProtoDpmr},
+    {"dPMR446 K31", 446190625, SdrProtoDpmr},
+    {"dPMR446 K32", 446196875, SdrProtoDpmr},
 };
 #define PRESET_COUNT ((int)COUNT_OF(presets))
 
@@ -74,11 +131,41 @@ static const uint8_t dmr_regs[] = {
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, /* PA table (RX only) */
 };
 
+/* dPMR: 2400 baud (DRATE_E 6), smallest deviation (DEVIATN 0x00 = 1.59 kHz), otherwise as DMR. */
+static const uint8_t dpmr_regs[] = {
+    0x00, 0x2E, /* IOCFG2: high impedance */
+    0x02, 0x2E, /* IOCFG0: high impedance */
+    0x03, 0x47, /* FIFOTHR */
+    0x07, 0x00, /* PKTCTRL1: no status bytes, no address check */
+    0x08, 0x02, /* PKTCTRL0: FIFO, no CRC, infinite length */
+    0x0B, 0x06, /* FSCTRL1: IF 152 kHz */
+    0x10, 0xF6, /* MDMCFG4: 58 kHz filter, DRATE_E 6 */
+    0x11, 0x83, /* MDMCFG3: 2400 baud */
+    0x12, 0x40, /* MDMCFG2: DC filter, 4-FSK, no sync */
+    0x13, 0x02, /* MDMCFG1 */
+    0x15, 0x00, /* DEVIATN: 1.59 kHz (minimum) */
+    0x17, 0x0C, /* MCSM1: stay in RX */
+    0x18, 0x18, /* MCSM0: calibrate from IDLE */
+    0x19, 0x16, /* FOCCFG */
+    0x1A, 0x6C, /* BSCFG */
+    0x1B, 0x43, /* AGCCTRL2 */
+    0x1C, 0x40, /* AGCCTRL1 */
+    0x1D, 0x91, /* AGCCTRL0 */
+    0x21, 0x56, /* FREND1 */
+    0x22, 0x10, /* FREND0 */
+    0x2C, 0x81, /* TEST2 */
+    0x2D, 0x35, /* TEST1 */
+    0x00, 0x00, /* end of registers */
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, /* PA table (RX only) */
+};
+
 typedef struct {
     RfSpectrumApp* app;
     const SubGhzDevice* device;
     uint32_t hz;
     DmrDecoder dec;
+    DpmrDecoder dpmr;
+    uint8_t proto; /* SdrProto */
     uint32_t overflows;
     uint32_t call_start[2]; /* tick of the call start per slot */
     bool call_open[2];
@@ -100,6 +187,14 @@ const char* dmr_preset_name(uint32_t hz) {
         if(presets[i].hz == hz) return presets[i].name;
     }
     return "Frei";
+}
+
+const char* dmr_preset_label(uint8_t i) {
+    return presets[i % PRESET_COUNT].name;
+}
+
+uint8_t dmr_preset_proto(uint8_t i) {
+    return presets[i % PRESET_COUNT].proto;
 }
 
 static FuriHalSpiBusHandle* const cc_spi = &furi_hal_spi_bus_handle_subghz;
@@ -148,24 +243,25 @@ static int cc_read_fifo(uint8_t* buf, int max) {
 }
 
 static void show_tuning(DmrCtx* c) {
-    char title[24];
-    snprintf(
-        title,
-        sizeof(title),
-        "DMR %lu.%04lu",
-        (unsigned long)(c->hz / 1000000u),
-        (unsigned long)((c->hz % 1000000u) / 100u));
+    char title[24], mhz[16];
+    sdr_format_mhz(mhz, sizeof(mhz), c->hz);
+    snprintf(title, sizeof(title), "%s %s", c->proto == SdrProtoDpmr ? "dPMR" : "DMR", mhz);
     decoder_view_set_title(c->app->decoder_view, title);
 }
 
 static void tune(DmrCtx* c) {
     subghz_devices_idle(c->device);
     subghz_devices_reset(c->device);
-    subghz_devices_load_preset(c->device, FuriHalSubGhzPresetCustom, (uint8_t*)dmr_regs);
-    c->hz = subghz_devices_set_frequency(c->device, c->hz);
+    subghz_devices_load_preset(
+        c->device,
+        FuriHalSubGhzPresetCustom,
+        (uint8_t*)(c->proto == SdrProtoDpmr ? dpmr_regs : dmr_regs));
+    /* keep the nominal frequency (channel list, display); the synthesizer rounds to ~400 Hz steps */
+    subghz_devices_set_frequency(c->device, c->hz);
     subghz_devices_flush_rx(c->device);
     subghz_devices_set_rx(c->device);
     dmr_reset(&c->dec);
+    dpmr_reset(&c->dpmr);
     show_tuning(c);
 }
 
@@ -174,6 +270,7 @@ static void apply_settings(DmrCtx* c) {
     c->dec.cc_filter = s->dmr_cc > 15 ? DMR_CC_ANY : s->dmr_cc;
     c->dec.ts_filter = s->dmr_ts;
     c->dec.voice_enabled = s->dmr_voice && c->audio;
+    c->dpmr.voice_enabled = s->dmr_voice && c->audio;
     sdr_audio_set_volume(s->volume);
 }
 
@@ -301,6 +398,90 @@ static void on_voice(uint8_t ts, const uint8_t frame[DMR_AMBE_BYTES], void* cont
     sdr_audio_voice(frame);
 }
 
+/* ---------------------------------------------------------------- dPMR */
+
+static void format_dpmr(DmrCtx* c, const DpmrEvent* ev, bool live, char* meta, char* text) {
+    char cc[8] = "";
+    if(ev->cc >= 0) snprintf(cc, sizeof(cc), " CC%d", ev->cc);
+    char id[8];
+    if(ev->dst_valid) {
+        dpmr_id_string(ev->dst, id);
+        snprintf(meta, DEC_META_LEN, "%s dPMR%s an %s", c->clock[0], cc, id);
+    } else {
+        snprintf(meta, DEC_META_LEN, "%s dPMR%s Sprache", c->clock[0], cc);
+    }
+    char who[16];
+    if(ev->src_valid) {
+        dpmr_id_string(ev->src, id);
+        snprintf(who, sizeof(who), "ID %s", id);
+    } else {
+        snprintf(who, sizeof(who), "ID unbekannt");
+    }
+    const char* opts = ev->emergency ? " NOTRUF" : (ev->version == 3 ? " verschl." : "");
+    const uint32_t secs = (furi_get_tick() - c->call_start[0]) / 1000u;
+    if(live) {
+        snprintf(text, DEC_TEXT_LEN, "%s spricht ... %lus%s", who, (unsigned long)secs, opts);
+    } else {
+        snprintf(
+            text,
+            DEC_TEXT_LEN,
+            "%s, %lus, BER %u.%u%%%s",
+            who,
+            (unsigned long)secs,
+            ev->ber_permille / 10,
+            ev->ber_permille % 10,
+            opts);
+    }
+}
+
+static void on_dpmr_event(const DpmrEvent* ev, void* context) {
+    DmrCtx* c = context;
+    RfSpectrumApp* app = c->app;
+    char meta[DEC_META_LEN], text[DEC_TEXT_LEN];
+    switch(ev->type) {
+    case DpmrEventCallStart:
+        c->call_start[0] = furi_get_tick();
+        c->call_open[0] = true;
+        sdr_clock(c->clock[0], sizeof(c->clock[0]));
+        format_dpmr(c, ev, true, meta, text);
+        c->call_msg[0] = decoder_view_add(app->decoder_view, meta, text);
+        if(app->settings.beep && !app->settings.dmr_voice) sdr_audio_beep(1400, 60);
+        break;
+    case DpmrEventCallInfo:
+        if(!c->call_open[0]) break;
+        format_dpmr(c, ev, true, meta, text);
+        decoder_view_update(app->decoder_view, c->call_msg[0], meta, text);
+        break;
+    case DpmrEventCallEnd:
+        if(!c->call_open[0]) break;
+        c->call_open[0] = false;
+        format_dpmr(c, ev, false, meta, text);
+        decoder_view_update(app->decoder_view, c->call_msg[0], meta, text);
+        if(app->settings.log_to_sd) {
+            char line[96], dst[8] = "", src[8] = "";
+            if(ev->dst_valid) dpmr_id_string(ev->dst, dst);
+            if(ev->src_valid) dpmr_id_string(ev->src, src);
+            snprintf(
+                line,
+                sizeof(line),
+                "%lu;dpmr;%d;%s;%s;%lu;%u",
+                (unsigned long)c->hz,
+                ev->cc,
+                dst,
+                src,
+                (unsigned long)((furi_get_tick() - c->call_start[0]) / 1000u),
+                ev->ber_permille);
+            sdr_log(app, "dmr.csv", line);
+        }
+        break;
+    }
+}
+
+static void on_dpmr_voice(const uint8_t frame[DPMR_AMBE_BYTES], void* context) {
+    UNUSED(context);
+    sdr_audio_voice(frame);
+}
+
 static void handle_key(DmrCtx* c, int8_t key) {
     if(key == 1 || key == -1) {
         int idx = -1;
@@ -309,13 +490,15 @@ static void handle_key(DmrCtx* c, int8_t key) {
         }
         idx = idx < 0 ? 0 : (idx + PRESET_COUNT + key) % PRESET_COUNT;
         c->hz = presets[idx].hz;
+        c->proto = presets[idx].proto;
     } else {
         const uint8_t si = c->app->settings.dmr_step < 3 ? c->app->settings.dmr_step : 0;
-        const uint32_t step = steps_hz[si];
+        const uint32_t step = c->proto == SdrProtoDpmr ? 6250 : steps_hz[si];
         const uint32_t next = key > 0 ? c->hz + step : c->hz - step;
         if(subghz_devices_is_frequency_valid(c->device, next)) c->hz = next;
     }
     c->app->settings.dmr_hz = c->hz;
+    c->app->settings.dmr_proto = c->proto;
 }
 
 int32_t dmr_worker(void* context) {
@@ -327,12 +510,14 @@ int32_t dmr_worker(void* context) {
     }
     c->app = app;
     dmr_init(&c->dec, on_event, on_voice, c);
+    dpmr_init(&c->dpmr, on_dpmr_event, on_dpmr_voice, c);
     c->audio = true; /* sdr_app.c starts the audio thread with every decoder */
     apply_settings(c);
 
     subghz_devices_init();
     c->device = subghz_devices_get_by_name(SUBGHZ_DEVICE_CC1101_INT_NAME);
     c->hz = app->settings.dmr_hz;
+    c->proto = app->settings.dmr_proto < SdrProtoCount ? app->settings.dmr_proto : SdrProtoDmr;
     if(!c->device) {
         decoder_view_set_status(app->decoder_view, "CC1101 nicht verfuegbar");
         goto done;
@@ -356,19 +541,33 @@ int32_t dmr_worker(void* context) {
         if(app->settings_dirty) {
             app->settings_dirty = false;
             apply_settings(c);
-            if(app->settings.dmr_hz != c->hz) {
+            if(app->settings.dmr_hz != c->hz || app->settings.dmr_proto != c->proto) {
+                if(c->call_open[0] || c->call_open[1]) {
+                    dmr_signal_lost(&c->dec);
+                    dpmr_signal_lost(&c->dpmr);
+                }
                 c->hz = app->settings.dmr_hz;
+                c->proto = app->settings.dmr_proto < SdrProtoCount ? app->settings.dmr_proto : SdrProtoDmr;
                 tune(c);
             }
         }
 
         /* 1200 bytes/s: the 64-byte FIFO lasts ~50 ms, poll every 8 ms */
         const int n = cc_read_fifo(buf, sizeof(buf));
+        const bool dpmr = c->proto == SdrProtoDpmr;
         if(n < 0) {
             c->overflows++;
-            dmr_signal_lost(&c->dec);
+            if(dpmr) {
+                dpmr_signal_lost(&c->dpmr);
+            } else {
+                dmr_signal_lost(&c->dec);
+            }
         } else if(n > 0) {
-            dmr_feed_bytes(&c->dec, buf, (size_t)n);
+            if(dpmr) {
+                dpmr_feed_bytes(&c->dpmr, buf, (size_t)n);
+            } else {
+                dmr_feed_bytes(&c->dec, buf, (size_t)n);
+            }
         }
         if(n < 16) furi_delay_ms(8);
 
@@ -383,7 +582,12 @@ int32_t dmr_worker(void* context) {
         if(now - last_live >= 1000) {
             /* running time of open calls */
             last_live = now;
-            for(int si = 0; si < 2; si++) {
+            if(dpmr && c->call_open[0] && c->dpmr.active) {
+                char meta[DEC_META_LEN], text[DEC_TEXT_LEN];
+                format_dpmr(c, &c->dpmr.call, true, meta, text);
+                decoder_view_update(app->decoder_view, c->call_msg[0], meta, text);
+            }
+            for(int si = 0; si < 2 && !dpmr; si++) {
                 if(!c->call_open[si] || !c->dec.slot[si].active) continue;
                 DmrEvent ev = c->dec.slot[si].info;
                 ev.ts = c->dec.source_bs || c->dec.lock_ts ? (uint8_t)(si + 1) : 0;
@@ -397,7 +601,18 @@ int32_t dmr_worker(void* context) {
         if(now - last_info >= 500) {
             last_info = now;
             char info[24];
-            if(c->dec.slot[0].active || c->dec.slot[1].active) {
+            if(dpmr) {
+                if(c->dpmr.active) {
+                    snprintf(info, sizeof(info), "Ruf");
+                } else if(c->dpmr.locked) {
+                    snprintf(info, sizeof(info), "Sync");
+                } else if(c->overflows) {
+                    snprintf(info, sizeof(info), "Ueberlauf");
+                    c->overflows = 0;
+                } else {
+                    snprintf(info, sizeof(info), "%s", dmr_preset_name(c->hz));
+                }
+            } else if(c->dec.slot[0].active || c->dec.slot[1].active) {
                 snprintf(
                     info,
                     sizeof(info),
@@ -418,6 +633,7 @@ int32_t dmr_worker(void* context) {
     }
 
     dmr_signal_lost(&c->dec);
+    dpmr_signal_lost(&c->dpmr);
     subghz_devices_idle(c->device);
     subghz_devices_sleep(c->device);
     furi_hal_power_insomnia_exit();

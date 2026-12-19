@@ -87,6 +87,7 @@ typedef enum {
     SdrViewTextInput,
     SdrViewHelp,
     SdrViewScanner,
+    SdrViewChannels,
 } SdrViewId;
 
 /* Decoders of the SDR app (menu entries after the spectrum sources). */
@@ -116,6 +117,13 @@ typedef enum {
     ListenAm, /* OOK slicer: carrier on/off, AM-ish */
     ListenCount,
 } ListenMode;
+
+/* Digital voice mode of the DMR decoder screen. */
+typedef enum {
+    SdrProtoDmr,
+    SdrProtoDpmr,
+    SdrProtoCount,
+} SdrProto;
 
 /* Saved settings (apps_data/sdr/sdr.conf). */
 typedef struct {
@@ -152,6 +160,7 @@ typedef struct {
     bool dmr_voice; /* voice on the speaker */
     bool dmr_data; /* list CSBK / data bursts */
     uint8_t dmr_step; /* 0 = 12.5 kHz, 1 = 6.25 kHz, 2 = 25 kHz */
+    uint8_t dmr_proto; /* SdrProto */
 
     /* protocol scanner */
     uint8_t scan_hop; /* 0 = hop over all bands, k = band k - 1 fixed */
@@ -174,6 +183,7 @@ struct RfSpectrumApp {
     View* decoder_view;
     VariableItemList* settings_list;
     TextInput* text_input;
+    Submenu* channel_menu; /* DMR/dPMR channel list */
     Widget* help;
     char text_buf[SDR_HOST_LEN];
     uint8_t text_target; /* DecoderMeshtastic / DecoderMeshcore */
@@ -227,6 +237,8 @@ int32_t dmr_worker(void* context);
 int32_t ble_worker(void* context);
 int32_t nrf24_sniff_worker(void* context);
 const char* dmr_preset_name(uint32_t hz);
+const char* dmr_preset_label(uint8_t i);
+uint8_t dmr_preset_proto(uint8_t i);
 uint8_t dmr_preset_count(void);
 uint32_t dmr_preset_hz(uint8_t i);
 uint8_t pocsag_preset_count(void);
