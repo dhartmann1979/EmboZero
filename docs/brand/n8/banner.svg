@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 400" role="img" aria-label="Embo Zero – Die N8schicht">
+  <!-- Embo Zero Banner im N8schicht-Design (tools/brand/n8logos/embo_n8.py) -->
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#14204a"/><stop offset="0.55" stop-color="#0c1230"/><stop offset="1" stop-color="#251055"/></linearGradient>
+    <radialGradient id="glow" cx="0.3" cy="0.28" r="0.6"><stop offset="0" stop-color="#ffd60a" stop-opacity="0.16"/><stop offset="1" stop-color="#ffd60a" stop-opacity="0"/></radialGradient>
+    <linearGradient id="moon" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3b0"/><stop offset="0.5" stop-color="#ffd60a"/><stop offset="1" stop-color="#ff9f0a"/></linearGradient>
+    <linearGradient id="wave" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5ac8fa"/><stop offset="1" stop-color="#0a84ff"/></linearGradient>
+    <linearGradient id="txt" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#c9dcff"/></linearGradient>
+    <linearGradient id="pill" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ff9f0a"/><stop offset="1" stop-color="#bf5af2"/></linearGradient>
+    <mask id="crescent"><rect x="-2000" y="-2000" width="5000" height="5000" fill="#fff"/><circle cx="186" cy="118" r="70" fill="#000"/></mask>
+    <clipPath id="badge"><rect width="1280" height="400" rx="40"/></clipPath>
+  </defs>
+  <rect width="1280" height="400" rx="40" fill="url(#sky)"/>
+  <g clip-path="url(#badge)"><circle cx="220" cy="150" r="380" fill="url(#glow)"/><g fill="#fff"><circle cx="520" cy="50" r="3" opacity="0.9"/><circle cx="760" cy="34" r="2.2" opacity="0.7"/><circle cx="1030" cy="64" r="2.6" opacity="0.8"/><circle cx="1210" cy="140" r="2" opacity="0.6"/><circle cx="660" cy="360" r="1.8" opacity="0.5"/><circle cx="880" cy="110" r="1.6" opacity="0.6"/><circle cx="300" cy="40" r="2" opacity="0.7"/><circle cx="90" cy="330" r="2" opacity="0.5"/><circle cx="1180" cy="330" r="1.8" opacity="0.5"/><circle cx="450" cy="120" r="1.4" opacity="0.5"/>
+    <path d="M980 30 l4 11 11 4 -11 4 -4 11 -4 -11 -11 -4 11 -4z" opacity="0.95"/></g>
+    <path d="M0 360 Q640 310 1280 360 L1280 400 L0 400z" fill="#070a1c" opacity="0.6"/></g>
+  <g transform="translate(40 20) scale(0.7)"><circle cx="142" cy="146" r="78" fill="url(#moon)" mask="url(#crescent)"/></g>
+  <g transform="translate(330 236) scale(2.2)"><rect x="-70" y="-40" width="140" height="80" rx="40" fill="#1f2a5a" stroke="#c9dcff" stroke-width="5"/>
+      <rect x="-56" y="-27" width="74" height="54" rx="8" fill="#0a84ff"/>
+      <rect x="-56" y="-27" width="74" height="54" rx="8" fill="url(#pill)" opacity="0.35"/>
+      <g transform="translate(-19 3) scale(0.36)"><g>
+      <path d="M-58 -22 L-50 -66 L-14 -44 Z" fill="#5d6680" stroke="#c9dcff" stroke-width="4" stroke-linejoin="round"/>
+      <path d="M58 -22 L50 -66 L14 -44 Z" fill="#5d6680" stroke="#c9dcff" stroke-width="4" stroke-linejoin="round"/>
+      <path d="M-48 -30 L-46 -56 L-24 -42 Z" fill="#232a48"/><path d="M48 -30 L46 -56 L24 -42 Z" fill="#232a48"/>
+      <ellipse cx="0" cy="2" rx="62" ry="52" fill="#9aa4bd" stroke="#c9dcff" stroke-width="4"/>
+      <path d="M-50 -14 Q-28 -34 -6 -20 L6 -20 Q28 -34 50 -14 Q30 -26 6 -12 L-6 -12 Q-30 -26 -50 -14Z" fill="#eef2fb"/>
+      <path d="M-58 4 Q-34 -24 -6 -6 L6 -6 Q34 -24 58 4 Q40 26 10 12 L-10 12 Q-40 26 -58 4Z" fill="#1b2140"/>
+      <path d="M0 -50 L-7 -14 L7 -14 Z" fill="#4a5374"/>
+      <circle cx="-26" cy="0" r="11" fill="#ffd60a"/><circle cx="26" cy="0" r="11" fill="#ffd60a"/>
+      <circle cx="-25" cy="1" r="5.5" fill="#0c1230"/><circle cx="27" cy="1" r="5.5" fill="#0c1230"/>
+      <circle cx="-28" cy="-3" r="2.4" fill="#fff"/><circle cx="24" cy="-3" r="2.4" fill="#fff"/>
+      <ellipse cx="0" cy="30" rx="30" ry="21" fill="#eef2fb"/>
+      <ellipse cx="0" cy="20" rx="9" ry="6" fill="#0c1230"/>
+      <path d="M-11 34 Q0 42 11 34" fill="none" stroke="#0c1230" stroke-width="3.5" stroke-linecap="round"/>
+    </g></g>
+      <circle cx="42" cy="0" r="21" fill="#0c1230" stroke="#9fb7e8" stroke-width="4"/>
+      <circle cx="42" cy="0" r="13" fill="none" stroke="#9fb7e8" stroke-width="2" stroke-dasharray="3 4" opacity="0.7"/>
+      <circle cx="42" cy="0" r="6.5" fill="#ff9f0a"/></g>
+  <g transform="translate(500 84) scale(0.5)"><g fill="none" stroke="url(#wave)" stroke-width="11" stroke-linecap="round"><path d="M-30 -30 A42 42 0 0 0 -30 30"/><path d="M30 -30 A42 42 0 0 1 30 30"/>
+      <path d="M-52 -52 A74 74 0 0 0 -52 52" opacity="0.65"/><path d="M52 -52 A74 74 0 0 1 52 52" opacity="0.65"/></g>
+    <circle r="12" fill="#5ac8fa"/><path d="M0 10 L-18 70 M0 10 L18 70 M-11 44 L11 44" stroke="#9fb7e8" stroke-width="7" stroke-linecap="round" fill="none"/></g>
+  <line x1="600" y1="80" x2="600" y2="320" stroke="#c9dcff" stroke-opacity="0.25" stroke-width="3"/>
+  <text x="640" y="118" font-family="'SF Pro Display','Inter','Segoe UI','Helvetica Neue',Arial,sans-serif" font-weight="800" font-size="26" letter-spacing="6" fill="#ffd60a">DIE N8SCHICHT · T-EMBED CC1101</text>
+  <text x="636" y="214" font-family="'SF Pro Display','Inter','Segoe UI','Helvetica Neue',Arial,sans-serif" font-weight="900" font-size="104" letter-spacing="-2" fill="url(#txt)">Embo Zero</text>
+  <text x="640" y="266" font-family="'SF Pro Display','Inter','Segoe UI','Helvetica Neue',Arial,sans-serif" font-weight="600" font-size="34" fill="#c9dcff" opacity="0.9">Firmware · HD-Oberfläche · ESP32-S3</text>
+  <rect x="640" y="294" width="250" height="48" rx="24" fill="url(#pill)"/>
+  <text x="765" y="327" text-anchor="middle" font-family="'SF Pro Display','Inter','Segoe UI','Helvetica Neue',Arial,sans-serif" font-weight="800" font-size="25" letter-spacing="5" fill="#fff">EMBO ZERO</text>
+  <text x="910" y="327" font-family="'JetBrains Mono',monospace" font-weight="600" font-size="19" letter-spacing="1" fill="#9fb7e8">SUB-GHZ · NFC · IR · WLAN</text>
+</svg>

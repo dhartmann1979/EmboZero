@@ -4,6 +4,9 @@
 #include <furi.h>
 #include <assets_icons.h>
 #include <strint.h>
+#include <nui_screen.h>
+#include <nui_list.h>
+#include <nui_app.h>
 
 struct NumberInput {
     View* view;
@@ -237,8 +240,60 @@ static void number_input_handle_ok(NumberInputModel* model) {
     }
 }
 
+/* Native HD keypad (N8schicht look): header, glass input field with the number
+ * in the big font, range hint and two rows of glass keys. */
+static bool number_input_draw_hd(NumberInputModel* model) {
+    NuiTheme t;
+    NuiSurface* s = nui_screen_begin(&t);
+    if(!s) return false;
+    nui_draw_background(s, &t);
+    const bool has_header = !furi_string_empty(model->header);
+    if(has_header) nui_draw_header(s, &t, furi_string_get_cstr(model->header), NULL);
+    const int fy = has_header ? 24 : 6, fh = 52;
+    nui_glass(s, &t, 8, fy, s->w - 16, fh, 12);
+    const char* num = furi_string_get_cstr(model->text_buffer);
+    const int nw = nui_text_width(&nui_font_big, num);
+    const int nx = s->w - 22 - nw;
+    nui_text(s, &nui_font_big, nx < 16 ? 16 : nx, fy + 2, num, t.text, s->w - 40);
+    nui_fill_rect(s, s->w - 19, fy + 12, 2, fh - 24, t.accent2); /* cursor */
+    char range[32];
+    snprintf(range, sizeof(range), "%ld .. %ld", (long)model->min_value, (long)model->max_value);
+    nui_text(s, &nui_font_small, 18, fy + 4, range, t.text_dim, 0);
+    const bool bad = is_number_too_small(model) || is_number_too_large(model);
+    /* keys: two rows, laid out across the full width */
+    const int ky = fy + fh + 6, kh = (s->h - ky - 6) / 2 - 3;
+    for(size_t row = 0; row < keyboard_row_count; row++) {
+        const size_t n = number_input_get_row_size(row);
+        const NumberInputKey* keys = number_input_get_row(row);
+        const int kw = (s->w - 16 - 4 * 6) / 7;
+        for(size_t col = 0; col < n; col++) {
+            const char c = keys[col].text;
+            if(c == sign_symbol && !number_input_use_sign(model)) continue;
+            const bool wide = c == enter_symbol || c == backspace_symbol;
+            const int x = 8 + (int)col * (kw + 4);
+            const int w = wide ? s->w - 8 - x : kw;
+            const int y = ky + (int)row * (kh + 6);
+            const bool sel = model->selected_row == row && model->selected_column == col;
+            if(sel)
+                nui_fill_round_rect_hgrad(s, x, y, w, kh, 9, t.accent, t.accent2);
+            else
+                nui_glass(s, &t, x, y, w, kh, 9);
+            const char* label = c == enter_symbol ? "OK" : (c == backspace_symbol ? "Del" : NULL);
+            char one[2] = {c == sign_symbol ? '-' : c, 0};
+            if(c == sign_symbol) label = "+/-";
+            if(!label) label = one;
+            const uint16_t fg = sel ? t.on_accent : (c == enter_symbol && bad ? t.text_dim : t.text);
+            const int lw = nui_text_width(&nui_font_title, label);
+            nui_text(s, &nui_font_title, x + (w - lw) / 2, y + (kh - nui_font_title.line_height) / 2, label, fg, 0);
+        }
+    }
+    nui_screen_end();
+    return true;
+}
+
 static void number_input_view_draw_callback(Canvas* canvas, void* _model) {
     NumberInputModel* model = _model;
+    if(number_input_draw_hd(model)) return;
 
     number_input_draw_input(canvas, model);
 

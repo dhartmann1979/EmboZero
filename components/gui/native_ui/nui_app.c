@@ -54,10 +54,7 @@ void nui_card_row(
     const char* title,
     const char* sub,
     bool selected) {
-    if(selected) {
-        nui_fill_round_rect(s, x, y, w, h, 9, t->accent);
-        nui_fill_round_rect(s, x + 2, y + 2, w - 4, h - 4, 7, nui_mix(t->bg, t->accent, 60));
-    }
+    if(selected) nui_select(s, t, x, y, w, h, 10);
     int tx = x + 10;
     if(badge) {
         const int bs = h - 10;
@@ -88,8 +85,8 @@ int nui_footer(
     const char* center,
     const char* right) {
     const int y = s->h - NUI_FOOTER_H;
-    nui_fill_rect(s, 0, y, s->w, NUI_FOOTER_H, nui_mix(t->bg, t->panel, 160));
-    nui_fill_rect(s, 0, y, s->w, 1, nui_mix(t->bg, t->text_dim, 50));
+    nui_blend_round_rect(s, 0, y, s->w, NUI_FOOTER_H, 0, t->glass, (uint8_t)(t->glass_a + 8));
+    nui_fill_round_rect_hgrad(s, 0, y, s->w, 1, 0, nui_mix(t->bg, t->accent, 120), nui_mix(t->bg2, t->glass, 30));
     int lx = 4, rx = s->w - 4;
     if(left && *left) lx += nui_pill(s, t, 4, y + 3, left, -1, false) + 6;
     if(right && *right) rx -= nui_pill(s, t, s->w - 4, y + 3, right, 1, false) + 6;
@@ -118,13 +115,13 @@ void nui_scrollbar(
     int th = (int)((long)h * (long)visible / (long)count);
     if(th < 10) th = 10;
     const int ty = y + (int)((long)(h - th) * (long)first / (long)(count - visible));
-    nui_fill_round_rect(s, x, ty, 4, th, 2, t->accent);
+    nui_fill_round_rect(s, x, ty, 4, th, 2, t->accent2);
 }
 
 void nui_meter(NuiSurface* s, const NuiTheme* t, int x, int y, int w, int h, uint8_t level, uint16_t c) {
     nui_fill_round_rect(s, x, y, w, h, h / 2, nui_mix(t->bg, t->panel, 200));
     const int fw = (int)((long)w * level / 255);
-    if(fw >= h) nui_fill_round_rect(s, x, y, fw, h, h / 2, c);
+    if(fw >= h) nui_fill_round_rect_hgrad(s, x, y, fw, h, h / 2, c, nui_mix(c, nui_rgb(255, 255, 255), 80));
     else if(fw > 0) nui_fill_rect(s, x + 1, y + 1, fw, h - 2, c);
 }
 

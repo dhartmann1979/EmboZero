@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Embo Zero Studio">
+  <!-- N8schicht logo set: embostudio, mini badge (tools/brand/n8logos/embo_n8.py) -->
+  <defs><linearGradient id="sky" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#14204a"/><stop offset="0.55" stop-color="#0c1230"/><stop offset="1" stop-color="#251055"/></linearGradient>
+    <linearGradient id="pill" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0a84ff"/><stop offset="1" stop-color="#ff9f0a"/></linearGradient>
+    <linearGradient id="moon" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3b0"/><stop offset="1" stop-color="#ff9f0a"/></linearGradient>
+    <clipPath id="b"><rect width="128" height="128" rx="30"/></clipPath></defs>
+  <rect width="128" height="128" rx="30" fill="url(#sky)"/>
+  <g clip-path="url(#b)"><rect y="114" width="128" height="14" fill="url(#pill)"/></g>
+  <path d="M24 14 a14 14 0 1 0 12 22 a11 11 0 1 1 -12 -22z" fill="url(#moon)"/>
+  <g transform="translate(68 62) scale(0.62)"><rect x="-66" y="-62" width="118" height="82" rx="10" fill="#1f2a5a" stroke="#c9dcff" stroke-width="5"/>
+      <rect x="-56" y="-52" width="98" height="62" rx="5" fill="#0a84ff"/>
+      <path d="M-48 -14 L-34 -14 L-28 -34 L-18 4 L-10 -26 L-2 -8 L8 -20 L16 -14 L34 -14" fill="none" stroke="#ffd60a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M-14 20 L-20 36 L20 36 L14 20" fill="#9fb7e8"/>
+      <g transform="translate(34 42) scale(0.42)"><rect x="-70" y="-40" width="140" height="80" rx="40" fill="#1f2a5a" stroke="#c9dcff" stroke-width="9"/>
+        <rect x="-56" y="-27" width="74" height="54" rx="8" fill="#ff9f0a"/><circle cx="42" cy="0" r="18" fill="#0c1230" stroke="#9fb7e8" stroke-width="6"/></g></g>
+</svg>

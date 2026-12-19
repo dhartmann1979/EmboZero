@@ -29,13 +29,25 @@
  * layout (changing it would reset every user's settings). */
 #define UI_SCALE_SETTINGS_PATH    INT_PATH(".display_scale.settings")
 #define UI_SCALE_SETTINGS_MAGIC   0x53
-#define UI_SCALE_SETTINGS_VERSION 0x03
-/* v2 had no HD mode; Smooth was its default and becomes HD on update. */
+#define UI_SCALE_SETTINGS_VERSION 0x04
+/* v3 = {scale, native}; v2 had no HD mode (Smooth was its default and becomes HD on update). */
+#define UI_SCALE_SETTINGS_VERSION_V3 0x03
 #define UI_SCALE_SETTINGS_VERSION_V2 0x02
+
+/* Colour profile "N8 Night" (Die N8schicht design, default since 2.6). */
+#define UI_PROFILE_N8_NIGHT_FIELD (UI_COLOR_PROFILE_BASE + 2)
+#define UI_PROFILE_N8_NIGHT_INK   (UI_COLOR_PROFILE_BASE + 3)
 
 typedef struct {
     uint8_t scale_mode; /* FuriHalDisplayScaleMode */
     uint8_t native_menus; /* 1 = 16-bit native menus (nui), 0 = classic mono */
+} UiScaleSettingsV3;
+
+typedef struct {
+    uint8_t scale_mode; /* FuriHalDisplayScaleMode */
+    uint8_t native_menus; /* 1 = 16-bit native menus (nui), 0 = classic mono */
+    uint8_t n8_look; /* 1 = the one-time switch to the N8 Night profile has been done */
+    uint8_t reserved;
 } UiScaleSettings;
 
 typedef enum {
@@ -859,7 +871,8 @@ static void notification_ui_spectrum_tick(void* context) {
 }
 
 static void notification_save_ui_scale(NotificationApp* app) {
-    UiScaleSettings st = {.scale_mode = app->ui_scale_mode, .native_menus = app->ui_native_menus};
+    UiScaleSettings st = {
+        .scale_mode = app->ui_scale_mode, .native_menus = app->ui_native_menus, .n8_look = 1};
     saved_struct_save(
         UI_SCALE_SETTINGS_PATH,
         &st,
@@ -869,30 +882,60 @@ static void notification_save_ui_scale(NotificationApp* app) {
 }
 
 static void notification_load_ui_scale(NotificationApp* app) {
-    UiScaleSettings st = {.scale_mode = FuriHalDisplayScaleHd, .native_menus = 1};
+    UiScaleSettings st = {.scale_mode = FuriHalDisplayScaleHd, .native_menus = 1, .n8_look = 0};
     if(!saved_struct_load(
            UI_SCALE_SETTINGS_PATH,
            &st,
            sizeof(st),
            UI_SCALE_SETTINGS_MAGIC,
            UI_SCALE_SETTINGS_VERSION)) {
+        UiScaleSettingsV3 old = {.scale_mode = FuriHalDisplayScaleHd, .native_menus = 1};
         if(saved_struct_load(
                UI_SCALE_SETTINGS_PATH,
-               &st,
-               sizeof(st),
+               &old,
+               sizeof(old),
                UI_SCALE_SETTINGS_MAGIC,
-               UI_SCALE_SETTINGS_VERSION_V2)) {
-            if(st.scale_mode == FuriHalDisplayScaleSmooth) st.scale_mode = FuriHalDisplayScaleHd;
+               UI_SCALE_SETTINGS_VERSION_V3)) {
+        } else if(saved_struct_load(
+                      UI_SCALE_SETTINGS_PATH,
+                      &old,
+                      sizeof(old),
+                      UI_SCALE_SETTINGS_MAGIC,
+                      UI_SCALE_SETTINGS_VERSION_V2)) {
+            if(old.scale_mode == FuriHalDisplayScaleSmooth) old.scale_mode = FuriHalDisplayScaleHd;
         } else {
-            st.scale_mode = FuriHalDisplayScaleHd;
-            st.native_menus = 1;
+            old.scale_mode = FuriHalDisplayScaleHd;
+            old.native_menus = 1;
         }
+        st.scale_mode = old.scale_mode;
+        st.native_menus = old.native_menus;
+        st.n8_look = 0;
     }
+    app->ui_n8_pending = st.n8_look ? 0 : 1;
     if(st.scale_mode >= FuriHalDisplayScaleCount) st.scale_mode = FuriHalDisplayScaleHd;
     app->ui_scale_mode = st.scale_mode;
     app->ui_native_menus = st.native_menus ? 1 : 0;
     furi_hal_display_set_scale_mode((FuriHalDisplayScaleMode)st.scale_mode);
     nui_screen_set_enabled(app->ui_native_menus);
+}
+
+/* One-time switch to the N8schicht look, run once the real settings are
+ * loaded: devices still on the stock orange ("Classic") or the old amber
+ * "T-Embed" profile get N8 Night. Any other profile or custom colour stays. */
+static void notification_n8_migrate(NotificationApp* app) {
+    if(!app->ui_n8_pending) return;
+    app->ui_n8_pending = 0;
+    NotificationSettings* s = &app->settings;
+    const bool classic = s->ui_color_index == 1 && s->ui_fg_color_index == 0;
+    const bool tembed = s->ui_color_index == UI_COLOR_PROFILE_BASE &&
+                        s->ui_fg_color_index == UI_COLOR_PROFILE_BASE + 1;
+    if(classic || tembed) {
+        s->ui_color_index = UI_PROFILE_N8_NIGHT_FIELD;
+        s->ui_fg_color_index = UI_PROFILE_N8_NIGHT_INK;
+        notification_apply_ui_color(app);
+        notification_save_settings(app);
+    }
+    notification_save_ui_scale(app);
 }
 
 void notification_set_ui_scale_mode(NotificationApp* app, uint8_t mode) {
@@ -1081,16 +1124,17 @@ static NotificationApp* notification_app_alloc(void) {
     app->settings.led_off_delay_ms = 0; /* Always on by default; user can pick a timeout */
     app->settings.led_effect = (uint8_t)LedEffectSolid; /* Default: static color */
     app->settings.led_speed_tick_ms = 33; /* Default ~30fps */
-    app->settings.ui_color_index = 1; /* Default: Orange (preserves stock Flipper UI) */
-    app->settings.ui_fg_color_index = 0; /* Default: Black (preserves stock contrast) */
+    app->settings.ui_color_index = UI_PROFILE_N8_NIGHT_FIELD; /* Default: N8 Night (N8schicht look) */
+    app->settings.ui_fg_color_index = UI_PROFILE_N8_NIGHT_INK;
     app->settings.ui_custom_color = UI_CUSTOM_DEFAULT_RGB; /* picker start color */
     app->settings.ui_custom_color_set = false; /* no custom color defined yet */
     app->current_night_shift = 1.0f;
 
     /* Try to load persisted settings (NVS-backed via saved_struct).
      * Fails silently on first boot or version mismatch — defaults stay in place. */
-    notification_load_settings(app);
+    const bool settings_loaded = notification_load_settings(app);
     notification_load_ui_scale(app);
+    if(settings_loaded) notification_n8_migrate(app);
 
     /* Push the loaded LED color to the WS2812 ring. */
     notification_apply_led_color(app);
@@ -1136,6 +1180,7 @@ int32_t notification_srv(void* p) {
 
     notification_load_ui_scale(app);
     if(notification_load_settings(app)) {
+        notification_n8_migrate(app);
         notification_apply_led_color(app);
         notification_apply_ui_color(app);
         notification_message(app, &sequence_display_backlight_on);

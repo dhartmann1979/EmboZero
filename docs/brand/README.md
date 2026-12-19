@@ -1,5 +1,25 @@
 # Marke: Embo Zero mit Embo
 
+## Seit 2.6: N8schicht-Design (`n8/`)
+
+Embo Zero gehört zur N8schicht-Familie und nutzt deren Logo-Set: Nachthimmel-Plakette, Mondsichel, „N8“ und
+Produkt-Pille, gebaut mit demselben Generator wie alle N8-Systeme (`tools/brand/n8logos/n8make.py`, `n8brand.py`)
+und eigenen Symbolen (T-Embed mit Embo, Studio-Monitor, Embo als Vektor).
+
+| Datei | Inhalt |
+|---|---|
+| `n8/banner.svg/.png`, `banner-640.png` | Banner 1280×400 (README, Releases, Portal) |
+| `n8/embozero.*`, `embozero-logo.*`, `-mini.*`, `-symbol.svg` | Firmware: App-Symbol 512, breites Logo 1200×360, Mini-Plakette, Symbol |
+| `n8/embostudio.*` | Embo Zero Studio (auch Quelle der App-Symbole, `studio/tool/icons.sh`) |
+| `n8/embo.*` | Maskottchen Embo als Vektor |
+| `n8/web/`, `n8/web-studio/` | Favicon (16/32/48), Apple-Touch-Icon, 192/512, `site.webmanifest` |
+| `n8/iconset/` | 15 Funktions-Symbole (Sub-GHz, NFC, RFID …) in 32/64/128/256 px + SVG, `uebersicht.png` |
+
+Neu erzeugen: `python3 tools/brand/n8logos/embo_n8.py`, danach `cp docs/brand/n8/embostudio.svg studio/assets/brand/studio-icon.svg`,
+`cp docs/brand/n8/embostudio-mini.svg studio/assets/brand/studio-icon-small.svg` und `cd studio && tool/icons.sh`.
+
+## Bis 2.5: Embo-Logo (Archiv)
+
 Eigenes Design für Embo Zero, kein offizielles Flipper-Logo. Maskottchen ist **Embo**, der Waschbär
 (statt des Flipper-Delfins, siehe [EMBO.md](../EMBO.md)).
 

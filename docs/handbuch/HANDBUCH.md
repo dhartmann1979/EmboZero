@@ -1,0 +1,217 @@
+<!-- n8logo -->
+<p align="center"><img src="../brand/n8/embozero-logo.png" alt="Embo Zero" width="340"></p>
+<!-- /n8logo -->
+
+# Embo Zero · Das Handbuch
+
+![Embo Zero im N8schicht-Design](../brand/n8/banner.png)
+
+> **Ausgabe 2.6 · Dezember 2026.** Embo Zero ist die Firmware für den LilyGo T-Embed CC1101: Sub-GHz, NFC, RFID,
+> Infrarot, Bluetooth, WLAN und GPIO in einer HD-Oberfläche mit 320×170 Pixeln, mit Embo dem Waschbären und
+> seit 2.6 im Design der N8schicht-Familie. Dieses Handbuch zeigt jeden Bildschirm und erklärt, was du dort tust.
+> Für den schnellen Einstieg reicht die [Anleitung](ANLEITUNG.md). Die Begleit-App hat ein eigenes
+> [Handbuch](../../studio/docs/HANDBUCH.md).
+
+**Inhalt:** [Bedienung](#1-bedienung-drehrad-und-tasten) · [Startbildschirm](#2-der-startbildschirm-mit-embo) ·
+[Statusleiste](#3-die-statusleiste) · [Hauptmenü](#4-das-hauptmenü) · [Listen und Einstellungen](#5-listen-und-einstellungen) ·
+[Dialoge](#6-dialoge) · [Dateien](#7-dateien-auswählen) · [Eingaben](#8-eingaben-text-zahlen-datum) ·
+[Apps](#9-apps-am-beispiel-sub-ghz) · [Farbprofile](#10-farbprofile-und-darstellung) · [Symbole](#11-die-symbole) ·
+[Fehlerhilfe](#12-fehlerhilfe) · [Herkunft](#herkunft-und-lizenz)
+
+---
+
+## 1. Bedienung: Drehrad und Tasten
+
+Der T-Embed hat ein **Drehrad mit Druckfunktion** und eine **Seitentaste**. Damit erreichst du alle fünf
+Richtungen des Flipper-Bedienkonzepts:
+
+| Am Gerät | Taste | Wirkung |
+|---|---|---|
+| Drehrad drehen | ▲ / ▼ | in Listen hoch und runter |
+| Drehrad **gedrückt halten und drehen** | ◀ / ▶ | Werte ‹ › ändern, Reiter wechseln, Embo öffnen |
+| Drehrad kurz drücken | **OK** | öffnen, auswählen, bestätigen |
+| Drehrad lang drücken | **Zurück** | eine Ebene zurück |
+| Seitentaste | **Zurück** | eine Ebene zurück, Dialog abbrechen |
+
+Der LED-Ring um das Drehrad zeigt Zustände: cyan beim Suchen nach Updates, grün bei Erfolg, rot bei Fehlern.
+
+## 2. Der Startbildschirm mit Embo
+
+<img src="../brand/embo/t-embed-embo-hallo.png" alt="Embo auf dem T-Embed" width="46%" align="right">
+
+Nach dem Start begrüßt dich **Embo**, der Waschbär. Er hat Animationen für Tageszeit, Jahreszeit und Feiertage
+und reagiert darauf, was du mit dem Gerät machst: Er liest NFC-Karten, lötet, hört Musik oder schläft nachts.
+
+- **Drehrad drücken** öffnet das Hauptmenü.
+- **▶** (Drehrad gedrückt halten und im Uhrzeigersinn drehen) öffnet Embos Pflege-Bildschirm (Futter, Laune, Energie). Embo stirbt nicht, er
+  wird höchstens müde oder beleidigt.
+- Die Animationen liegen auf der SD-Karte unter `/ext/embo`. Ohne Karte zeigt Embo eine eingebaute Auswahl.
+
+<br clear="right">
+
+## 3. Die Statusleiste
+
+![Statusleiste](bilder/08_statusleiste.png)
+
+Oben steht immer die **HD-Statusleiste** im Stil der N8schicht-Kopfzeile: links die Mondsichel und der Name der
+geöffneten App, rechts die Zustände. Die feine Linie unten trägt die **Akzentfarbe der App** und läuft nach rechts
+ins Violett aus.
+
+| Symbol | Bedeutung |
+|---|---|
+| Schloss | Gerät gesperrt |
+| Doppelpfeil | Verbindung zu Embo Zero Studio (USB, WLAN oder Bluetooth) |
+| Bluetooth | blau = verbunden, weiß = an |
+| WLAN-Bögen | mit einem WLAN verbunden |
+| SD-Karte | eingesteckt; rot durchgestrichen = Karte nicht lesbar |
+| Uhrzeit, Akku | Ladestand in Prozent, Blitz = lädt, rot unter 15 % |
+
+Abschalten: *Settings → Sound & Display → Status Bar*.
+
+## 4. Das Hauptmenü
+
+![Hauptmenü als Liste](bilder/01_hauptmenue_liste.png)
+
+Das Hauptmenü gibt es in zwei Formen (*Settings → Interface → Menu style*):
+
+- **List** (Standard): große Zeilen mit Farb-Symbol. Die gewählte Zeile hat einen leuchtenden Rand in der
+  Akzentfarbe und links einen kleinen Verlaufsbalken. Oben rechts steht, wo du bist (*1/11*).
+- **Tiles**: Kacheln aus Glas, jede in der Farbe ihrer App. Die Punkte unten zeigen, welche Seite du siehst.
+
+![Hauptmenü als Kacheln](bilder/02_hauptmenue_kacheln.png)
+
+Die Einträge im Überblick:
+
+| Eintrag | Wofür |
+|---|---|
+| **Sub-GHz** | Funk 300–928 MHz lesen, speichern, senden (Garagentore, Wetterstationen, Funksteckdosen) |
+| **125 kHz RFID** | EM4100, HID Prox und andere Zugangskarten |
+| **NFC** | 13,56-MHz-Karten: lesen, emulieren, NFC Magic |
+| **Infrared** | Fernbedienungen lernen, Universal-Fernbedienungen |
+| **GPIO** | Pins schalten, UART-Brücke, Erweiterungsmodule |
+| **iButton** | Dallas-Schlüssel |
+| **Bad USB** | Tastatur-Skripte über USB |
+| **U2F** | Sicherheitsschlüssel für Anmeldungen |
+| **Apps** | alle Apps der SD-Karte, nach Bereichen sortiert |
+| **Archive** | gespeicherte Signale, Karten und Fernbedienungen |
+| **Settings** | alle Einstellungen |
+
+## 5. Listen und Einstellungen
+
+![Einstellungen mit Werten](bilder/03_einstellungen_farbprofil.png)
+
+Listen mit Werten erkennst du an den Pfeilen **‹ Wert ›** in der gewählten Zeile: Drehen wählt die Zeile,
+**gedrückt halten und drehen ändert den Wert**, kurz drücken öffnet den Eintrag, falls er ein Untermenü hat. Die Überschrift steht klein über der Liste, mit einem
+Verlaufsbalken in der Akzentfarbe.
+
+Wichtige Einstellungen für die Darstellung findest du unter *Settings → Sound & Display*:
+
+- **Color Profile:** das Farbprofil (siehe [Kapitel 10](#10-farbprofile-und-darstellung)).
+- **Screen Scaling:** *HD* (Standard, alles nativ), *Smooth*, *Sharp 2x* oder *Classic* (Original-Look 128×64).
+- **Menu Look:** native HD-Menüs an oder aus.
+- **Status Bar:** die Statusleiste oben.
+
+## 6. Dialoge
+
+![Dialog](bilder/04_dialog.png)
+
+Dialoge fragen nach, bevor etwas passiert. Die Knöpfe stehen unten als **Pillen**: links (◂) die Zurück-Seite,
+rechts (▸) die Aktion, in der Mitte (●) die OK-Aktion. Die **farbige Verlaufs-Pille** ist die vorgeschlagene
+Wahl, die gläserne die Alternative. ◀ und ▶ (Drehrad gedrückt halten und drehen) lösen die Knöpfe links und rechts
+aus, kurz drücken die Mitte, die Seitentaste bricht ab.
+
+## 7. Dateien auswählen
+
+![Dateibrowser](bilder/05_dateibrowser.png)
+
+Wenn eine App eine Datei braucht (Signal senden, Karte emulieren …), öffnet sich der Dateibrowser:
+
+- **Ordner** haben einen Pfeil ›, Drücken öffnet sie, *Back* oben führt eine Ebene zurück.
+- **Dateien** zeigen ihre Endung (SUB, NFC, IR …) als kleines Dokument-Symbol.
+- Der Balken rechts zeigt, wie weit du in einem langen Ordner bist.
+- Das **Archiv** (*Hauptmenü → Archive*) sieht genauso aus, hat oben aber Reiter (Favoriten, Sub-GHz, NFC …).
+  ◀ / ▶ wechselt den Reiter, OK auf einer Datei öffnet ein Menü mit Starten, Umbenennen, Kopieren, Löschen und Favorit.
+
+## 8. Eingaben: Text, Zahlen, Datum
+
+**Text** (Dateinamen, WLAN-Passwörter) tippst du auf der Bildschirmtastatur: Drehen wechselt die Tastenreihe,
+gedrückt halten und drehen wandert in der Reihe, kurz drücken schreibt den Buchstaben.
+
+**Zahlen** (neu in HD seit 2.6) gibst du auf dem Ziffernblock ein. Oben steht die Zahl groß im Glasfeld, links
+darüber der erlaubte Bereich. Drehen wechselt die Tastenreihe, gedrückt halten und drehen wählt die Taste. *Del* löscht die letzte Ziffer, *+/-* wechselt das Vorzeichen (nur wo negative Werte
+erlaubt sind), *OK* übernimmt. Liegt die Zahl außerhalb des Bereichs, bleibt *OK* grau.
+
+![Zahleneingabe](bilder/09_zahleneingabe.png)
+
+**Datum und Uhrzeit** (neu in HD seit 2.6, z. B. *Settings → Clock & Alarm*): sechs Glasfelder für Jahr, Monat,
+Tag, Stunde, Minute und Sekunde. Drehen wechselt zwischen Datum und Uhrzeit, gedrückt halten und drehen wählt
+das Feld (leuchtender Rand). **Kurz drücken** schaltet in den Bearbeiten-Modus (Feld in Akzentfarbe mit ▲▼),
+dann ändert Drehen den Wert. Nochmal drücken übernimmt.
+Graue Felder kann die App nicht ändern.
+
+![Datum und Uhrzeit](bilder/10_datum_uhrzeit.png)
+
+## 9. Apps am Beispiel Sub-GHz
+
+![Sub-GHz-Empfang](bilder/06_app_empfang.png)
+
+Jede App hat ihre **eigene Akzentfarbe** (Sub-GHz orange, NFC türkis, RFID violett, Infrarot rot, BLE/USB blau,
+WLAN grün, GPIO gelb, Spiele pink). Der Nachthimmel bleibt dabei gleich, nur Auswahl, Ränder und Knöpfe
+wechseln die Farbe. So weißt du immer, wo du bist.
+
+**Empfangen:** *Sub-GHz → Read*. Jedes erkannte Signal erscheint als Karte mit Frequenz-Plakette, Protokoll und
+Daten. Unten steht die **Fußleiste**: links *Config* (Frequenz, Modulation), Mitte der aktuelle Empfang, rechts
+die Zusatzfunktion. OK auf einer Karte öffnet die Details mit *Speichern* und *Senden*.
+
+![Frequenzanalyse](bilder/07_frequenzanalyse.png)
+
+**Frequenzanalyse:** *Sub-GHz → Frequency Analyzer* zeigt die stärkste Frequenz in der Nähe groß an, darunter
+die Signalstärke als Balken. Halte die Fernbedienung nah an den T-Embed und drücke ihre Taste.
+
+**SDR-App:** *Apps → Sub-GHz → SDR* zeigt Spektrum und Wasserfall aller Funkmodule und dekodiert POCSAG, DMR,
+dPMR und vieles mehr, siehe [SDR.md](../SDR.md).
+
+## 10. Farbprofile und Darstellung
+
+![Farbprofile](bilder/farbprofile.png)
+
+Seit 2.6 ist **N8 Night** das Standardprofil: Nachthimmel von Blau nach Violett, Akzent in Himmelblau, wie
+alle Systeme der N8schicht. Geräte, die noch das alte Standardprofil (*Classic* oder *T-Embed*) hatten, stellen
+beim ersten Start nach dem Update einmal auf N8 Night um. Ein Profil, das du selbst gewählt hast, bleibt.
+
+Weitere Profile: *T-Embed* (Bernstein), *Ocean*, *Aurora*, *Ember*, *Violet*, *Graphite*, *Daylight* (hell),
+*Terminal*, *Retro LCD* und *High contrast*. Unter *Classic* und *Custom* kannst du eigene Farben mischen.
+Dieselben Profile hat auch Embo Zero Studio.
+
+## 11. Die Symbole
+
+![Funktions-Symbole](../brand/n8/iconset/uebersicht.png)
+
+Für Doku, Studio und Portal gibt es jede Funktion als Symbol im N8schicht-Design: Nachthimmel-Plakette mit
+Mondsichel und einem Farbstreifen in der Akzentfarbe der App. Alle Größen liegen in
+[`docs/brand/n8/iconset`](../brand/n8/iconset), das Logo-Set mit Banner, App-Symbolen und Favicons in
+[`docs/brand/n8`](../brand/n8).
+
+## 12. Fehlerhilfe
+
+| Problem | Lösung |
+|---|---|
+| Bildschirm bleibt nach dem Flashen schwarz | Im Studio auf der Seite **Flasher** *Normal starten*; siehe [Anleitung](ANLEITUNG.md#wenn-etwas-hakt) |
+| Menüs sehen grob/pixelig aus | *Settings → Sound & Display → Screen Scaling* auf **HD** und *Menu Look* an |
+| Farben passen nicht | *Color Profile* auf **N8 Night** stellen |
+| Embo fehlt / „No SD“ | SD-Karte (FAT32) mit dem Inhalt aus `sdcard.zip` einsetzen oder in Studio *SD abgleichen* |
+| App startet nicht („API mismatch“) | SD-Apps passen nicht zur Firmware: in Studio die SD-Karte abgleichen |
+
+## Herkunft und Lizenz
+
+Embo Zero basiert auf dem [Flipper-Zero-ESP32-Port von Sor3nt](https://github.com/Sor3nt/Flipper-Zero-ESP32-Port)
+und steht wie dieser unter der GPL-3.0. Embo, das Logo-Set und die HD-Oberfläche sind eigene Arbeiten
+(„Embo Zero by Tafkardarso“). Die Screenshots in diesem Handbuch sind mit dem echten Firmware-Code am PC
+gerendert (`tools/native_ui/n8_host`), die Daten darin sind Beispiele.
+
+<!-- n8family -->
+---
+<p align="center"><sub>Gestaltet im Design der <b>N8schicht</b>-Familie</sub><br>
+<img src="../brand/n8/embozero-mini.svg" width="34" alt="Embo Zero"> <img src="../brand/n8/embostudio-mini.svg" width="34" alt="Embo Zero Studio"> <img src="../brand/n8/embo-mini.svg" width="34" alt="Embo">
+</p>
+<!-- /n8family -->

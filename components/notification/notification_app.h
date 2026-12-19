@@ -121,6 +121,7 @@ struct NotificationApp {
     /* FuriHalDisplayScaleMode, persisted separately (see notification.c). */
     uint8_t ui_scale_mode;
     uint8_t ui_native_menus;
+    uint8_t ui_n8_pending; /* switch to N8 Night once settings are loaded */
     /* Auto Off LED USB (Settings > Power): 5 s USB re-check while the screen
      * is off, so plugging / unplugging USB is noticed without input. */
     FuriTimer* led_usb_check_timer;

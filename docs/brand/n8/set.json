@@ -1,0 +1,24 @@
+{
+ "set": "N8schicht",
+ "version": 1,
+ "systems": [
+  {
+   "id": "embozero",
+   "title": "Embo Zero",
+   "tagline": "Firmware für den LilyGo T-Embed",
+   "pill": "EMBO ZERO"
+  },
+  {
+   "id": "embostudio",
+   "title": "Embo Zero Studio",
+   "tagline": "Flashen · SD · Apps · Fernbedienung",
+   "pill": "STUDIO"
+  },
+  {
+   "id": "embo",
+   "title": "Embo",
+   "tagline": "Das Maskottchen von Embo Zero",
+   "pill": "EMBO"
+  }
+ ]
+}

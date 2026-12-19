@@ -36,6 +36,17 @@ void nui_fill_rect_vgrad(NuiSurface* s, int x, int y, int w, int h, uint16_t c0,
 /** Filled rounded rectangle with anti-aliased corners. */
 void nui_fill_round_rect(NuiSurface* s, int x, int y, int w, int h, int r, uint16_t c);
 
+/** Rounded rectangle with a horizontal gradient c0 (left) -> c1 (right), anti-aliased corners. */
+void nui_fill_round_rect_hgrad(NuiSurface* s, int x, int y, int w, int h, int r, uint16_t c0, uint16_t c1);
+/** Blend colour c with alpha a (0..255) over a rounded rectangle (translucent fill). */
+void nui_blend_round_rect(NuiSurface* s, int x, int y, int w, int h, int r, uint16_t c, uint8_t a);
+/** 1-px anti-aliased outline of a rounded rectangle, colour c at alpha a. */
+void nui_round_rect_outline(NuiSurface* s, int x, int y, int w, int h, int r, uint16_t c, uint8_t a);
+/** Crescent moon (Die N8schicht), gradient c0 (top) -> c1 (bottom). */
+void nui_moon(NuiSurface* s, int cx, int cy, int r, uint16_t c0, uint16_t c1);
+/** Four-pointed sparkle star. */
+void nui_sparkle(NuiSurface* s, int cx, int cy, int r, uint16_t c, uint8_t a);
+
 /** Draw UTF-8 text with its top at y. Returns the advance width in pixels.
  *  max_w > 0 clips the text and ends it with an ellipsis when it does not fit. */
 int nui_text(NuiSurface* s, const NuiFont* f, int x, int y, const char* utf8, uint16_t c, int max_w);
@@ -56,7 +67,20 @@ typedef struct {
     uint16_t on_accent; /* text on the selection */
     uint16_t text; /* primary text */
     uint16_t text_dim; /* secondary text */
+    /* N8schicht look (N8 Theme 2): glass panels and accent gradients */
+    uint16_t accent2; /* second stop of the accent gradient */
+    uint16_t glass; /* tint of glass panels (white on dark, white on light) */
+    uint8_t glass_a; /* alpha of the glass fill */
+    uint8_t border_a; /* alpha of the glass border */
+    uint8_t light; /* 1 = light profile (Daylight) */
 } NuiTheme;
+
+/** Use an app's accent colour on top of the profile theme (night sky stays). */
+void nui_theme_set_app_accent(NuiTheme* t, uint16_t accent);
+/** N8 glass panel: translucent fill, hairline border and a top highlight. */
+void nui_glass(NuiSurface* s, const NuiTheme* t, int x, int y, int w, int h, int r);
+/** N8 selection: soft accent fill with an accent border (text stays t->text). */
+void nui_select(NuiSurface* s, const NuiTheme* t, int x, int y, int w, int h, int r);
 
 /** Build the theme from the current UI colours (furi_hal_display field/ink). */
 void nui_theme_from_colors(NuiTheme* t, uint16_t field, uint16_t ink);

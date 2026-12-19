@@ -1,6 +1,6 @@
 # Handbuch Embo Zero Studio
 
-![Embo Zero Studio](../../docs/brand/studio/banner-1280.png)
+![Embo Zero Studio](../../docs/brand/n8/embostudio-logo.png)
 
 Embo Zero Studio verwaltet die Firmware Embo Zero auf dem LilyGo T-Embed CC1101 über USB, WLAN oder Bluetooth:
 Firmware, SD-Karte, Apps und Dateien, dazu ein Live-Bild des Displays. Es gibt die App für Windows, macOS, Linux und Android. Für den schnellen Einstieg siehe [Schnellstart](ANLEITUNG.md).
@@ -11,10 +11,12 @@ Firmware, SD-Karte, Apps und Dateien, dazu ein Live-Bild des Displays. Es gibt d
 
 ## Oberfläche
 
-Die App ist dem T-Embed nachempfunden: dunkles Gehäuse, oranges Display und der LED-Ring des Drehrads als Anzeige
-für Akku, SD-Karte und Fortschritt.
+Die App ist im Design der N8schicht gehalten (Farbprofil **N8 Night**: Nachthimmel, Glasflächen, Akzent in
+Himmelblau, wie die Firmware ab 2.6) und dem T-Embed nachempfunden: dunkles Gehäuse und der LED-Ring des Drehrads
+als Anzeige für Akku, SD-Karte und Fortschritt. Andere Farbprofile, darunter das frühere Bernstein „T-Embed“, gibt
+es unter *Einstellungen*.
 
-- **Seitenleiste** (breite Fenster): Logo (Embo über dem T-Embed), die sieben Seiten, unten der Verbindungszustand mit *Verbinden* bzw.
+- **Seitenleiste** (breite Fenster): Logo (N8-Plakette mit Studio-Monitor und T-Embed), die sieben Seiten, unten der Verbindungszustand mit *Verbinden* bzw.
   *Trennen*. Zahlen an den Seiten zeigen verfügbare App-Updates und eine neuere Firmware.
 - **Untere Leiste** (schmale Fenster und Android): dieselben Seiten; *Verbinden/Trennen* sitzt oben rechts.
 - **Statuszeile** oben: Seitentitel, Firmware, Board, freier SD-Speicher, Akku, das gewählte Release und der

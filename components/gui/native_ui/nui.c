@@ -173,20 +173,139 @@ void nui_icon_draw(NuiSurface* s, const NuiIconEntry* e, int x, int y, bool tint
 }
 
 void nui_theme_from_colors(NuiTheme* t, uint16_t field, uint16_t ink) {
-    /* Profiles are "ink on field". Native screens keep that pairing: the field
-     * stays the background, the ink becomes the accent, and text is derived so
-     * it reads on both dark and light profiles. */
+    /* Profiles are "ink on field". Native screens keep that pairing in the
+     * N8schicht look (N8 Theme 2): the field becomes a night-sky gradient
+     * (tinted by the ink at the top, violet at the bottom), the ink is the
+     * accent, panels are glass and text is derived so it reads on both dark
+     * and light profiles. */
     const uint16_t f = sw(field);
     const int lum = ((f >> 11) * 2 * 299 + ((f >> 5) & 0x3F) * 587 + (f & 0x1F) * 2 * 114) / 1000; /* 0..63 */
     const bool light = lum > 34;
     const uint16_t white = nui_rgb(255, 255, 255), black = nui_rgb(0, 0, 0);
-    t->bg = field;
-    t->bg2 = nui_mix(field, light ? black : ink, light ? 18 : 22);
-    t->panel = nui_mix(field, light ? black : white, light ? 16 : 14);
+    const uint16_t violet = nui_rgb(0x6D, 0x3B, 0xD7);
+    t->light = light;
+    t->bg = light ? field : nui_mix(field, ink, 22);
+    t->bg2 = light ? nui_mix(field, violet, 26) : nui_mix(field, violet, 46);
+    t->panel = nui_mix(field, light ? black : white, light ? 16 : 18);
     t->accent = ink;
     const uint16_t i = sw(ink);
     const int ilum = ((i >> 11) * 2 * 299 + ((i >> 5) & 0x3F) * 587 + (i & 0x1F) * 2 * 114) / 1000;
-    t->on_accent = ilum > 34 ? nui_mix(black, field, 40) : white;
-    t->text = light ? nui_mix(ink, black, 40) : nui_mix(white, ink, 30);
-    t->text_dim = nui_mix(t->text, field, 110);
+    t->on_accent = ilum > 34 ? nui_mix(black, field, 60) : white;
+    t->accent2 = light ? nui_mix(ink, violet, 120) : nui_mix(ink, white, 100);
+    t->text = light ? nui_mix(ink, black, 40) : nui_mix(white, ink, 22);
+    t->text_dim = nui_mix(t->text, field, 105);
+    t->glass = white;
+    t->glass_a = light ? 150 : 16;
+    t->border_a = light ? 40 : 34;
+}
+
+/* Coverage of local pixel (px,py) of a w x h rounded rectangle with radius r. */
+static uint8_t rr_cov(int px, int py, int w, int h, int r) {
+    if(px < 0 || py < 0 || px >= w || py >= h) return 0;
+    const int cx = px < r ? r - 1 - px : (px >= w - r ? px - (w - r) : -1);
+    const int cy = py < r ? r - 1 - py : (py >= h - r ? py - (h - r) : -1);
+    if(cx < 0 || cy < 0) return 255;
+    return corner_cov(cx, cy, r);
+}
+
+static int clamp_r(int r, int w, int h) {
+    if(r * 2 > h) r = h / 2;
+    if(r * 2 > w) r = w / 2;
+    return r < 0 ? 0 : r;
+}
+
+void nui_fill_round_rect_hgrad(NuiSurface* s, int x, int y, int w, int h, int r, uint16_t c0, uint16_t c1) {
+    if(w <= 0 || h <= 0) return;
+    r = clamp_r(r, w, h);
+    for(int px = 0; px < w; px++) {
+        const uint16_t c = nui_mix(c0, c1, (uint8_t)(w > 1 ? px * 255 / (w - 1) : 0));
+        for(int py = 0; py < h; py++) put(s, x + px, y + py, c, rr_cov(px, py, w, h, r));
+    }
+}
+
+void nui_blend_round_rect(NuiSurface* s, int x, int y, int w, int h, int r, uint16_t c, uint8_t a) {
+    if(w <= 0 || h <= 0 || !a) return;
+    r = clamp_r(r, w, h);
+    for(int py = 0; py < h; py++) {
+        for(int px = 0; px < w; px++) {
+            const uint8_t cv = rr_cov(px, py, w, h, r);
+            if(cv) put(s, x + px, y + py, c, (uint8_t)((cv * a + 127) / 255));
+        }
+    }
+}
+
+void nui_round_rect_outline(NuiSurface* s, int x, int y, int w, int h, int r, uint16_t c, uint8_t a) {
+    if(w <= 2 || h <= 2 || !a) return;
+    r = clamp_r(r, w, h);
+    const int ri = r > 1 ? r - 1 : 0;
+    for(int py = 0; py < h; py++) {
+        for(int px = 0; px < w; px++) {
+            /* only the rim: skip the inner area quickly */
+            if(px > r && px < w - 1 - r && py > 0 && py < h - 1) continue;
+            if(py > r && py < h - 1 - r && px > 0 && px < w - 1) continue;
+            const int o = rr_cov(px, py, w, h, r);
+            const int in = rr_cov(px - 1, py - 1, w - 2, h - 2, ri);
+            const int cv = o - in;
+            if(cv > 0) put(s, x + px, y + py, c, (uint8_t)((cv * a + 127) / 255));
+        }
+    }
+}
+
+void nui_glass(NuiSurface* s, const NuiTheme* t, int x, int y, int w, int h, int r) {
+    nui_blend_round_rect(s, x, y, w, h, r, t->glass, t->glass_a);
+    nui_round_rect_outline(s, x, y, w, h, r, t->glass, t->border_a);
+    /* top highlight like the glass cards of the N8 portals */
+    if(!t->light && w > 2 * r + 4) {
+        for(int px = x + r; px < x + w - r; px++) put(s, px, y + 1, t->glass, 22);
+    }
+}
+
+void nui_select(NuiSurface* s, const NuiTheme* t, int x, int y, int w, int h, int r) {
+    nui_blend_round_rect(s, x, y, w, h, r, t->accent, t->light ? 60 : 58);
+    nui_round_rect_outline(s, x, y, w, h, r, t->accent, 230);
+    /* accent gradient bar on the left edge */
+    nui_fill_round_rect_hgrad(s, x + 4, y + h / 2 - 7, 4, 14, 2, t->accent2, t->accent);
+}
+
+void nui_moon(NuiSurface* s, int cx, int cy, int r, uint16_t c0, uint16_t c1) {
+    /* disc of radius r minus a disc shifted up-right (like the N8 logo) */
+    const int ox = r * 55 / 100, oy = -r * 45 / 100, rr = r * 90 / 100;
+    for(int y = -r - 1; y <= r + 1; y++) {
+        const uint16_t c = nui_mix(c0, c1, (uint8_t)((y + r + 1) * 255 / (2 * r + 2)));
+        for(int x = -r - 1; x <= r + 1; x++) {
+            int hits = 0;
+            for(int sy = 0; sy < 4; sy++) {
+                const int qy = 8 * y + 2 * sy - 3;
+                for(int sx = 0; sx < 4; sx++) {
+                    const int qx = 8 * x + 2 * sx - 3;
+                    const bool in = qx * qx + qy * qy <= 64 * r * r;
+                    const int dx = qx - 8 * ox, dy = qy - 8 * oy;
+                    const bool cut = dx * dx + dy * dy <= 64 * rr * rr;
+                    if(in && !cut) hits++;
+                }
+            }
+            if(hits) put(s, cx + x, cy + y, c, (uint8_t)(hits * 255 / 16));
+        }
+    }
+}
+
+void nui_sparkle(NuiSurface* s, int cx, int cy, int r, uint16_t c, uint8_t a) {
+    put(s, cx, cy, c, a);
+    for(int i = 1; i <= r; i++) {
+        const uint8_t ai = (uint8_t)(a * (r + 1 - i) / (r + 1));
+        put(s, cx + i, cy, c, ai);
+        put(s, cx - i, cy, c, ai);
+        put(s, cx, cy + i, c, ai);
+        put(s, cx, cy - i, c, ai);
+    }
+}
+
+void nui_theme_set_app_accent(NuiTheme* t, uint16_t accent) {
+    /* The N8 night sky (from the profile) stays; only the accent changes. */
+    const uint16_t white = nui_rgb(255, 255, 255), black = nui_rgb(0, 0, 0);
+    t->accent = accent;
+    t->accent2 = t->light ? nui_mix(accent, black, 60) : nui_mix(accent, white, 100);
+    const uint16_t a = sw(accent);
+    const int alum = ((a >> 11) * 2 * 299 + ((a >> 5) & 0x3F) * 587 + (a & 0x1F) * 2 * 114) / 1000;
+    t->on_accent = alum > 34 ? nui_rgb(0x0C, 0x12, 0x30) : white;
 }

@@ -494,7 +494,7 @@ static void archive_hd_tabs(NuiSurface* s, const NuiTheme* t, ArchiveBrowserView
         nui_text(s, f, cx - 12 - nui_text_width(f, pn), 7, pn, t->text_dim, 0);
         nui_text(s, f, cx + cw + 12, 7, nn, t->text_dim, 0);
     }
-    nui_fill_round_rect(s, cx, 4, cw, 20, 10, t->accent);
+    nui_fill_round_rect_hgrad(s, cx, 4, cw, 20, 10, t->accent, t->accent2);
     const int my = 14;
     for(int i = 0; i < 4; i++) {
         nui_fill_rect(s, cx + 8 + i, my - i, 1, 2 * i + 1, t->on_accent);
@@ -532,9 +532,9 @@ static void archive_hd_menu(NuiSurface* s, const NuiTheme* t, ArchiveBrowserView
         ArchiveContextMenuItem_t* it = menu_array_get(model->context_menu, i);
         const int ry = y + 28 + (int)i * rh;
         const bool sel = i == model->menu_idx;
-        if(sel) nui_fill_round_rect(s, x + 6, ry, w - 12, rh - 2, 7, t->accent);
+        if(sel) nui_select(s, t, x + 6, ry, w - 12, rh - 2, 8);
         nui_text(s, f, x + 16, ry + (rh - 2 - f->line_height) / 2, furi_string_get_cstr(it->text),
-            sel ? t->on_accent : t->text, w - 28);
+            t->text, w - 28);
     }
 }
 
@@ -586,8 +586,7 @@ static bool archive_view_render_hd(Canvas* canvas, ArchiveBrowserViewModel* mode
             const int dx = (model->move_fav && sel) ? 10 : 0;
             const int y = AR_HD_TAB_H + 2 + (int)i * AR_HD_ROW_H;
             if(sel) {
-                nui_fill_round_rect(s, 6 + dx, y, rw - dx, AR_HD_ROW_H - 2, 8, t.accent);
-                nui_fill_round_rect(s, 8 + dx, y + 2, rw - dx - 4, AR_HD_ROW_H - 6, 6, nui_mix(t.bg, t.accent, 60));
+                nui_select(s, &t, 6 + dx, y, rw - dx, AR_HD_ROW_H - 2, 9);
             }
             const int ix = 14 + dx, iy = y + (AR_HD_ROW_H - 2 - 22) / 2;
             const uint16_t tc = archive_hd_color(&t, type);

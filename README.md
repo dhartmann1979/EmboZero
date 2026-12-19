@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/brand/banner.png" alt="Embo Zero" width="100%"></p>
+<p align="center"><img src="docs/brand/n8/banner.png" alt="Embo Zero" width="100%"></p>
 
 > [!CAUTION]
 > ## 🚨 SECURITY WARNING — DO NOT FLASH "L15Dev" FIRMWARE 🚨
@@ -25,7 +25,8 @@ manage files and mirror the screen live. Releases of this repository ship firmwa
 Everything updates itself from this fork's GitHub releases: the app (one-click self-update), the firmware
 (notice on connect, OTA) and the SD card including all apps (synced on connect, apps rebuilt for every release).
 Mascot: **Embo**, firmware **Embo Zero by Tafkardarso**, see [docs/EMBO.md](docs/EMBO.md).
-German guides: [Schnellstart](studio/docs/ANLEITUNG.md) · [Handbuch](studio/docs/HANDBUCH.md). Logo and icon set: [`docs/brand`](docs/brand).
+German guides: [Anleitung](docs/handbuch/ANLEITUNG.md) · [Handbuch (Gerät)](docs/handbuch/HANDBUCH.md) · [Studio-Schnellstart](studio/docs/ANLEITUNG.md) · [Studio-Handbuch](studio/docs/HANDBUCH.md).
+Design: since 2.6 Embo Zero uses the **N8schicht** design (N8 Night profile, glass panels, logo set): [`docs/brand/n8`](docs/brand/n8).
 
 ## Supported Boards
 

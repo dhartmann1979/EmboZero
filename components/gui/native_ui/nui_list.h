@@ -34,6 +34,22 @@ size_t nui_list_scroll(size_t first, size_t selected, size_t count, size_t visib
 void nui_list_draw(NuiSurface* s, const NuiTheme* t, const NuiList* list);
 /** Background used by every native screen. */
 void nui_draw_background(NuiSurface* s, const NuiTheme* t);
+/** N8 glass tile with colour icon and label (tile main menu). */
+void nui_tile(
+    NuiSurface* s,
+    const NuiTheme* t,
+    int x,
+    int y,
+    int w,
+    int h,
+    const NuiIconEntry* icon,
+    const char* label,
+    uint16_t acc,
+    bool sel);
+/** Page dots under a tile grid; dots first..first+visible-1 are lit. */
+void nui_page_dots(NuiSurface* s, const NuiTheme* t, int cx, int y, size_t count, size_t first, size_t visible);
+/** N8 header: crescent moon, title (accent2), optional right text, accent hairline. */
+void nui_draw_header(NuiSurface* s, const NuiTheme* t, const char* title, const char* right);
 
 #ifdef __cplusplus
 }

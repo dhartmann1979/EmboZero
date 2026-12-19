@@ -707,11 +707,10 @@ static bool browser_draw_hd(FileBrowserModel* model) {
         const bool sel = model->item_idx == idx;
         const int y = top + (int)i * FB_HD_ROW_H;
         if(sel) {
-            nui_fill_round_rect(s, 6, y, rw, FB_HD_ROW_H - 2, 8, t.accent);
-            nui_fill_round_rect(s, 8, y + 2, rw - 4, FB_HD_ROW_H - 6, 6, nui_mix(t.bg, t.accent, 60));
+            nui_select(s, &t, 6, y, rw, FB_HD_ROW_H - 2, 9);
         }
         const int ix = 14, iy = y + (FB_HD_ROW_H - 2 - 22) / 2;
-        const uint16_t ic = sel ? t.text : t.accent;
+        const uint16_t ic = sel ? t.accent2 : t.accent;
         switch(type) {
         case BrowserItemTypeFolder:
             nui_icon_folder(s, ix, iy, nui_mix(t.bg, ic, 230), nui_mix(t.bg, ic, 140));

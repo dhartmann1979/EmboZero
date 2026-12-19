@@ -284,34 +284,16 @@ static void menu_draw_callback(Canvas* canvas, void* _model) {
                         hdc_app_accent_rgb(hdc_app_accent_for(furi_string_get_cstr(name), NULL));
                     const uint16_t acc = nui_rgb(rgb >> 16, rgb >> 8, rgb);
                     const int x = x0 + c * (tw + gap), y = y0 + r * (th + gap);
-                    if(sel) nui_fill_round_rect(surface, x - 1, y - 1, tw + 2, th + 2, 11, acc);
-                    nui_fill_round_rect(
-                        surface, x, y, tw, th, 10, nui_mix(theme.bg, acc, sel ? 90 : 34));
                     const NuiIconEntry* e =
                         item->icon ? nui_icon_find(item->icon->icon, 34) : NULL;
-                    if(e) {
-                        nui_icon_draw(surface, e, x + (tw - 34) / 2, y + 8, sel, sel ? theme.text : acc);
-                    }
-                    const NuiFont* f = &nui_font_small;
-                    if(nui_text_width(f, furi_string_get_cstr(name)) > tw - 6)
+                    if(nui_text_width(&nui_font_small, furi_string_get_cstr(name)) > tw - 6)
                         menu_get_name(item, name, true); /* "125 kHz RFID" -> "RFID" */
-                    const char* label = furi_string_get_cstr(name);
-                    const int lw = nui_text_width(f, label);
-                    nui_text(
-                        surface, f, x + (lw < tw - 6 ? (tw - lw) / 2 : 3), y + th - 21, label,
-                        sel ? theme.text : theme.text_dim, tw - 6);
+                    nui_tile(surface, &theme, x, y, tw, th, e, furi_string_get_cstr(name), acc, sel);
                 }
             }
             /* scroll dots */
             if(cols > (size_t)cols_vis) {
-                for(size_t c = 0; c < cols; c++) {
-                    const int dx = surface->w / 2 - (int)cols * 4 + (int)c * 8;
-                    nui_fill_round_rect(
-                        surface, dx, surface->h - 5, 4, 4, 2,
-                        c >= first_col && c < first_col + cols_vis ?
-                            theme.accent :
-                            nui_mix(theme.bg, theme.text_dim, 45));
-                }
+                nui_page_dots(surface, &theme, surface->w / 2, surface->h - 5, cols, first_col, cols_vis);
             }
             nui_screen_end();
             furi_string_free(name);

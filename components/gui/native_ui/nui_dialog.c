@@ -89,10 +89,13 @@ int nui_pill(NuiSurface* s, const NuiTheme* t, int x, int y, const char* label, 
     const int w = tw + 24;
     if(side > 0) x -= w;
     if(side == 0) x -= w / 2;
-    const uint16_t bg = primary ? t->accent : t->panel;
+    /* N8 pills: primary = accent gradient, others = glass */
     const uint16_t fg = primary ? t->on_accent : t->text;
-    const uint16_t mk = primary ? t->on_accent : t->accent;
-    nui_fill_round_rect(s, x, y, w, PILL_H, PILL_H / 2, bg);
+    const uint16_t mk = primary ? t->on_accent : t->accent2;
+    if(primary)
+        nui_fill_round_rect_hgrad(s, x, y, w, PILL_H, PILL_H / 2, t->accent, t->accent2);
+    else
+        nui_glass(s, t, x, y, w, PILL_H, PILL_H / 2);
     const int cy = y + PILL_H / 2;
     if(side < 0) {
         for(int i = 0; i < 4; i++) nui_fill_rect(s, x + 8 + i, cy - i, 1, 2 * i + 1, mk);

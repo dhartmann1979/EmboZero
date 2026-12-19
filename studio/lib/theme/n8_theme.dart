@@ -1,5 +1,5 @@
 // N8 Theme 2 für Flutter (aus dem N8 Client übernommen) – Farbprofile, Glas-Optik und Schriften der
-// N8schicht-Portale. Zusätzlich das Profil „T-Embed“ in Bernstein wie das Display des Ports (Standard).
+// N8schicht-Portale. Standard ist „N8 Night“ (wie die Firmware); „T-Embed“ in Bernstein bleibt wählbar.
 
 import 'package:material_ui/material_ui.dart';
 
@@ -11,12 +11,12 @@ class N8Preset {
   bool get light => background.computeLuminance() > 0.5;
 }
 
-/// Farbprofile aus n8-theme.js, davor „T-Embed“.
+/// Farbprofile aus n8-theme.js („N8 Night“ zuerst = Standard), dazu „T-Embed“.
 const List<N8Preset> n8Presets = [
-  N8Preset('tembed', 'T-Embed', Color(0xFFFF8A1F), Color(0xFFFFC46B), Color(0xFF0B0704), Color(0xFFFF7A00),
-      Color(0xFFE0441B), Color(0xFFFFB020), Color(0xFFFFF4E8), Color(0xFFFFF1E2)),
   N8Preset('n8', 'N8 Night', Color(0xFF5AC8FA), Color(0xFF9BD8FF), Color(0xFF070B17), Color(0xFF0A84FF),
       Color(0xFFBF5AF2), Color(0xFF30D158), Color(0xFFF5F7FB), Color(0xFFFFFFFF)),
+  N8Preset('tembed', 'T-Embed', Color(0xFFFF8A1F), Color(0xFFFFC46B), Color(0xFF0B0704), Color(0xFFFF7A00),
+      Color(0xFFE0441B), Color(0xFFFFB020), Color(0xFFFFF4E8), Color(0xFFFFF1E2)),
   N8Preset('ocean', 'Ocean', Color(0xFF22D3EE), Color(0xFF99F6E4), Color(0xFF04121C), Color(0xFF0EA5E9),
       Color(0xFF14B8A6), Color(0xFF3B82F6), Color(0xFFEFFBFA), Color(0xFFE6FFFB)),
   N8Preset('aurora', 'Aurora', Color(0xFF34D399), Color(0xFFBEF264), Color(0xFF04130E), Color(0xFF10B981),

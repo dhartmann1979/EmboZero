@@ -1,6 +1,6 @@
 # Schnellstart: T-Embed mit Embo Zero Studio
 
-![Embo Zero](../../docs/brand/banner-1280.png)
+![Embo Zero](../../docs/brand/n8/banner.png)
 
 In fünf Schritten vom Download bis zur laufenden Firmware mit Apps. Danach hält sich alles selbst aktuell
 (Schritt 6).

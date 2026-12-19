@@ -14,7 +14,7 @@ class AppSettings {
   bool autostream = true;
   bool autoCatalog = true;
   String manualPort = '';
-  String preset = 'tembed';
+  String preset = 'n8'; // N8 Night (N8schicht-Design, seit 2.6)
   String font = 'plex';
   double scale = 1.0;
   bool effects = true;
@@ -37,6 +37,12 @@ class AppSettings {
     autoCatalog = _p.getBool('autoCatalog') ?? autoCatalog;
     manualPort = _p.getString('manualPort') ?? manualPort;
     preset = _p.getString('preset') ?? preset;
+    // Einmalig auf das N8schicht-Design umstellen (2.6): das alte Standardprofil „T-Embed“ wird zu „N8 Night“.
+    if (!(_p.getBool('n8look') ?? false)) {
+      if (preset == 'tembed') preset = 'n8';
+      await _p.setBool('n8look', true);
+      await _p.setString('preset', preset);
+    }
     font = _p.getString('font') ?? font;
     scale = _p.getDouble('scale') ?? scale;
     effects = _p.getBool('effects') ?? effects;

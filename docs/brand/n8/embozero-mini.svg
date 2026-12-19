@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Embo Zero">
+  <!-- N8schicht logo set: embozero, mini badge (tools/brand/n8logos/embo_n8.py) -->
+  <defs><linearGradient id="sky" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#14204a"/><stop offset="0.55" stop-color="#0c1230"/><stop offset="1" stop-color="#251055"/></linearGradient>
+    <linearGradient id="pill" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ff9f0a"/><stop offset="1" stop-color="#bf5af2"/></linearGradient>
+    <linearGradient id="moon" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3b0"/><stop offset="1" stop-color="#ff9f0a"/></linearGradient>
+    <clipPath id="b"><rect width="128" height="128" rx="30"/></clipPath></defs>
+  <rect width="128" height="128" rx="30" fill="url(#sky)"/>
+  <g clip-path="url(#b)"><rect y="114" width="128" height="14" fill="url(#pill)"/></g>
+  <path d="M24 14 a14 14 0 1 0 12 22 a11 11 0 1 1 -12 -22z" fill="url(#moon)"/>
+  <g transform="translate(68 62) scale(0.62)"><rect x="-70" y="-40" width="140" height="80" rx="40" fill="#1f2a5a" stroke="#c9dcff" stroke-width="5"/>
+      <rect x="-56" y="-27" width="74" height="54" rx="8" fill="#0a84ff"/>
+      <rect x="-56" y="-27" width="74" height="54" rx="8" fill="url(#pill)" opacity="0.35"/>
+      <g transform="translate(-19 3) scale(0.36)"><g>
+      <path d="M-58 -22 L-50 -66 L-14 -44 Z" fill="#5d6680" stroke="#c9dcff" stroke-width="4" stroke-linejoin="round"/>
+      <path d="M58 -22 L50 -66 L14 -44 Z" fill="#5d6680" stroke="#c9dcff" stroke-width="4" stroke-linejoin="round"/>
+      <path d="M-48 -30 L-46 -56 L-24 -42 Z" fill="#232a48"/><path d="M48 -30 L46 -56 L24 -42 Z" fill="#232a48"/>
+      <ellipse cx="0" cy="2" rx="62" ry="52" fill="#9aa4bd" stroke="#c9dcff" stroke-width="4"/>
+      <path d="M-50 -14 Q-28 -34 -6 -20 L6 -20 Q28 -34 50 -14 Q30 -26 6 -12 L-6 -12 Q-30 -26 -50 -14Z" fill="#eef2fb"/>
+      <path d="M-58 4 Q-34 -24 -6 -6 L6 -6 Q34 -24 58 4 Q40 26 10 12 L-10 12 Q-40 26 -58 4Z" fill="#1b2140"/>
+      <path d="M0 -50 L-7 -14 L7 -14 Z" fill="#4a5374"/>
+      <circle cx="-26" cy="0" r="11" fill="#ffd60a"/><circle cx="26" cy="0" r="11" fill="#ffd60a"/>
+      <circle cx="-25" cy="1" r="5.5" fill="#0c1230"/><circle cx="27" cy="1" r="5.5" fill="#0c1230"/>
+      <circle cx="-28" cy="-3" r="2.4" fill="#fff"/><circle cx="24" cy="-3" r="2.4" fill="#fff"/>
+      <ellipse cx="0" cy="30" rx="30" ry="21" fill="#eef2fb"/>
+      <ellipse cx="0" cy="20" rx="9" ry="6" fill="#0c1230"/>
+      <path d="M-11 34 Q0 42 11 34" fill="none" stroke="#0c1230" stroke-width="3.5" stroke-linecap="round"/>
+    </g></g>
+      <circle cx="42" cy="0" r="21" fill="#0c1230" stroke="#9fb7e8" stroke-width="4"/>
+      <circle cx="42" cy="0" r="13" fill="none" stroke="#9fb7e8" stroke-width="2" stroke-dasharray="3 4" opacity="0.7"/>
+      <circle cx="42" cy="0" r="6.5" fill="#ff9f0a"/></g>
+</svg>

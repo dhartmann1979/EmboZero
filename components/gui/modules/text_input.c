@@ -493,8 +493,9 @@ static bool text_input_draw_hd(TextInputModel* model) {
 
     if(model->validator_message_visible) {
         const int bx = 24, by = 30, bw = s->w - 48, bh = s->h - 60;
-        nui_fill_round_rect(s, bx - 1, by - 1, bw + 2, bh + 2, 11, t.accent);
         nui_fill_round_rect(s, bx, by, bw, bh, 10, t.bg);
+        nui_glass(s, &t, bx, by, bw, bh, 10);
+        nui_round_rect_outline(s, bx - 1, by - 1, bw + 2, bh + 2, 11, t.accent, 255);
         const int lines = nui_text_wrap(s, bf, 0, 0, bw - 24, furi_string_get_cstr(model->validator_text), 0, 4, true, false);
         nui_text_wrap(s, bf, bx + 12, by + (bh - lines * bf->line_height) / 2, bw - 24,
                       furi_string_get_cstr(model->validator_text), t.text, 4, true, true);

@@ -1,6 +1,6 @@
 # Embo Zero Studio
 
-![Embo Zero Studio](../docs/brand/studio/banner-1280.png)
+![Embo Zero Studio](../docs/brand/n8/embostudio-logo.png)
 
 **[Schnellstart](docs/ANLEITUNG.md) · [Handbuch](docs/HANDBUCH.md)**
 

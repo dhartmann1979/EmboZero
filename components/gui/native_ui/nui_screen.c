@@ -53,9 +53,8 @@ NuiSurface* nui_screen_begin(NuiTheme* theme) {
     /* fg_color is the field, bg_color the ink (see furi_hal_display.c). */
     if(hdc_app_theme_active()) {
         /* App look: the app's accent replaces the profile's ink. */
-        nui_theme_from_colors(theme, furi_hal_display_get_fg_color(), hdc_app_theme_accent());
-        theme->text = hdc_app_theme_ink(furi_hal_display_get_fg_color());
-        theme->text_dim = nui_mix(theme->text, theme->bg, 110);
+        nui_theme_from_colors(theme, furi_hal_display_get_fg_color(), furi_hal_display_get_bg_color());
+        nui_theme_set_app_accent(theme, hdc_app_theme_accent());
     } else {
         nui_theme_from_colors(theme, furi_hal_display_get_fg_color(), furi_hal_display_get_bg_color());
     }

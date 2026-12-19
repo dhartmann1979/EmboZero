@@ -2,6 +2,8 @@
 // #include "furi_hal_rtc.h" // ESP32: not available
 #include <furi.h>
 #include <assets_icons.h>
+#include <nui_screen.h>
+#include <nui_list.h>
 
 // ESP32: provide fallback for missing furi_hal_rtc locale definitions
 #ifndef FuriHalRtcLocaleTimeFormat24h
@@ -214,9 +216,75 @@ static void date_time_input_draw_date_callback(Canvas* canvas, DateTimeInputMode
     canvas_draw_box(canvas, 98 - 5, ROW_0_Y + (ROW_0_H / 2), 4, 2);
 }
 
+/* Native HD date/time editor (N8schicht look): two rows of glass blocks with
+ * the numbers in the big font; active = accent outline, editing = gradient. */
+static void dti_hd_block(
+    NuiSurface* s,
+    const NuiTheme* t,
+    int x,
+    int y,
+    int w,
+    int h,
+    const char* label,
+    const char* value,
+    EditState st) {
+    if(st == EditStateActiveEditing) {
+        nui_fill_round_rect_hgrad(s, x, y, w, h, 12, t->accent, t->accent2);
+    } else {
+        nui_glass(s, t, x, y, w, h, 12);
+        if(st == EditStateActive) nui_round_rect_outline(s, x, y, w, h, 12, t->accent, 255);
+    }
+    const uint16_t fg = st == EditStateActiveEditing ? t->on_accent :
+                        st == EditStateDisabled      ? t->text_dim :
+                                                       t->text;
+    nui_text(s, &nui_font_small, x + 9, y + 3, label, st == EditStateActiveEditing ? t->on_accent : t->text_dim, w - 12);
+    const int vw = nui_text_width(&nui_font_big, value);
+    nui_text(s, &nui_font_big, x + (w - vw) / 2, y + h - 46, value, fg, 0);
+    if(st == EditStateActiveEditing) {
+        /* up/down hint */
+        const int cx = x + w - 12, cy = y + h / 2 + 4;
+        for(int i = 0; i < 4; i++) {
+            nui_fill_rect(s, cx - i, cy - 8 + i, 2 * i + 1, 1, t->on_accent);
+            nui_fill_rect(s, cx - i, cy + 8 - i, 2 * i + 1, 1, t->on_accent);
+        }
+    }
+}
+
+static bool date_time_input_draw_hd(DateTimeInputModel* model) {
+    NuiTheme t;
+    NuiSurface* s = nui_screen_begin(&t);
+    if(!s) return false;
+    nui_draw_background(s, &t);
+    DateTime* dt = model->datetime;
+    char b[3][8];
+    const int gap = 6, rh = (s->h - 3 * gap) / 2;
+    /* row 0: date */
+    snprintf(b[0], sizeof(b[0]), "%04u", dt->year);
+    snprintf(b[1], sizeof(b[1]), "%02u", dt->month);
+    snprintf(b[2], sizeof(b[2]), "%02u", dt->day);
+    const int yw = 128, mw = (s->w - 2 * gap - yw - 2 * gap) / 2;
+    dti_hd_block(s, &t, gap, gap, yw, rh, "Year", b[0], get_state(model, 0, 0, year));
+    dti_hd_block(s, &t, gap * 2 + yw, gap, mw, rh, "Month", b[1], get_state(model, 0, 1, month));
+    dti_hd_block(s, &t, gap * 3 + yw + mw, gap, mw, rh, "Day", b[2], get_state(model, 0, 2, day));
+    /* row 1: time */
+    uint8_t hour = dt->hour;
+    const bool h12 = furi_hal_rtc_get_locale_timeformat() != FuriHalRtcLocaleTimeFormat24h;
+    if(h12) hour = (uint8_t)(hour % 12 == 0 ? 12 : hour % 12);
+    snprintf(b[0], sizeof(b[0]), "%02u", hour);
+    snprintf(b[1], sizeof(b[1]), "%02u", dt->minute);
+    snprintf(b[2], sizeof(b[2]), "%02u", dt->second);
+    const int tw = (s->w - 4 * gap) / 3, y1 = gap * 2 + rh;
+    dti_hd_block(s, &t, gap, y1, tw, rh, h12 ? (dt->hour < 12 ? "Hour AM" : "Hour PM") : "Hour", b[0], get_state(model, 1, 0, hour));
+    dti_hd_block(s, &t, gap * 2 + tw, y1, tw, rh, "Minute", b[1], get_state(model, 1, 1, minute));
+    dti_hd_block(s, &t, gap * 3 + tw * 2, y1, tw, rh, "Second", b[2], get_state(model, 1, 2, second));
+    nui_screen_end();
+    return true;
+}
+
 static void date_time_input_view_draw_callback(Canvas* canvas, void* _model) {
     DateTimeInputModel* model = _model;
     canvas_clear(canvas);
+    if(model->datetime && date_time_input_draw_hd(model)) return;
     date_time_input_draw_time_callback(canvas, model);
     date_time_input_draw_date_callback(canvas, model);
 }

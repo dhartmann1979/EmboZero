@@ -16,17 +16,21 @@ extern const NuiFont hdc_app_font_mono;
 #define W HDC_STATUSBAR_W
 #define H HDC_STATUSBAR_H
 
-/* Embo colours (docs/APP_LOOK.md). */
-#define C_BG_TOP   0x2B2520
-#define C_BG_BOT   0x1B1714
-#define C_TEXT     0xF3EDE4
-#define C_DIM      0xA89C8E
-#define C_OFF      0x5E554C
+/* N8schicht header colours (N8 Theme 2: headerBg / stripBg, text, dim);
+ * state colours from docs/APP_LOOK.md. */
+#define C_BG_TOP   0x18203A
+#define C_BG_BOT   0x0C1122
+#define C_TEXT     0xF5F7FB
+#define C_DIM      0x9FB7E8
+#define C_OFF      0x3A4566
+#define C_VIOLET   0xBF5AF2
+#define C_MOON0    0xFFF3B0
+#define C_MOON1    0xFF9F0A
 #define C_GREEN    0x68BE6E
 #define C_AMBER    0xE0B640
 #define C_RED      0xE8604C
 #define C_BLUE     0x5492EC
-#define C_BRAND    0xF28C28
+#define C_BRAND    0x5AC8FA
 
 typedef struct {
     uint16_t* px;
@@ -210,9 +214,28 @@ static int battery(Strip* s, int x, const HdcStatusState* st) {
     return bw + 2;
 }
 
+/* Crescent moon of the N8schicht logo (disc minus a shifted disc), 4x4 AA. */
+static void moon(Strip* s, float cx, float cy, float r) {
+    const float ox = r * 0.55f, oy = -r * 0.45f, rr = r * 0.9f;
+    for(int y = (int)(cy - r - 1); y <= (int)(cy + r + 1); y++) {
+        const uint16_t c = nui_mix(rgb(C_MOON0), rgb(C_MOON1), (uint8_t)clampf((y - (cy - r)) * 255.0f / (2 * r), 0, 255));
+        for(int x = (int)(cx - r - 1); x <= (int)(cx + r + 1); x++) {
+            int hits = 0;
+            for(int sy = 0; sy < 4; sy++) {
+                for(int sx = 0; sx < 4; sx++) {
+                    const float qx = x + (sx + 0.5f) / 4 - cx, qy = y + (sy + 0.5f) / 4 - cy;
+                    const float dx = qx - ox, dy = qy - oy;
+                    if(qx * qx + qy * qy <= r * r && dx * dx + dy * dy > rr * rr) hits++;
+                }
+            }
+            put(s, x, y, c, hits * 255 / 16);
+        }
+    }
+}
+
 void hdc_statusbar_render(uint16_t* px, int stride, const HdcStatusState* st) {
     Strip s = {.px = px, .stride = stride};
-    /* background: warm black with a faint top light, accent line at the bottom */
+    /* background: N8 header glass on the night sky, accent line at the bottom */
     for(int y = 0; y < H; y++) {
         const uint16_t c = nui_mix(rgb(C_BG_TOP), rgb(C_BG_BOT), (uint8_t)(y * 255 / (H - 2)));
         uint16_t* row = &px[y * stride];
@@ -221,13 +244,14 @@ void hdc_statusbar_render(uint16_t* px, int stride, const HdcStatusState* st) {
     const uint32_t acc = st->accent ? st->accent : C_BRAND;
     const uint16_t accent = rgb(acc);
     for(int x = 0; x < W; x++) {
-        /* the line fades out towards the right so the bar does not look boxed */
+        /* accent -> violet gradient (N8 pill) that fades out to the right */
         const int a = x < 160 ? 230 : 230 - (x - 160) * 150 / 160;
-        put(&s, x, H - 1, accent, a);
+        put(&s, x, H - 1, nui_mix(accent, rgb(C_VIOLET), (uint8_t)(x * 255 / W)), a);
     }
+    for(int x = 0; x < W; x++) put(&s, x, 0, rgb(0xFFFFFF), 14); /* glass top highlight */
 
-    /* ---- left: accent mark + title ---- */
-    rrect(&s, 3, 3, 4, 8, 2, accent);
+    /* ---- left: crescent moon (Die N8schicht) + title ---- */
+    moon(&s, 6.5f, 6.5f, 4.6f);
     const char* title = st->title[0] ? st->title : "Embo";
 
     /* ---- right side, laid out from the right edge ---- */
