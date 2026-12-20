@@ -9,6 +9,7 @@
 #include "embo_pet.h"
 #include "embo_pet_icons.h"
 #include <button_menu.h>
+#include <button_panel.h>
 #include <nui_list.h>
 #include <assets_icons.h>
 struct View { ViewDrawCallback draw; ViewInputCallback input; void* ctx; void* model; ViewCallback enter; };
@@ -155,6 +156,100 @@ int main(int argc, char** argv) {
             b->draw((Canvas*)fb, b->model);
         }
         button_menu_free(bm);
+    }
+    /* universal remote (button_panel) in HD, layout of the TV remote */
+    {
+        ButtonPanel* button_panel = button_panel_alloc();
+        View* b = button_panel_get_view(button_panel);
+        uint32_t i = 0;
+        button_panel_reserve(button_panel, 2, 3);
+        button_panel_add_item(
+        button_panel,
+        i,
+        0,
+        0,
+        6,
+        16,
+        &I_power_19x20,
+        &I_power_hover_19x20,
+        NULL,
+        NULL);
+        i++;
+        button_panel_add_icon(button_panel, 4, 38, &I_power_text_24x5);
+        button_panel_set_item_label(button_panel, i - 1, "Power");
+        button_panel_add_item(
+        button_panel,
+        i,
+        1,
+        0,
+        39,
+        16,
+        &I_mute_19x20,
+        &I_mute_hover_19x20,
+        NULL,
+        NULL);
+        i++;
+        button_panel_add_icon(button_panel, 39, 38, &I_mute_text_19x5);
+        button_panel_add_icon(button_panel, 0, 66, &I_ch_text_31x34);
+        button_panel_add_icon(button_panel, 35, 66, &I_vol_tv_text_29x34);
+        button_panel_set_item_label(button_panel, i - 1, "Mute");
+        button_panel_add_item(
+        button_panel,
+        i,
+        1,
+        1,
+        38,
+        53,
+        &I_volup_24x21,
+        &I_volup_hover_24x21,
+        NULL,
+        NULL);
+        i++;
+        button_panel_set_item_label(button_panel, i - 1, "Vol +");
+        button_panel_add_item(
+        button_panel,
+        i,
+        0,
+        1,
+        3,
+        53,
+        &I_ch_up_24x21,
+        &I_ch_up_hover_24x21,
+        NULL,
+        NULL);
+        i++;
+        button_panel_set_item_label(button_panel, i - 1, "Ch +");
+        button_panel_add_item(
+        button_panel,
+        i,
+        1,
+        2,
+        38,
+        91,
+        &I_voldown_24x21,
+        &I_voldown_hover_24x21,
+        NULL,
+        NULL);
+        i++;
+        button_panel_set_item_label(button_panel, i - 1, "Vol -");
+        button_panel_add_item(
+        button_panel,
+        i,
+        0,
+        2,
+        3,
+        91,
+        &I_ch_down_24x21,
+        &I_ch_down_hover_24x21,
+        NULL,
+        NULL);
+        i++;
+        button_panel_set_item_label(button_panel, i - 1, "Ch -");
+        button_panel_add_label(button_panel, 25, 10, FontPrimary, "TV");
+        b->draw((Canvas*)fb, b->model); shot("d10_universal_tv", "Infrared");
+        for(int k = 0; k < 3; k++) { InputEvent ev = {.key = InputKeyLeft, .type = InputTypeShort}; b->input(&ev, b->ctx); }
+        b->draw((Canvas*)fb, b->model); shot("d11_universal_tv_auswahl", "Infrared");
+        button_panel_free(button_panel);
     }
     return 0;
 }

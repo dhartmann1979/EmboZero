@@ -74,8 +74,8 @@ static tusb_desc_device_t s_device_descriptor = {
     .bNumConfigurations = 1,
 };
 
-static char s_manufacturer[] = "Flipper Devices Inc.";
-static char s_product[] = "Flipper Zero";
+static char s_manufacturer[] = "Embo Zero";
+static char s_product[] = "Embo Zero U2F";
 static char s_serial[] = "FZESP32";
 static const char* s_string_descriptor[] = {
     (const char[]){0x09, 0x04},

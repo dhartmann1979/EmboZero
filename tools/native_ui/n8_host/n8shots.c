@@ -200,7 +200,7 @@ int main(int argc, char** argv) {
             nui_draw_background(&surf, &th);
             nui_sprite(&surf, (PW - ew) / 2, 10, (const uint16_t*)eb, eb + (size_t)ew * eh * 2, ew, eh);
             hd_toast_draw(&ts[k]);
-            n8_toast_composite(fb); { void n8_toast_dump(const char*); char dn[64]; snprintf(dn,64,"/tmp/n8/card%d.ppm",k); n8_toast_dump(dn); }
+            n8_toast_composite(fb);
             save(tn[k]);
         }
     }

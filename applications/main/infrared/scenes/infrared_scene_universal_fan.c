@@ -24,6 +24,7 @@ void infrared_scene_universal_fan_on_enter(void* context) {
         infrared_scene_universal_common_item_callback,
         context);
     infrared_brute_force_add_record(brute_force, i++, "Power");
+    button_panel_set_item_label(button_panel, i - 1, "Power");
     button_panel_add_icon(button_panel, 4, 46, &I_power_text_24x5);
 
     button_panel_add_item(
@@ -38,6 +39,7 @@ void infrared_scene_universal_fan_on_enter(void* context) {
         infrared_scene_universal_common_item_callback,
         context);
     infrared_brute_force_add_record(brute_force, i++, "Mode");
+    button_panel_set_item_label(button_panel, i - 1, "Mode");
     button_panel_add_icon(button_panel, 39, 46, &I_mode_text_20x5);
 
     button_panel_add_item(
@@ -52,6 +54,7 @@ void infrared_scene_universal_fan_on_enter(void* context) {
         infrared_scene_universal_common_item_callback,
         context);
     infrared_brute_force_add_record(brute_force, i++, "Speed_up");
+    button_panel_set_item_label(button_panel, i - 1, "Speed +");
     button_panel_add_item(
         button_panel,
         i,
@@ -64,6 +67,7 @@ void infrared_scene_universal_fan_on_enter(void* context) {
         infrared_scene_universal_common_item_callback,
         context);
     infrared_brute_force_add_record(brute_force, i++, "Speed_dn");
+    button_panel_set_item_label(button_panel, i - 1, "Speed -");
     button_panel_add_item(
         button_panel,
         i,
@@ -76,6 +80,7 @@ void infrared_scene_universal_fan_on_enter(void* context) {
         infrared_scene_universal_common_item_callback,
         context);
     infrared_brute_force_add_record(brute_force, i++, "Rotate");
+    button_panel_set_item_label(button_panel, i - 1, "Rotate");
     button_panel_add_icon(button_panel, 4, 80, &I_rotate_text_24x5);
 
     button_panel_add_item(
@@ -90,6 +95,7 @@ void infrared_scene_universal_fan_on_enter(void* context) {
         infrared_scene_universal_common_item_callback,
         context);
     infrared_brute_force_add_record(brute_force, i++, "Timer");
+    button_panel_set_item_label(button_panel, i - 1, "Timer");
     button_panel_add_icon(button_panel, 4, 109, &I_timer_text_23x5);
 
     button_panel_add_label(button_panel, 5, 11, FontPrimary, "Fan remote");

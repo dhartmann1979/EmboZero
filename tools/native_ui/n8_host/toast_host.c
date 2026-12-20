@@ -29,4 +29,3 @@ void n8_toast_composite(uint16_t* fb) {
 }
 #include <stdio.h>
 void n8_toast_debug(void){ printf("w%d h%d a_center=%d a00=%d\n",t_w,t_h,t_a[(t_h/2)*t_w+t_w/2],t_a[0]); }
-void n8_toast_dump(const char* fn){ FILE* f=fopen(fn,"wb"); fprintf(f,"P6\n%d %d\n255\n",t_w,t_h); for(int i=0;i<t_w*t_h;i++){uint16_t c=(uint16_t)((t_rgb[i]<<8)|(t_rgb[i]>>8)); fputc(((c>>11)&31)*255/31,f);fputc(((c>>5)&63)*255/63,f);fputc((c&31)*255/31,f);} fclose(f);}

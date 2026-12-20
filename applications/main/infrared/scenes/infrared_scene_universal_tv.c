@@ -24,6 +24,7 @@ void infrared_scene_universal_tv_on_enter(void* context) {
         context);
     button_panel_add_icon(button_panel, 4, 38, &I_power_text_24x5);
     infrared_brute_force_add_record(brute_force, i++, "Power");
+    button_panel_set_item_label(button_panel, i - 1, "Power");
     button_panel_add_item(
         button_panel,
         i,
@@ -41,6 +42,7 @@ void infrared_scene_universal_tv_on_enter(void* context) {
     button_panel_add_icon(button_panel, 35, 66, &I_vol_tv_text_29x34);
 
     infrared_brute_force_add_record(brute_force, i++, "Mute");
+    button_panel_set_item_label(button_panel, i - 1, "Mute");
     button_panel_add_item(
         button_panel,
         i,
@@ -54,6 +56,7 @@ void infrared_scene_universal_tv_on_enter(void* context) {
         context);
 
     infrared_brute_force_add_record(brute_force, i++, "Vol_up");
+    button_panel_set_item_label(button_panel, i - 1, "Vol +");
     button_panel_add_item(
         button_panel,
         i,
@@ -66,6 +69,7 @@ void infrared_scene_universal_tv_on_enter(void* context) {
         infrared_scene_universal_common_item_callback,
         context);
     infrared_brute_force_add_record(brute_force, i++, "Ch_next");
+    button_panel_set_item_label(button_panel, i - 1, "Ch +");
     button_panel_add_item(
         button_panel,
         i,
@@ -78,6 +82,7 @@ void infrared_scene_universal_tv_on_enter(void* context) {
         infrared_scene_universal_common_item_callback,
         context);
     infrared_brute_force_add_record(brute_force, i++, "Vol_dn");
+    button_panel_set_item_label(button_panel, i - 1, "Vol -");
     button_panel_add_item(
         button_panel,
         i,
@@ -90,6 +95,7 @@ void infrared_scene_universal_tv_on_enter(void* context) {
         infrared_scene_universal_common_item_callback,
         context);
     infrared_brute_force_add_record(brute_force, i++, "Ch_prev");
+    button_panel_set_item_label(button_panel, i - 1, "Ch -");
 
     button_panel_add_label(button_panel, 25, 10, FontPrimary, "TV");
 

@@ -122,7 +122,7 @@ class NeedsDevice extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const Hint(
-          'Den T-Embed per USB anschließen. Die App weckt die Flipper-Schnittstelle selbst auf '
+          'Den T-Embed per USB anschließen. Die App weckt die qT-Embed-Bridge selbst auf '
           '(Einstellung „Gerät wecken“) und verbindet sich automatisch.',
         ),
         const SizedBox(height: 12),
@@ -173,7 +173,7 @@ const binTypes = [
   XTypeGroup(label: 'Firmware', extensions: ['bin']),
 ];
 const fapTypes = [
-  XTypeGroup(label: 'Flipper-App', extensions: ['fap']),
+  XTypeGroup(label: 'Embo-App', extensions: ['fap']),
 ];
 
 Future<String?> pickFile([List<XTypeGroup> types = const []]) async => (await openFile(acceptedTypeGroups: types))?.path;

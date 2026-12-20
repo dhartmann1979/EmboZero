@@ -151,7 +151,7 @@ class _SettingsPageState extends State<SettingsPage> {
               ),
               N8Switch(
                 label: 'Gerät wecken',
-                help: 'Schickt „qflipper“ an die Konsole, damit der T-Embed die Flipper-Schnittstelle einschaltet.',
+                help: 'Schickt „qflipper“ an die Konsole, damit der T-Embed die qT-Embed-Bridge einschaltet.',
                 value: s.wake,
                 onChanged: (v) => _set(() => s.wake = v),
               ),
@@ -173,7 +173,7 @@ class _SettingsPageState extends State<SettingsPage> {
               Buttons([
                 N8Button('Speichern', icon: Icons.save_outlined, small: true, onPressed: () => _set(() {})),
                 for (final p in ports)
-                  N8Chip('${p.path} · ${p.role == PortRole.bridge ? 'Flipper-RPC' : 'Konsole/Download'}', small: true),
+                  N8Chip('${p.path} · ${p.role == PortRole.bridge ? 'qT-Embed-Bridge' : 'Konsole/Download'}', small: true),
                 if (ports.isEmpty) const N8Chip('Kein T-Embed-Anschluss gefunden', small: true),
               ]),
             ],

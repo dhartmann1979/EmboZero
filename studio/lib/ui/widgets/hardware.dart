@@ -150,7 +150,10 @@ class TEmbedBody extends StatefulWidget {
   final Widget screen;
   final void Function(String key, {bool long})? onKey;
   final double width;
-  const TEmbedBody({super.key, required this.screen, this.onKey, this.width = 560});
+  /// Farbe des echten LED-Rings (aus dem Gerät gelesen). null = unbekannt (Akzentfarben),
+  /// voll transparent = Ring am Gerät aus.
+  final Color? ledColor;
+  const TEmbedBody({super.key, required this.screen, this.onKey, this.width = 560, this.ledColor});
   @override
   State<TEmbedBody> createState() => _TEmbedBodyState();
 }
@@ -215,7 +218,12 @@ class _TEmbedBodyState extends State<TEmbedBody> {
                   duration: const Duration(milliseconds: 90),
                   child: CustomPaint(
                     // Der echte T-Embed hat 8 RGB-LEDs (WS2812) im Ring ums Drehrad – genau die zeigen wir.
-                    painter: _KnobLedsPainter(_angle, l.accent, l.accent2),
+                    painter: _KnobLedsPainter(
+                      _angle,
+                      widget.ledColor ?? l.accent,
+                      widget.ledColor ?? l.accent2,
+                      off: widget.ledColor != null && widget.ledColor!.a == 0,
+                    ),
                     child: Container(
                     width: knob,
                     height: knob,
@@ -290,7 +298,8 @@ class _TEmbedBodyState extends State<TEmbedBody> {
 class _KnobLedsPainter extends CustomPainter {
   final double angle;
   final Color a, b;
-  _KnobLedsPainter(this.angle, this.a, this.b);
+  final bool off;
+  _KnobLedsPainter(this.angle, this.a, this.b, {this.off = false});
 
   static const leds = 8;
 
@@ -313,6 +322,11 @@ class _KnobLedsPainter extends CustomPainter {
     for (var i = 0; i < leds; i++) {
       final t = -math.pi / 2 + i * 2 * math.pi / leds;
       final p = c + Offset(math.cos(t), math.sin(t)) * (r * .8);
+      if (off) {
+        // Ring am Gerät aus: nur die dunklen LEDs
+        canvas.drawCircle(p, lr, Paint()..color = const Color(0xFF2A2622));
+        continue;
+      }
       var d = (i - pos).abs();
       d = math.min(d, leds - d);
       final k = (1 - d / 2.5).clamp(0.0, 1.0);
@@ -326,5 +340,5 @@ class _KnobLedsPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_KnobLedsPainter o) => o.angle != angle || o.a != a || o.b != b;
+  bool shouldRepaint(_KnobLedsPainter o) => o.angle != angle || o.a != a || o.b != b || o.off != off;
 }

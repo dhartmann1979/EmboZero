@@ -271,6 +271,11 @@ class Session:
         from .proto import property_pb2
         key = req.property_get_request.key
         top, _, sub = key.partition(".")
+        if top == "embo":  # Studio-Job (z. B. SD-Abgleich) auf dem LED-Ring: progress.<n>|busy|end
+            self.srv.led_jobs.append(sub)
+            self.reply(req, has_next=True, property_get_response=property_pb2.GetResponse(key=key, value="ok"))
+            self.empty(req)
+            return
         props = {"stats": self.srv.stats_props, "theme": lambda: THEME_PROPS, "devinfo": lambda: DEVICE_INFO}.get(top)
         if props is None:
             self.empty(req, PB.ERROR_INVALID_PARAMETERS)
@@ -319,6 +324,7 @@ HD_FRAME = Path(__file__).with_name("data") / "embo_hd.bin"  # 320x170 RGB565 (b
 THEME_PROPS = {
     "format.major": "1", "color.field": "34", "color.ink": "35", "color.profile_base": "32",
     "color.custom_index": "11", "display.hd": "1", "display.scale": "3", "display.menus": "1", "display.statusbar": "1",
+    "led.color": "46D26E", "led.brightness": "60", "led.effect": "0", "led.speed": "2", "led.timeout": "0", "led.count": "8",
 }
 
 
@@ -355,6 +361,7 @@ class Emulator:
         self.reboots: list[int] = []
         self.started_apps: list[str] = []
         self.inputs: list[tuple[int, int]] = []
+        self.led_jobs: list[str] = []  # empfangene embo.progress-Befehle
         self.fail_writes_over = 0
         self._stats_n = 0
         # Wie eine Bridge, die noch in der RPC-Sitzung eines früheren Programms steckt: kein Prompt, gleich Protobuf.

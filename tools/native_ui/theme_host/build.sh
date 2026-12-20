@@ -23,6 +23,6 @@ cp desk/main.c desk/desktop_i.h build_desk/
 cp $D/views/desktop_view_lock_menu.[ch] $D/views/desktop_view_embo.[ch] $D/views/desktop_view_usb_storage.[ch] \
    $D/views/desktop_events.h build_desk/views/
 cp $D/embo_pet.h $D/embo_pet_icons.h $D/embo_pet_icons.c build_desk/
-(cd build_desk && gcc $CF -I. $(echo $INC | sed 's#-Istub#-I../stub#') main.c views/*.c embo_pet_icons.c $R/components/gui/modules/button_menu.c $NUI \
+(cd build_desk && gcc $CF -I. $(echo $INC | sed 's#-Istub#-I../stub#') main.c views/*.c embo_pet_icons.c $R/components/gui/modules/button_menu.c $R/components/gui/modules/button_panel.c $R/components/toolbox/compress.c $R/components/gui/icon.c $R/components/heatshrink/heatshrink_decoder.c $R/components/heatshrink/heatshrink_encoder.c -I$R/components/heatshrink $NUI \
     -o ../desk_shots -lm -Wl,--unresolved-symbols=ignore-all)
 echo built: theme desk_shots

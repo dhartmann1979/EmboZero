@@ -1475,7 +1475,7 @@ static void beacon_spam_task(void* param) {
             current_ssid = gen_ssid;
             break;
         }
-        if(!current_ssid) current_ssid = "Flipper";
+        if(!current_ssid) current_ssid = "EmboZero";
 
         // Random Locally-Administered Unicast MAC.
         for(int i = 0; i < 6; i++) mac[i] = rand() & 0xFF;

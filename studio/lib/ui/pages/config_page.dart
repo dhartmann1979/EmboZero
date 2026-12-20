@@ -58,6 +58,8 @@ class _ConfigPageState extends State<ConfigPage> {
           try {
             theme = await d.readTheme();
             themeOld = false;
+            c.deviceLed = theme!.ledShown;
+            c.deviceLedKnown = theme!.hasLed;
           } on RpcError catch (e) {
             if (e.status != CommandStatus.ERROR_INVALID_PARAMETERS) rethrow;
             themeOld = true;
@@ -231,6 +233,55 @@ class _ConfigPageState extends State<ConfigPage> {
           ],
         ),
       ),
+      if (t.hasLed)
+        Panel(
+          'LED-Ring',
+          icon: Icons.blur_circular,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                for (final (rgb, name) in ledColors)
+                  Tooltip(
+                    message: name,
+                    child: GestureDetector(
+                      onTap: () => setState(() => t.ledColor = rgb),
+                      child: Container(
+                        width: 28,
+                        height: 28,
+                        decoration: BoxDecoration(
+                          color: rgb == 0 ? l.surface(.06) : Color(0xFF000000 | rgb),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                              color: t.ledColor == rgb ? l.text : l.glassBorder, width: t.ledColor == rgb ? 2 : 1),
+                        ),
+                        child: rgb == 0 ? Icon(Icons.block, size: 16, color: l.textDim) : null,
+                      ),
+                    ),
+                  ),
+              ]),
+              const SizedBox(height: 10),
+              N8Slider(
+                label: 'Helligkeit',
+                valueText: '${t.ledBrightness} %',
+                value: t.ledBrightness.toDouble().clamp(0, 100),
+                min: 0,
+                max: 100,
+                divisions: 20,
+                onChanged: (v) => setState(() => t.ledBrightness = v.round()),
+              ),
+              N8Select<int>(
+                label: 'Effekt',
+                value: t.ledEffect.clamp(0, ledEffects.length - 1),
+                items: [for (var i = 0; i < ledEffects.length; i++) (i, ledEffects[i])],
+                onChanged: (v) => setState(() => t.ledEffect = v ?? t.ledEffect),
+              ),
+              const SizedBox(height: 8),
+              const Hint('Wie Sound & Display → LED am Gerät. Bei Übertragungen und beim Laden zeigt der Ring '
+                  'zusätzlich den Fortschritt.'),
+            ],
+          ),
+        ),
       if (t.hd)
         Panel(
           'Darstellung',
@@ -279,6 +330,9 @@ class _ConfigPageState extends State<ConfigPage> {
                   }
                   await Future<void>.delayed(const Duration(milliseconds: 600));
                   theme = await d.readTheme();
+                  c.deviceLed = theme!.ledShown;
+                  c.deviceLedKnown = theme!.hasLed;
+                  c.changed();
                   if (mounted) setState(() {});
                 }),
         ),

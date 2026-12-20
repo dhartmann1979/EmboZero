@@ -20,7 +20,7 @@
 
 #define TAG "AirPrint"
 
-#define AIRPRINT_NAME       "Flipper AirPrint"
+#define AIRPRINT_NAME       "Embo Zero AirPrint"
 #define AIRPRINT_HOSTNAME   "flipper-airprint"
 #define AIRPRINT_TASK_STACK 8192
 
@@ -189,7 +189,7 @@ static void resp_printer_attributes(uint8_t* b, size_t* p) {
     attr_str(b, p, TAG_KEYWORD, "uri-security-supported", "none");
     attr_str(b, p, TAG_NAME, "printer-name", adv_name());
     attr_str(b, p, TAG_TEXT, "printer-info", adv_name());
-    attr_str(b, p, TAG_TEXT, "printer-make-and-model", "Flipper AirPrint 1.0");
+    attr_str(b, p, TAG_TEXT, "printer-make-and-model", "Embo Zero AirPrint 1.0");
     attr_str(b, p, TAG_TEXT, "printer-location", "virtual");
     attr_str(b, p, TAG_URI, "printer-uuid", s_uuid);
     attr_str(b, p, TAG_URI, "printer-more-info", more);
@@ -823,7 +823,7 @@ static void handle_connection(int sock) {
             }
         } else {
             /* GET/HEAD o.ä. → Statuszeile */
-            send_simple(sock, "200 OK", "Flipper AirPrint running\n");
+            send_simple(sock, "200 OK", "Embo Zero AirPrint running\n");
         }
 
         if(conn_close) break;
@@ -905,7 +905,7 @@ static bool mdns_add_printer(const char* name, const char* uuid_bare, const char
         {"ty", name},
         {"adminurl", adminurl},
         {"note", "virtual"},
-        {"product", "(Flipper AirPrint)"},
+        {"product", "(Embo Zero AirPrint)"},
         {"pdl", "application/pdf,image/urf,image/jpeg"},
         {"URF", "CP1,IS1-5-7,MT1-3-4-5-8-10-11-12-13,RS300,SRGB24,V1.4,W8,DM1"},
         {"Color", "T"},

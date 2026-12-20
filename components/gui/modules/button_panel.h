@@ -52,6 +52,14 @@ void button_panel_reset_selection(ButtonPanel* button_panel);
  */
 void button_panel_reserve(ButtonPanel* button_panel, size_t reserve_x, size_t reserve_y);
 
+/** Caption of the button with this index on the HD screen (string must stay valid).
+ *
+ * @param      button_panel  ButtonPanel instance
+ * @param      index         index given to button_panel_add_item()
+ * @param      label         caption, e.g. "Power"
+ */
+void button_panel_set_item_label(ButtonPanel* button_panel, uint32_t index, const char* label);
+
 /** Add item to button_panel module.
  *
  * Have to set element in bounds of allocated size by X and by Y.

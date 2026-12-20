@@ -7,6 +7,7 @@ import 'package:crypto/crypto.dart' as crypto;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:port_studio/content/sd_content.dart';
 import 'package:port_studio/device/device.dart';
+import 'package:port_studio/device/device_config.dart';
 import 'package:port_studio/device/ports.dart';
 import 'package:port_studio/device/rpc.dart';
 import 'package:port_studio/proto/flipper.pb.dart';
@@ -166,6 +167,17 @@ void main() {
       expect(await dev.read('/ext/conf/user.txt'), [9, 9, 9]); // eigene Änderung bleibt
       expect(await dev.read('/ext/apps/Games/a.fap'), [2, 2, 2]);
       expect(await planSync(dev, v2, cardManifest: (await readCardState(dev)).$2), isEmpty);
+    });
+
+    test('LED-Ring: Farbe lesen, Fortschritt melden', () async {
+      final t = await dev.readTheme();
+      expect(t.ledColor, 0x46D26E);
+      expect(t.ledBrightness, 60);
+      expect(t.ledCount, 8);
+      expect(t.ledShown, 0x46D26E);
+      expect(t.args, contains('led=46D26E ledbright=60 ledeffect=0'));
+      await dev.ledProgress(42);
+      await dev.ledProgress(-1);
     });
 
     test('OTA-Update', () async {

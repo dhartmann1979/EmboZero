@@ -9,7 +9,8 @@
 #include <math.h>
 #include <string.h>
 #include <furi.h>
-#include "../gui_i.h"
+#include "../gui.h"
+void gui_update(Gui* gui); /* gui_i.h, kept out so host previews build */
 
 #define TOAST_MAX_W 300
 #define TOAST_MAX_H 128

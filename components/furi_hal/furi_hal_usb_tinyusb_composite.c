@@ -98,7 +98,7 @@ static const uint8_t s_composite_config_desc[] = {
     /* MSC */
     TUD_MSC_DESCRIPTOR(
         ITF_NUM_MSC,
-        6 /* iInterface = "Flipper Storage" */,
+        6 /* iInterface = "Embo Zero Storage" */,
         MSC_EP_OUT,
         MSC_EP_IN,
         MSC_EP_BUF_SIZE),
@@ -180,9 +180,9 @@ static bool furi_hal_usb_composite_install_internal(
     s_string_descriptor[1] = s_manuf;
     s_string_descriptor[2] = s_product;
     s_string_descriptor[3] = s_serial;
-    s_string_descriptor[4] = "Flipper HID";
+    s_string_descriptor[4] = "Embo Zero HID";
     s_string_descriptor[5] = "qT-Embed Bridge";
-    s_string_descriptor[6] = "Flipper Storage";
+    s_string_descriptor[6] = "Embo Zero Storage";
 
     /* VID/PID */
     if(vid) s_device_descriptor.idVendor = vid;

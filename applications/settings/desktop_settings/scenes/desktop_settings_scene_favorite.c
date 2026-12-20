@@ -14,7 +14,7 @@
 
 #define NONE_APPLICATION_INDEX (1)
 #define NONE_APPLICATION_NAME  "None (disable)"
-#define LOCK_APPLICATION_NAME  "Lock Flipper"
+#define LOCK_APPLICATION_NAME  "Lock Embo Zero"
 
 #define EXTERNAL_APPLICATION_INDEX (2)
 #define EXTERNAL_APPLICATION_NAME  ("[Select App]")

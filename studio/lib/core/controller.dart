@@ -13,6 +13,7 @@ import '../content/sd_content.dart';
 import '../device/channel.dart';
 import '../device/android_usb.dart';
 import '../device/device.dart';
+import '../device/device_config.dart';
 import '../device/hd_screen.dart';
 import '../device/network.dart';
 import '../device/ports.dart';
@@ -59,6 +60,9 @@ class AppController extends ChangeNotifier {
   final frame = ValueNotifier<Uint8List?>(null);
   /// Farbbild des Displays (HD-Firmware); null bei Mono-Bild.
   final hdImage = ValueNotifier<ui.Image?>(null);
+  /// Farbe des LED-Rings am Gerät (0xRRGGBB, null = aus); nur gültig, wenn [deviceLedKnown].
+  int? deviceLed;
+  bool deviceLedKnown = false;
   HdScreen? _hd;
   bool _hdDecoding = false, _hdDirty = false;
   /// Abgeschnittene Farbbilder (Firmware bis 2.7.0); ab zwei Mono-Bild bis zum nächsten Verbinden.
@@ -452,6 +456,14 @@ class AppController extends ChangeNotifier {
       try {
         power = await d.powerInfo();
       } catch (_) {}
+      try {
+        // LED-Ring ums Drehrad: das Studio zeigt ihn in der Gerätefarbe (Firmware ab 2.9.0)
+        final t = await d.readTheme();
+        deviceLed = t.hasLed ? t.ledShown : null;
+        deviceLedKnown = t.hasLed;
+      } catch (_) {
+        deviceLedKnown = false;
+      }
     },
     quiet: true,
     showError: false,

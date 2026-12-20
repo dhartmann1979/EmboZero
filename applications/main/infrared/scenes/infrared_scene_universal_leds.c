@@ -27,6 +27,7 @@ void infrared_scene_universal_leds_on_enter(void* context) {
         context);
     button_panel_add_icon(button_panel, 15, 34, &I_on_text_9x5);
     infrared_brute_force_add_record(brute_force, i++, "Power_on");
+    button_panel_set_item_label(button_panel, i - 1, "On");
 
     button_panel_add_item(
         button_panel,
@@ -41,6 +42,7 @@ void infrared_scene_universal_leds_on_enter(void* context) {
         context);
     button_panel_add_icon(button_panel, 38, 34, &I_off_text_12x5);
     infrared_brute_force_add_record(brute_force, i++, "Power_off");
+    button_panel_set_item_label(button_panel, i - 1, "Off");
 
     button_panel_add_item(
         button_panel,
@@ -54,6 +56,7 @@ void infrared_scene_universal_leds_on_enter(void* context) {
         infrared_scene_universal_common_item_callback,
         context);
     infrared_brute_force_add_record(brute_force, i++, "Brightness_up");
+    button_panel_set_item_label(button_panel, i - 1, "Bright +");
 
     button_panel_add_item(
         button_panel,
@@ -68,6 +71,7 @@ void infrared_scene_universal_leds_on_enter(void* context) {
         context);
     button_panel_add_icon(button_panel, 12, 64, &I_brightness_text_40x5);
     infrared_brute_force_add_record(brute_force, i++, "Brightness_dn");
+    button_panel_set_item_label(button_panel, i - 1, "Bright -");
 
     button_panel_add_item(
         button_panel,
@@ -81,6 +85,7 @@ void infrared_scene_universal_leds_on_enter(void* context) {
         infrared_scene_universal_common_item_callback,
         context);
     infrared_brute_force_add_record(brute_force, i++, "Red");
+    button_panel_set_item_label(button_panel, i - 1, "Red");
     button_panel_add_item(
         button_panel,
         i,
@@ -93,6 +98,7 @@ void infrared_scene_universal_leds_on_enter(void* context) {
         infrared_scene_universal_common_item_callback,
         context);
     infrared_brute_force_add_record(brute_force, i++, "Green");
+    button_panel_set_item_label(button_panel, i - 1, "Green");
     button_panel_add_item(
         button_panel,
         i,
@@ -105,6 +111,7 @@ void infrared_scene_universal_leds_on_enter(void* context) {
         infrared_scene_universal_common_item_callback,
         context);
     infrared_brute_force_add_record(brute_force, i++, "Blue");
+    button_panel_set_item_label(button_panel, i - 1, "Blue");
     button_panel_add_item(
         button_panel,
         i,
@@ -118,6 +125,7 @@ void infrared_scene_universal_leds_on_enter(void* context) {
         context);
     button_panel_add_icon(button_panel, 19, 121, &I_color_text_24x5);
     infrared_brute_force_add_record(brute_force, i++, "White");
+    button_panel_set_item_label(button_panel, i - 1, "White");
 
     button_panel_add_label(button_panel, 20, 9, FontPrimary, "LEDs");
 

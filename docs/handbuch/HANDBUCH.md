@@ -154,6 +154,28 @@ rechts (▸) die Aktion, in der Mitte (●) die OK-Aktion. Die **farbige Verlauf
 Wahl, die gläserne die Alternative. ◀ und ▶ (Drehrad gedrückt halten und drehen) lösen die Knöpfe links und rechts
 aus, kurz drücken die Mitte, die Seitentaste bricht ab.
 
+### Meldungen, Hinweise und Fortschritt (neu in 2.9)
+
+![Meldung](bilder/26_popup_gespeichert.png)
+
+Alle Meldungen (*Gespeichert!*, *Sende …*, Fehler) erscheinen in HD: links das Bild, meist Embo, mit einem
+weichen Schein in der App-Farbe, rechts Titel und Text.
+
+![Gesperrt](bilder/27_hinweis_gesperrt.png)
+![Laden](bilder/27b_laden.png)
+
+Kurze Hinweise (gesperrt, entsperrt, wie man entsperrt) kommen als Glaskarte über den Bildschirm und verschwinden
+von selbst. Beim Einstecken des Ladekabels zeigt Embo Zero ein paar Sekunden die **Ladekarte** mit Ladestand und
+geschätzter Restzeit; der LED-Ring füllt sich dabei grün bis zum Ladestand, die nächste LED atmet.
+
+![Firmware-Update](bilder/28_fortschritt_update.png)
+![SD-Abgleich](bilder/28b_fortschritt_sd.png)
+
+Längere Vorgänge (Firmware-Update, WLAN-Modul-Update, SD-Abgleich, Infrarot-Suchlauf) zeigen einen
+**Fortschrittsring** mit Prozent. Der **LED-Ring zeigt denselben Fortschritt**: die LEDs füllen sich reihum in
+der eingestellten LED-Farbe. Bei Übertragungen vom Studio (Dateien, SD-Abgleich) läuft das ebenso; ohne bekannte
+Größe kreist ein Lichtpunkt. Danach geht der Ring wieder in seinen normalen Zustand.
+
 ## 7. Dateien auswählen
 
 ![Dateibrowser](bilder/05_dateibrowser.png)
@@ -218,6 +240,11 @@ Die Punkte unten zeigen die Seite, oben rechts steht die Nummer der Taste. Die K
 **Edit** stehen am Ende und haben einen farbigen Rand:
 
 ![Fernbedienung, Seite 2](bilder/25b_fernbedienung_seite2.png)
+
+![Universal-Fernbedienung](bilder/29_universal_fernbedienung.png)
+
+Auch die **Universal-Fernbedienungen** (*Infrared → Universal Remotes*: TV, Audio, Klima, Ventilator, Projektor,
+LEDs) sind jetzt Glas-Kacheln mit Symbol und Beschriftung. Drehen wählt die nächste Taste, Drücken sendet.
 
 ### FRN: Funken übers Internet (neu in 2.8)
 

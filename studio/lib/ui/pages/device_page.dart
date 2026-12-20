@@ -93,6 +93,9 @@ class _DevicePageState extends State<DevicePage> {
                 Center(
                   child: TEmbedBody(
                     width: box.maxWidth.clamp(280, 900),
+                    ledColor: !c.deviceLedKnown
+                        ? null
+                        : (c.deviceLed == null ? const Color(0x00000000) : Color(0xFF000000 | c.deviceLed!)),
                     onKey: (k, {bool long = false}) {
                       _focus.requestFocus();
                       c.press(k, long: long);

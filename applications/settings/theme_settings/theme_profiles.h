@@ -15,7 +15,7 @@ typedef struct {
 } ThemeProfileInfo;
 
 static const ThemeProfileInfo theme_profiles[THEME_PROFILE_COUNT] = {
-    {"Classic", "Black on Flipper orange"},
+    {"Classic", "Black on classic orange"},
     {"T-Embed", "Amber on deep black"},
     {"N8 Night", "Night sky, ice blue (default)"},
     {"Ocean", "Deep sea, cyan"},

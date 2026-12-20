@@ -15,7 +15,7 @@ class ThemeProfile {
 
 /// Wie theme_profiles.h / ui_profile_value[] in der Firmware (Eintrag 0 = Classic).
 const themeProfiles = [
-  ThemeProfile('Classic', 'Schwarz auf Flipper-Orange', 0xFF8C00, 0x000000),
+  ThemeProfile('Classic', 'Schwarz auf klassischem Orange', 0xFF8C00, 0x000000),
   ThemeProfile('T-Embed', 'Bernstein auf Schwarz', 0x0B0704, 0xFF8A1F),
   ThemeProfile('N8 Night', 'Nachthimmel, Eisblau (Standard)', 0x070B17, 0x5AC8FA),
   ThemeProfile('Ocean', 'Tiefsee, Cyan', 0x04121C, 0x22D3EE),
@@ -32,12 +32,48 @@ const themeProfiles = [
 /// FuriHalDisplayScaleMode-Werte mit Namen (Reihenfolge wie im Theme-Menü).
 const themeScales = [(3, 'HD'), (0, 'Smooth'), (1, 'Sharp 2x'), (2, 'Classic')];
 
+/// LED-Farben wie im Menü Sound & Display → LED Color (notification_settings_app.c).
+const ledColors = [
+  (0x000000, 'Aus'),
+  (0xFF0000, 'Rot'),
+  (0x00FF00, 'Grün'),
+  (0x0000FF, 'Blau'),
+  (0x00FFFF, 'Cyan'),
+  (0xFF1DCE, 'Magenta'),
+  (0xFFFF00, 'Gelb'),
+  (0xFFFFFF, 'Weiß'),
+  (0xFFA500, 'Orange'),
+  (0x8F00FF, 'Lila'),
+];
+
+/// LedEffect der Firmware (notification_app.h), Reihenfolge = Wert.
+const ledEffects = ['Dauerlicht', 'Aus', 'Atmen', 'Lauflicht', 'Regenbogen', 'Blitzen', 'Scanner', 'Funkeln', 'Wischen'];
+
 class DeviceTheme {
   int profile; // -1 = eigene Farbe / Palette
   int? custom; // RGB der eigenen Feldfarbe
   int scale;
   bool nativeMenus, hdStatusBar, hd;
-  DeviceTheme({this.profile = 2, this.custom, this.scale = 3, this.nativeMenus = true, this.hdStatusBar = true, this.hd = true});
+  /// LED-Ring ums Drehrad (Firmware ab 2.9.0 meldet und nimmt ihn an; null = unbekannt).
+  int? ledColor;
+  int ledBrightness, ledEffect, ledCount;
+  DeviceTheme({
+    this.profile = 2,
+    this.custom,
+    this.scale = 3,
+    this.nativeMenus = true,
+    this.hdStatusBar = true,
+    this.hd = true,
+    this.ledColor,
+    this.ledBrightness = 50,
+    this.ledEffect = 0,
+    this.ledCount = 8,
+  });
+
+  bool get hasLed => ledColor != null && ledCount > 0;
+
+  /// Farbe, die der Ring gerade zeigt (null = dunkel).
+  int? get ledShown => !hasLed || ledEffect == 1 || ledColor == 0 ? null : ledColor;
 
   /// Aus der Eigenschaft „theme“ (Firmware ab 2.8.0).
   factory DeviceTheme.fromProperty(Map<String, String> p) {
@@ -58,6 +94,10 @@ class DeviceTheme {
       nativeMenus: p['display.menus'] != '0',
       hdStatusBar: p['display.statusbar'] != '0',
       hd: p['display.hd'] != '0',
+      ledColor: int.tryParse(p['led.color'] ?? '', radix: 16),
+      ledBrightness: i('led.brightness', 50),
+      ledEffect: i('led.effect', 0),
+      ledCount: i('led.count', 8),
     );
   }
 
@@ -70,6 +110,9 @@ class DeviceTheme {
       b.write(' profile=$profile');
     }
     if (hd) b.write(' scale=$scale menus=${nativeMenus ? 1 : 0} statusbar=${hdStatusBar ? 1 : 0}');
+    if (hasLed) {
+      b.write(' led=${ledColor!.toRadixString(16).padLeft(6, '0').toUpperCase()} ledbright=$ledBrightness ledeffect=$ledEffect');
+    }
     return b.toString();
   }
 }
@@ -77,6 +120,15 @@ class DeviceTheme {
 extension ThemeOnDevice on Device {
   Future<DeviceTheme> readTheme() async => DeviceTheme.fromProperty(await property('theme'));
   Future<void> applyTheme(DeviceTheme t) => appStart('Theme', t.args);
+
+  /// Fortschritt einer längeren Übertragung auf dem LED-Ring (0–100, null = läuft, -1 = fertig).
+  /// Ab Embo Zero 2.9.0; ältere Firmware kennt „embo.*“ nicht, Fehler werden ignoriert.
+  Future<void> ledProgress(int? percent) async {
+    final v = percent == null ? 'busy' : (percent < 0 ? 'end' : '${percent.clamp(0, 100)}');
+    try {
+      await property('embo.progress.$v');
+    } catch (_) {}
+  }
 }
 
 // ── WLAN ───────────────────────────────────────────────────────────────

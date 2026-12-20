@@ -18,7 +18,7 @@ void wlan_app_scene_airprint_menu_on_enter(void* context) {
     WlanApp* app = context;
     submenu_reset(app->submenu);
     submenu_set_header(app->submenu, "AirPrint");
-    submenu_add_item(app->submenu, "Print to Flipper", AirPrintMenuPrint, airprint_menu_cb, app);
+    submenu_add_item(app->submenu, "Print to Embo Zero", AirPrintMenuPrint, airprint_menu_cb, app);
     submenu_add_item(app->submenu, "Spam Printers", AirPrintMenuSpam, airprint_menu_cb, app);
     submenu_add_item(app->submenu, "Hijack Printer", AirPrintMenuHijack, airprint_menu_cb, app);
     view_dispatcher_switch_to_view(app->view_dispatcher, WlanAppViewSubmenu);

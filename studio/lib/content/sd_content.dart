@@ -9,6 +9,7 @@ import 'package:crypto/crypto.dart' as crypto;
 import 'package:path/path.dart' as p;
 
 import '../device/device.dart';
+import '../device/device_config.dart';
 
 const sdRoot = '/ext';
 const appsDir = 'apps';
@@ -195,6 +196,7 @@ Future<int> applySync(
   var done = 0, count = 0;
   final made = <String>{};
   var complete = true;
+  var ledAt = DateTime.fromMillisecondsSinceEpoch(0);
   for (final item in plan) {
     if (cancelled?.call() ?? false) {
       complete = false;
@@ -205,10 +207,16 @@ Future<int> applySync(
     final d = pp.dirname(remote);
     if (made.add(d)) await dev.makedirs(d);
     final base = done;
+    // Gesamtfortschritt auf dem LED-Ring des Geräts (höchstens einmal pro Sekunde)
+    if (total > 0 && DateTime.now().difference(ledAt) > const Duration(seconds: 1)) {
+      ledAt = DateTime.now();
+      await dev.ledProgress(done * 100 ~/ total);
+    }
     await dev.write(remote, b.files[item.path]!.data(), progress: (c, _) => progress?.call(base + c, total, item.path));
     done += item.size;
     count++;
   }
+  await dev.ledProgress(-1);
   if (complete) {
     for (final name in [sdManifestFile, sdVersionFile]) {
       final f = b.files[name];

@@ -356,12 +356,13 @@ static void theme_app_free(ThemeApp* app) {
 /* The Studio starts this app over RPC with arguments instead of opening the
  * screens: "studio profile=2 custom=1E90FF scale=3 menus=1 statusbar=1".
  * Every key is optional; profile -1 keeps the colours, custom picks the field
- * colour by hand. Applied and saved at once, then the app ends. */
+ * colour by hand. LED ring: led=RRGGBB ledbright=0..100 ledeffect=<LedEffect>.
+ * Applied and saved at once, then the app ends. */
 static bool theme_apply_args(const char* args) {
     if(!args || strncmp(args, "studio", 6) != 0) return false;
     NotificationApp* notification = furi_record_open(RECORD_NOTIFICATION);
     NotificationSettings* s = &notification->settings;
-    bool colours = false;
+    bool colours = false, leds = false;
     const char* p = args + 6;
     while(*p) {
         while(*p == ' ' || *p == ';') p++;
@@ -375,7 +376,13 @@ static bool theme_apply_args(const char* args) {
         }
         p++;
         char* end = NULL;
-        if(!strcmp(key, "custom")) {
+        if(!strcmp(key, "led")) {
+            const unsigned long rgb = strtoul(p, &end, 16);
+            if(end != p) {
+                s->led_color = rgb & 0xFFFFFF;
+                leds = true;
+            }
+        } else if(!strcmp(key, "custom")) {
             const unsigned long rgb = strtoul(p, &end, 16);
             if(end != p) {
                 s->ui_custom_color = rgb & 0xFFFFFF;
@@ -396,6 +403,12 @@ static bool theme_apply_args(const char* args) {
                     notification_set_ui_scale_mode(notification, (uint8_t)v);
                 } else if(!strcmp(key, "menus") && furi_hal_display_get_h_res() > 128) {
                     notification_set_ui_native_menus(notification, v != 0);
+                } else if(!strcmp(key, "ledbright") && v >= 0 && v <= 100) {
+                    s->led_brightness = v / 100.0f;
+                    leds = true;
+                } else if(!strcmp(key, "ledeffect") && v >= 0 && v < LedEffectCount) {
+                    s->led_effect = (uint8_t)v;
+                    leds = true;
                 } else if(!strcmp(key, "statusbar") && furi_hal_display_get_h_res() > 128) {
                     momentum_settings_set_hd_statusbar(v != 0);
                     momentum_settings_save();
@@ -405,10 +418,9 @@ static bool theme_apply_args(const char* args) {
         p = end && end != p ? end : p;
         while(*p && *p != ' ' && *p != ';') p++;
     }
-    if(colours) {
-        notification_apply_ui_color(notification);
-        notification_message_save_settings(notification);
-    }
+    if(colours) notification_apply_ui_color(notification);
+    if(leds) notification_apply_led_color(notification);
+    if(colours || leds) notification_message_save_settings(notification);
     furi_record_close(RECORD_NOTIFICATION);
     return true;
 }

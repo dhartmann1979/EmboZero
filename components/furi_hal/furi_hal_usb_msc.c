@@ -85,7 +85,7 @@ bool furi_hal_usb_msc_is_removal_locked(void) {
  * drive as offline (safe to eject) without disconnecting the whole device.
  * ───────────────────────────────────────────────────────────────────── */
 
-static const char s_vendor_id[] = "Flipper ";
+static const char s_vendor_id[] = "EmboZero";
 static const char s_product_id[] = "ESP32 SD-Card   ";
 static const char s_product_rev[] = "1.0 ";
 
