@@ -46,7 +46,7 @@ Beim ersten Start fehlt das FRN-Konto. Es gibt drei Wege, es einzutragen:
 
 1. **Am T-Embed:** 2× OK → *Konto* (Rufzeichen, Name, Ort, E-Mail, Kennwort, Gerätename) und *Server*.
 2. **Embo Zero Studio:** Seite *FRN* liest und schreibt die Einstellungen per USB, mit Kennwort.
-3. **N8 Client im CPS-Modus** (ab 1.84.0) über WLAN, siehe unten.
+3. **N8 Client im CPS-Modus**: am PC per USB-Kabel (ab N8 Client 1.85.0) oder über WLAN (ab 1.84.0), siehe unten.
 
 Voreingestellt ist der Server *Auf der NachtSchicht* (`frn.auf-der-nachtschicht.de:10024`, Backup
 `frn-backup.auf-der-nachtschicht.de:10024`). Ist die Verbindung weg, versucht die App es nach 3 bis 60 Sekunden
@@ -72,7 +72,15 @@ und zeigt den Grund.
 
 ### Mit dem N8 Client programmieren (CPS)
 
-Solange die FRN-App läuft, wartet sie im WLAN auf den N8 Client, genau wie ein Android-Gerät mit N8 Client.
+**Am USB-Kabel (ab N8 Client 1.85.0, Windows, macOS, Linux):** T-Embed anstecken, im N8 Client
+*CPS → Mit Gerät verbinden*. Unter *USB* steht **Embo Zero (T-Embed)**, ADB ist dafür nicht nötig. Der Client
+schaltet den T-Embed selbst in den Programmier-Modus und liest und schreibt den Codeplug direkt auf der SD-Karte,
+ohne PIN und mit Kennwort. Die FRN-App muss dafür nicht laufen. Läuft sie, übernimmt sie den neuen Stand nach
+etwa 3 Sekunden selbst (verbindet nur neu, wenn sich die Anmeldung geändert hat). Auch WLAN-Netze lassen sich so
+speichern: das Netz landet in `/ext/wifi`, und der T-Embed verbindet sich beim nächsten WLAN-Start damit.
+Das Embo Zero Studio muss dabei geschlossen sein, weil es die USB-Schnittstelle belegt.
+
+**Über WLAN:** Solange die FRN-App läuft, wartet sie im WLAN auf den N8 Client, genau wie ein Android-Gerät mit N8 Client.
 
 1. Im N8 Client am PC *CPS → Mit Gerät verbinden → WLAN*. Der T-Embed erscheint als *Embo Zero (T-Embed)*.
 2. Am T-Embed **„Gerät programmieren?“** mit OK erlauben.
@@ -84,8 +92,8 @@ Solange die FRN-App läuft, wartet sie im WLAN auf den N8 Client, genau wie ein 
 | ![Erlauben](frn/bilder/09_cps_erlauben.png) | ![PIN](frn/bilder/10_cps_pin.png) |
 
 Das **Kennwort** schickt der N8 Client nur mit, wenn am T-Embed *Kennwort über WLAN annehmen* an ist
-(Standard: aus). Sonst bleibt das Kennwort auf dem Gerät unverändert. WLAN-Netze stellt die CPS beim T-Embed nicht
-ein, das geht im Embo Zero Studio oder unter *Settings → WiFi*.
+(Standard: aus). Sonst bleibt das Kennwort auf dem Gerät unverändert. WLAN-Netze stellt die CPS über WLAN beim
+T-Embed nicht ein, das geht am USB-Kabel, im Embo Zero Studio oder unter *Settings → WiFi*.
 
 ## Gateway FRN ↔ PMR446 (ab 2.8.2)
 

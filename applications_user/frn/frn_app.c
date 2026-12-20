@@ -137,6 +137,10 @@ typedef struct {
     gsm gw_enc;
     uint8_t* gw_pkt;
     bool gw_monitor_open;
+
+    /* codeplug written by someone else (N8 Client or Studio over USB): taken over while running */
+    volatile uint32_t cp_hash;
+    uint32_t cp_check_at;
 } FrnApp;
 
 static FrnApp* g_app; /* the draw callback gets no context */
@@ -164,9 +168,25 @@ static void cfg_unlock(FrnApp* app) {
     furi_mutex_release(app->cfg_lock);
 }
 
+/* FNV-1a over the codeplug file as it is on the SD card, 0 when missing */
+static uint32_t cp_file_hash(void) {
+    char* t = frn_file_read(FRN_CODEPLUG, 256 * 1024);
+    if(!t) return 0;
+    uint32_t h = 2166136261u;
+    for(const char* c = t; *c; c++) h = (h ^ (uint8_t)*c) * 16777619u;
+    free(t);
+    return h ? h : 1;
+}
+
+/* remember the file as we wrote or read it, so only foreign changes count */
+static void cp_mark(FrnApp* app) {
+    app->cp_hash = cp_file_hash();
+}
+
 static void save(FrnApp* app) {
     cfg_lock(app);
     if(!frn_config_save(&app->cfg)) FURI_LOG_W(TAG, "codeplug not saved");
+    cp_mark(app);
     cfg_unlock(app);
 }
 
@@ -493,6 +513,7 @@ static bool cps_write(void* ctx, const char* json, bool remote, bool* pw, char* 
     const bool take_pw = !remote || app->cfg.cps_password;
     bool ok = frn_config_from_json(&app->cfg, json, take_pw, err, err_len);
     if(ok) ok = frn_config_save(&app->cfg);
+    if(ok) cp_mark(app);
     const bool reconnect = ok && login_differs(before, &app->cfg);
     *pw = take_pw && strcmp(before->password, app->cfg.password) != 0;
     memset(before, 0, sizeof(FrnConfig));
@@ -513,6 +534,7 @@ static bool cps_undo(void* ctx) {
     char err[64];
     cfg_lock(app);
     bool ok = frn_config_from_json(&app->cfg, t, true, err, sizeof(err)) && frn_config_save(&app->cfg);
+    if(ok) cp_mark(app);
     cfg_unlock(app);
     free(t);
     if(ok) {
@@ -1373,6 +1395,7 @@ static void menu_cb(void* ctx, uint32_t index) {
     case MReload:
         cfg_lock(app);
         frn_config_load(&app->cfg);
+        cp_mark(app);
         cfg_unlock(app);
         cps_update(app);
         pmr_update(app);
@@ -1516,6 +1539,38 @@ static bool nav_event(void* ctx) {
     return true; /* Back on the main view is handled by main_input */
 }
 
+/* The N8 Client (from 1.85.0) and the Embo Zero Studio write the codeplug straight to the SD card over USB, also
+ * while the app runs. Every few seconds compare the file with what the app last wrote or read; a foreign change is
+ * taken over like a CPS write over WLAN (reconnect only when the login changed). Not while sending. */
+static void cp_watch(FrnApp* app, uint32_t now) {
+    if(now - app->cp_check_at < 3000 || app->ptt || app->gw_tx) return;
+    app->cp_check_at = now;
+    const uint32_t h = cp_file_hash();
+    if(!h || h == app->cp_hash) return;
+    FrnConfig* before = malloc(sizeof(FrnConfig));
+    if(!before) return;
+    cfg_lock(app);
+    *before = app->cfg;
+    const bool ok = frn_config_load(&app->cfg);
+    if(ok) {
+        app->cfg.pmr_afc_hz = before->pmr_afc_hz; /* learned offset of this radio stays */
+    } else {
+        app->cfg = *before; /* half-written or broken file: keep going, check again later */
+    }
+    const bool reconnect = ok && login_differs(before, &app->cfg);
+    app->cp_hash = h;
+    memset(before, 0, sizeof(FrnConfig));
+    free(before);
+    cfg_unlock(app);
+    if(!ok) return;
+    FURI_LOG_I(TAG, "codeplug changed on the SD card, taken over");
+    apply_audio(app);
+    cps_update(app);
+    pmr_update(app);
+    toast(app, "Einstellungen vom Rechner übernommen");
+    if(reconnect) view_dispatcher_send_custom_event(app->vd, EvReconnect);
+}
+
 static void tick(void* ctx) {
     FrnApp* app = ctx;
     const uint32_t now = furi_get_tick();
@@ -1544,6 +1599,7 @@ static void tick(void* ctx) {
         if(app->page == FrnPageRadio) toast(app, "OK halten: Senden · 2× OK: Menü");
     }
     gw_tick(app, now);
+    cp_watch(app, now);
     /* TX limit */
     if(app->ptt && now - app->ptt_on_at > (uint32_t)app->cfg.tx_timeout_sec * 1000) {
         ptt_off(app);
@@ -1574,6 +1630,7 @@ int32_t frn_app(void* p) {
     frn_dir_make(FRN_DIR);
     const bool had_file = frn_config_load(&app->cfg);
     if(!had_file) app->cfg.auto_connect = true;
+    cp_mark(app);
 
     const FrnCallbacks cb = {cb_voice, cb_rx_start, cb_rx_end, cb_tx_state, cb_changed, cb_notice, app};
     app->client = frn_client_alloc(&cb);
