@@ -11,7 +11,7 @@ typedef enum {
     FrnPageCount,
 } FrnPage;
 
-#define FRN_INFO_ROWS 14
+#define FRN_INFO_ROWS 20
 
 typedef struct {
     FrnPage page;

@@ -640,8 +640,8 @@ static LoginResult do_login(FrnClient* c) {
     if(!b) return LoginRetry;
     snprintf(
         b, 600,
-        "CT:<VX>2014003</VX><EA>%s</EA><PW>%s</PW><ON>%s</ON><CL>2</CL><BC>%s</BC><DS>%s</DS><NN>%s</NN><CT>%s</CT><NT>%s</NT>",
-        em, pw, on, bc, ds, nn, ct, nt);
+        "CT:<VX>2014003</VX><EA>%s</EA><PW>%s</PW><ON>%s</ON><CL>%d</CL><BC>%s</BC><DS>%s</DS><NN>%s</NN><CT>%s</CT><NT>%s</NT>",
+        em, pw, on, l->gateway ? 1 : 2, bc, ds, nn, ct, nt);
     cmd(c, b);
     memset(b, 0, 600);
     char ver[48];

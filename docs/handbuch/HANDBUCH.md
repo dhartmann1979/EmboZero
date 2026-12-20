@@ -215,6 +215,12 @@ T-Embed fragt dann „Gerät programmieren?“ und zeigt eine PIN, die du im N8 
 
 ![FRN PIN](bilder/22_frn_cps_pin.png)
 
+**Gateway (ab 2.8.2):** *Menü → Modus: Gateway FRN-PMR* verbindet FRN mit einem analogen PMR446-Kanal über den
+eingebauten CC1101. FRN-Ton geht auf den Funkkanal, eine offene Rauschsperre geht nach FRN. Senden auf PMR ist ab Werk
+aus.
+
+![FRN-Gateway](bilder/23_frn_gateway.png)
+
 Alles Weitere: [FRN.md](../FRN.md).
 
 ## 10. Theme: Farben und Darstellung

@@ -40,6 +40,17 @@ int main(void) {
     back = frn_file_read(FRN_CODEPLUG, 100000);
     CHECK(back && strstr(back, "\"newKey\"") && strstr(back, "\"emboChannel\""));
     free(back);
+    /* gateway keys (N8 names) and device keys survive a round trip */
+    const char* gwj = "{\"n8codeplug\":1,\"settings\":{\"opMode\":\"gateway\",\"gwFreq\":\"446.08125\",\"gwTone\":\"CTC\","
+        "\"gwToneVal\":\"94.8\",\"gwTailMs\":800,\"gwRadioTimeoutSec\":120}}";
+    FrnConfig g = d;
+    CHECK(frn_config_from_json(&g, gwj, false, err, sizeof(err)));
+    CHECK(g.op_mode == 1 && strcmp(g.gw_freq, "446.08125") == 0 && strcmp(g.gw_tone_val, "94.8") == 0);
+    CHECK(g.gw_tail_ms == 800 && g.gw_radio_timeout_sec == 120 && !g.pmr_tx && g.pmr_squelch_dbm == -100);
+    g.pmr_tx = true; g.pmr_afc_hz = -1200;
+    frn_config_save(&g);
+    FrnConfig h;
+    CHECK(frn_config_load(&h) && h.op_mode == 1 && h.pmr_tx && h.pmr_afc_hz == -1200 && strcmp(h.gw_tone, "CTC") == 0);
     /* garbage file -> defaults */
     frn_file_write(FRN_CODEPLUG, "nonsense", 8);
     CHECK(!frn_config_load(&c) && c.server_count == 1 && strcmp(c.servers[0].host, "frn.auf-der-nachtschicht.de") == 0);

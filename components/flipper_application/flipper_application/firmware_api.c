@@ -96,6 +96,7 @@
 #include <furi_hal_spi_bus.h>
 #include <furi_hal_speaker.h>
 #include <furi_hal_mic.h>
+#include <furi_hal_subghz_bits.h>
 #include <ambe2.h> /* n8vocoder: DMR voice (SDR app) */
 #include <furi_hal_display.h>
 #include <furi_hal_bt.h>
@@ -344,6 +345,7 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0x031b8511, .address = (uint32_t)subghz_block_generic_deserialize_check_count_bit }, /* subghz_block_generic_deserialize_check_count_bit */
     { .hash = 0x03a2907d, .address = (uint32_t)esp_http_client_set_header }, /* esp_http_client_set_header */
     { .hash = 0x0406a3f5, .address = (uint32_t)gui_remove_view_port }, /* gui_remove_view_port */
+    { .hash = 0x0412cfed, .address = (uint32_t)furi_hal_subghz_bits_is_running }, /* furi_hal_subghz_bits_is_running */
     { .hash = 0x043e5019, .address = (uint32_t)&furi_hal_spi_bus_handle_nrf24 }, /* furi_hal_spi_bus_handle_nrf24 */
     { .hash = 0x04a1a19a, .address = (uint32_t)furi_string_cat_printf }, /* furi_string_cat_printf */
     { .hash = 0x04af1dec, .address = (uint32_t)subghz_protocol_blocks_add_bit }, /* subghz_protocol_blocks_add_bit */
@@ -580,6 +582,8 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0x2b1cfae1, .address = (uint32_t)name_generator_make_auto }, /* name_generator_make_auto */
     { .hash = 0x2b2da690, .address = (uint32_t)furi_hal_usb_composite_install_for_owner }, /* furi_hal_usb_composite_install_for_owner */
     { .hash = 0x2b64931f, .address = (uint32_t)&I_Unlock_7x8 }, /* I_Unlock_7x8 */
+    { .hash = 0x2b8ca58d, .address = (uint32_t)furi_hal_subghz_bits_read }, /* furi_hal_subghz_bits_read */
+    { .hash = 0x2b8d7397, .address = (uint32_t)furi_hal_subghz_bits_stop }, /* furi_hal_subghz_bits_stop */
     { .hash = 0x2be2a572, .address = (uint32_t)flipper_format_get_raw_stream }, /* flipper_format_get_raw_stream */
     { .hash = 0x2c63ca4c, .address = (uint32_t)&I_Nfc_10px }, /* I_Nfc_10px */
     { .hash = 0x2c940f5a, .address = (uint32_t)text_input_free }, /* text_input_free */
@@ -1101,6 +1105,8 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0x9c120acd, .address = (uint32_t)storage_dir_close }, /* storage_dir_close */
     { .hash = 0x9c136b60, .address = (uint32_t)flipper_format_free }, /* flipper_format_free */
     { .hash = 0x9cb9b169, .address = (uint32_t)elements_slightly_rounded_box }, /* elements_slightly_rounded_box */
+    { .hash = 0x9d3bab9f, .address = (uint32_t)furi_hal_subghz_bits_start }, /* furi_hal_subghz_bits_start */
+    { .hash = 0x9d83171c, .address = (uint32_t)furi_hal_subghz_bits_write }, /* furi_hal_subghz_bits_write */
     { .hash = 0x9dd62ee1, .address = (uint32_t)furi_thread_set_context }, /* furi_thread_set_context */
     { .hash = 0x9df547c1, .address = (uint32_t)hdc_app_mix }, /* hdc_app_mix */
     { .hash = 0x9df55cae, .address = (uint32_t)hdc_app_rgb }, /* hdc_app_rgb */

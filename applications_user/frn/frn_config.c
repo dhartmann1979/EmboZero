@@ -42,6 +42,17 @@ void frn_config_defaults(FrnConfig* c) {
     c->grant_beep = true;
     c->tx_timeout_sec = 180;
     c->cps_wlan = true;
+    cpy(c->gw_freq, sizeof(c->gw_freq), "446.00625");
+    cpy(c->gw_tone, sizeof(c->gw_tone), "CTC");
+    cpy(c->gw_tone_val, sizeof(c->gw_tone_val), "88.5");
+    c->gw_sql_hang_ms = 250;
+    c->gw_tail_ms = 400;
+    c->gw_lockout_ms = 600;
+    c->gw_radio_timeout_sec = 300;
+    c->pmr_squelch_dbm = -100;
+    c->pmr_tone_squelch = true;
+    c->pmr_power = 3;
+    c->pmr_monitor = true;
 }
 
 /* ------------------------------------------------------------------ JSON helpers */
@@ -133,6 +144,24 @@ static void read_settings(FrnConfig* c, const cJSON* st) {
     jcpy(st, "deviceAlias", c->alias, sizeof(c->alias));
     c->cps_wlan = jbool(st, "cpsWlan", c->cps_wlan);
     c->cps_password = jbool(st, "emboCpsPassword", c->cps_password);
+    char mode[16] = "";
+    jcpy(st, "opMode", mode, sizeof(mode));
+    if(mode[0]) c->op_mode = strcmp(mode, "gateway") == 0 ? 1 : 0;
+    jcpy(st, "gwFreq", c->gw_freq, sizeof(c->gw_freq));
+    jcpy(st, "gwTone", c->gw_tone, sizeof(c->gw_tone));
+    jcpy(st, "gwToneVal", c->gw_tone_val, sizeof(c->gw_tone_val));
+    c->gw_sql_hang_ms = (uint16_t)clampi(jnum(st, "gwSqlHangMs", c->gw_sql_hang_ms), 0, 5000);
+    c->gw_tail_ms = (uint16_t)clampi(jnum(st, "gwTailMs", c->gw_tail_ms), 0, 3000);
+    c->gw_lockout_ms = (uint16_t)clampi(jnum(st, "gwLockoutMs", c->gw_lockout_ms), 0, 5000);
+    c->gw_radio_timeout_sec = (uint16_t)clampi(jnum(st, "gwRadioTimeoutSec", c->gw_radio_timeout_sec), 10, 3600);
+    c->pmr_tx = jbool(st, "emboPmrTx", c->pmr_tx);
+    c->pmr_squelch_dbm = (int16_t)clampi(jnum(st, "emboPmrSquelch", c->pmr_squelch_dbm), -125, -40);
+    c->pmr_tone_squelch = jbool(st, "emboPmrToneSquelch", c->pmr_tone_squelch);
+    c->pmr_power = (uint8_t)clampi(jnum(st, "emboPmrPower", c->pmr_power), 0, 3);
+    v = jnum(st, "emboPmrTxGainDb", c->pmr_tx_gain_db);
+    c->pmr_tx_gain_db = v < -12 ? -12 : (v > 12 ? 12 : (float)v);
+    c->pmr_afc_hz = clampi(jnum(st, "emboPmrAfcHz", c->pmr_afc_hz), -15000, 15000);
+    c->pmr_monitor = jbool(st, "emboPmrMonitor", c->pmr_monitor);
 }
 
 static void put(cJSON* o, const char* k, cJSON* v) {
@@ -198,6 +227,22 @@ static void write_settings(const FrnConfig* c, cJSON* st) {
     put(st, "deviceAlias", cJSON_CreateString(c->alias));
     put(st, "cpsWlan", cJSON_CreateBool(c->cps_wlan));
     put(st, "emboCpsPassword", cJSON_CreateBool(c->cps_password));
+    put(st, "opMode", cJSON_CreateString(c->op_mode == 1 ? "gateway" : "client"));
+    put(st, "gwFreq", cJSON_CreateString(c->gw_freq));
+    put(st, "gwMod", cJSON_CreateString("FM"));
+    put(st, "gwTone", cJSON_CreateString(c->gw_tone));
+    put(st, "gwToneVal", cJSON_CreateString(c->gw_tone_val));
+    put(st, "gwSqlHangMs", cJSON_CreateNumber(c->gw_sql_hang_ms));
+    put(st, "gwTailMs", cJSON_CreateNumber(c->gw_tail_ms));
+    put(st, "gwLockoutMs", cJSON_CreateNumber(c->gw_lockout_ms));
+    put(st, "gwRadioTimeoutSec", cJSON_CreateNumber(c->gw_radio_timeout_sec));
+    put(st, "emboPmrTx", cJSON_CreateBool(c->pmr_tx));
+    put(st, "emboPmrSquelch", cJSON_CreateNumber(c->pmr_squelch_dbm));
+    put(st, "emboPmrToneSquelch", cJSON_CreateBool(c->pmr_tone_squelch));
+    put(st, "emboPmrPower", cJSON_CreateNumber(c->pmr_power));
+    put(st, "emboPmrTxGainDb", cJSON_CreateNumber((int)c->pmr_tx_gain_db));
+    put(st, "emboPmrAfcHz", cJSON_CreateNumber(c->pmr_afc_hz));
+    put(st, "emboPmrMonitor", cJSON_CreateBool(c->pmr_monitor));
 }
 
 /* Build the document: the loaded file (unknown keys) with our values on top. */

@@ -75,5 +75,23 @@ int main(void) {
     base(&v); snprintf(v.badge, 4, "RX"); snprintf(v.big, 40, "Nachtschicht"); snprintf(v.state, 40, "BEREIT"); v.level_db = -90; v.confirm = true;
     snprintf(v.confirm_who, 40, "N8 Client (daniel-pc)"); frn_view_draw_hd(&v); dump("09_cps_erlauben.ppm");
     base(&v); snprintf(v.pin, 8, "482915"); frn_view_draw_hd(&v); dump("10_cps_pin.ppm");
+    /* 11..13 gateway FRN <-> PMR446 */
+    base(&v); snprintf(v.chips[0], 20, "Gateway"); snprintf(v.chips[1], 20, "PMR 7"); snprintf(v.chips[2], 20, "7 St."); v.chip_n = 3;
+    snprintf(v.badge, 4, "RX"); v.state_kind = 0; snprintf(v.big, 40, "Nachtschicht"); snprintf(v.sub, 64, "Auf der NachtSchicht");
+    snprintf(v.state, 40, "BEREIT"); snprintf(v.line2, 64, "PMR 7 · -118 dBm (Squelch -100)"); snprintf(v.last, 64, "Zuletzt DL2XYZ Anke"); snprintf(v.last_ago, 16, "vor 40 s");
+    v.level_db = -90; frn_view_draw_hd(&v); dump("11_gateway_bereit.ppm");
+    base(&v); snprintf(v.chips[0], 20, "Gateway"); snprintf(v.chips[1], 20, "PMR 7"); v.chip_n = 2;
+    snprintf(v.badge, 4, "TX"); v.state_kind = 2; snprintf(v.big, 40, "PMR 7"); snprintf(v.sub, 64, "PMR nach FRN · Nachtschicht");
+    snprintf(v.state, 40, "SPRICHT"); snprintf(v.timer, 12, "0:08"); snprintf(v.line2, 64, "2:52 übrig von 3:00"); snprintf(v.last, 64, "Zuletzt DL2XYZ Anke"); snprintf(v.last_ago, 16, "vor 1 min");
+    v.level_db = -14; v.level_tx = true; frn_view_draw_hd(&v); dump("12_gateway_pmr_nach_frn.ppm");
+    base(&v); snprintf(v.chips[0], 20, "Gateway"); snprintf(v.chips[1], 20, "PMR 7"); snprintf(v.chips[2], 20, "PC Only"); v.chip_n = 3;
+    snprintf(v.badge, 4, "RX"); v.state_kind = 1; snprintf(v.big, 40, "DL2XYZ"); snprintf(v.sub, 64, "Anke · Bielefeld - Mitte");
+    snprintf(v.state, 40, "Empfang"); snprintf(v.timer, 12, "0:11"); snprintf(v.line2, 64, "FRN nach PMR 7 · gesendet"); snprintf(v.last, 64, "Zuletzt DM5QRP Sabine"); snprintf(v.last_ago, 16, "vor 3 min");
+    v.level_db = -10; frn_view_draw_hd(&v); dump("13_gateway_frn_nach_pmr.ppm");
+    base(&v); v.page = FrnPageInfo; snprintf(v.chips[0], 20, "Gateway");
+    const char* gr[][2] = {{"Station", "DB0EMB"}, {"Raum", "Nachtschicht"}, {"Gateway", "PMR 7, 446.08125 MHz"}, {"CTCSS", "88.5 Hz (erkannt)"},
+                           {"PMR-Pegel", "-74 dBm, Squelch -100"}, {"Senden auf PMR", "an"}, {"Korrektur", "-800 Hz"}, {"IP-Adresse", "192.168.178.57"}};
+    for(int i = 0; i < 8; i++) { snprintf(v.info[i][0], 40, "%s", gr[i][0]); snprintf(v.info[i][1], 40, "%s", gr[i][1]); }
+    v.info_n = 8; frn_view_draw_hd(&v); dump("14_gateway_info.ppm");
     return 0;
 }

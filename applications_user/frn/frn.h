@@ -79,6 +79,22 @@ typedef struct {
     char alias[32]; /* deviceAlias */
     bool cps_wlan; /* answer the N8-Client over WLAN */
     bool cps_password; /* accept the FRN password over WLAN ("emboCpsPassword") */
+    /* gateway FRN <-> PMR446 through the CC1101 (N8 keys opMode, gw*; device keys emboPmr*) */
+    uint8_t op_mode; /* 0 client · 1 gateway */
+    char gw_freq[16]; /* "446.00625" (MHz) */
+    char gw_tone[8]; /* CTC · DCS · NONE */
+    char gw_tone_val[12]; /* "88.5" */
+    uint16_t gw_sql_hang_ms;
+    uint16_t gw_tail_ms;
+    uint16_t gw_lockout_ms;
+    uint16_t gw_radio_timeout_sec;
+    bool pmr_tx; /* transmit on PMR at all (off by default) */
+    int16_t pmr_squelch_dbm;
+    bool pmr_tone_squelch;
+    uint8_t pmr_power; /* 0..3 */
+    float pmr_tx_gain_db;
+    int32_t pmr_afc_hz;
+    bool pmr_monitor; /* play the gateway traffic on the speaker */
 } FrnConfig;
 
 void frn_config_defaults(FrnConfig* c);

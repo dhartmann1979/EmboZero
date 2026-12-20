@@ -1,5 +1,6 @@
 #!/bin/sh
-# Host tests of the FRN app (gcc, python3): codec, protocol against a test server, audio DSP, codeplug, N8 CPS service.
+# Host tests of the FRN app (gcc, python3): codec, protocol against a test server, audio DSP, PMR FM path + gateway,
+# codeplug, N8 CPS service.
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd); A=$HERE/..
 O=${TMPDIR:-/tmp}/frn_tests; mkdir -p "$O"
@@ -9,6 +10,7 @@ CF="-O1 -g -Wall -Wno-unused-function -Wno-format-truncation -I$A -I$A/lib/gsm -
 gcc -O2 -w -c -I$A/lib/gsm $A/lib/gsm/*.c && ar rcs $O/libgsm.a *.o && rm -f *.o
 gcc -O2 -w -I$A/lib/gsm -o $O/test_gsm $HERE/test_gsm.c $O/libgsm.a -lm && $O/test_gsm
 gcc $CF $SAN -o $O/test_audio $HERE/test_audio.c $A/frn_dsp.c -lm && $O/test_audio
+gcc $CF $SAN -o $O/test_fm $HERE/test_fm.c $A/frn_fm.c -lm && $O/test_fm
 gcc $CF $SAN -o $O/test_config $HERE/test_config.c $A/frn_config.c $A/lib/cjson/cJSON.c $HERE/port_host.c -lpthread -lm && $O/test_config
 gcc $CF $SAN -o $O/test_cps $HERE/test_cps.c $A/frn_cps.c $A/lib/cjson/cJSON.c $HERE/port_host.c -lpthread -lm && $O/test_cps $HERE
 gcc $CF $SAN -o $O/test_client $HERE/test_client.c $A/frn_client.c $HERE/port_host.c $O/libgsm.a -lpthread -lm

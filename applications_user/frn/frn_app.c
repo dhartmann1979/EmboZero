@@ -5,12 +5,17 @@
  *   wheel          volume (on the radio page), scroll (on the list pages)
  *   Back           next page (radio · heard · in the room · messages · info), held: leave the app
  *
+ * Gateway mode (menu "Modus"): the built-in CC1101 works a PMR446 channel in analog FM (frn_pmr.c, frn_fm.c).
+ * FRN voice keys the PMR transmitter (if allowed), an open PMR squelch sends to FRN. Login as gateway (CL 1).
+ *
  * The configuration is an N8-Client codeplug on SD (frn_config.c). The N8-Client in CPS mode programs it over WLAN
  * (frn_cps.c), the Embo Zero Studio over USB. */
 #include "frn.h"
 #include "frn_audio.h"
 #include "frn_client.h"
 #include "frn_cps.h"
+#include "frn_fm.h"
+#include "frn_pmr.h"
 #include "frn_net.h"
 #include "frn_port.h"
 #include "frn_view.h"
@@ -25,6 +30,7 @@
 #include <gui/hd_canvas/hdc_app.h>
 #include <wifi/wlan_hal.h>
 #include <cJSON.h>
+#include <gsm.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -58,6 +64,8 @@ typedef enum {
     ListStatus,
     ListAccount,
     ListServer,
+    ListPmrChannel,
+    ListTone,
 } ListKind;
 
 typedef enum {
@@ -118,6 +126,17 @@ typedef struct {
     char confirm_who[40];
     FuriSemaphore* confirm_sem;
     char pin[8];
+
+    /* gateway FRN <-> PMR446 */
+    FrnPmr* pmr;
+    FrnGateway gw;
+    volatile bool gw_tx; /* PMR audio goes to FRN */
+    volatile bool gw_end; /* finish the FRN over (radio thread) */
+    int16_t* gw_buf;
+    size_t gw_fill;
+    gsm gw_enc;
+    uint8_t* gw_pkt;
+    bool gw_monitor_open;
 } FrnApp;
 
 static FrnApp* g_app; /* the draw callback gets no context */
@@ -151,6 +170,43 @@ static void save(FrnApp* app) {
     cfg_unlock(app);
 }
 
+/* ------------------------------------------------------------------ gateway helpers */
+
+static float gw_tone_hz(const FrnConfig* c) {
+    if(strcmp(c->gw_tone, "CTC") != 0) return 0; /* DCS is not generated (yet): no tone */
+    const float hz = (float)atof(c->gw_tone_val);
+    return frn_ctcss_index(hz) >= 0 ? hz : 0;
+}
+
+static uint32_t gw_freq_hz(const FrnConfig* c) {
+    const uint32_t hz = frn_fm_parse_mhz(c->gw_freq);
+    return hz ? hz : frn_pmr_channel_hz(1);
+}
+
+/* "446.00625FM CTC88.5" like the N8 Client (BC field of a gateway) */
+static void gw_band(const FrnConfig* c, char* b, size_t n) {
+    const uint32_t hz = gw_freq_hz(c);
+    const float t = gw_tone_hz(c);
+    char f[16];
+    snprintf(f, sizeof(f), "%lu.%05lu", (unsigned long)(hz / 1000000u), (unsigned long)((hz % 1000000u) / 10u));
+    if(t > 0)
+        snprintf(b, n, "%sFM CTC%s", f, c->gw_tone_val);
+    else
+        snprintf(b, n, "%sFM", f);
+}
+
+static void gw_pmr_cfg(const FrnConfig* c, FrnPmrConfig* p) {
+    memset(p, 0, sizeof(*p));
+    p->freq_hz = gw_freq_hz(c);
+    p->tone_hz = gw_tone_hz(c);
+    p->tone_squelch = c->pmr_tone_squelch && p->tone_hz > 0;
+    p->squelch_dbm = c->pmr_squelch_dbm;
+    p->power = c->pmr_power;
+    p->tx_gain_db = c->pmr_tx_gain_db;
+    p->afc_hz = c->pmr_afc_hz;
+    p->afc = true;
+}
+
 static void apply_audio(FrnApp* app) {
     frn_audio_set_volume(app->audio, app->cfg.rx_volume);
     frn_audio_set_tx(app->audio, app->cfg.tx_gain_db, app->cfg.agc, app->cfg.roger_beep);
@@ -167,7 +223,11 @@ static void build_login(const FrnConfig* c, FrnLogin* l) {
     snprintf(l->email, sizeof(l->email), "%s", c->email);
     snprintf(l->password, sizeof(l->password), "%s", c->password);
     snprintf(l->on, sizeof(l->on), "%s, %s", c->callsign, c->op_name);
-    snprintf(l->band, sizeof(l->band), "%s", c->band);
+    if(c->op_mode == 1)
+        gw_band(c, l->band, sizeof(l->band));
+    else
+        snprintf(l->band, sizeof(l->band), "%s", c->band);
+    l->gateway = c->op_mode == 1;
     snprintf(l->description, sizeof(l->description), "%s", c->description);
     snprintf(l->country, sizeof(l->country), "%s", c->country);
     snprintf(l->city, sizeof(l->city), "%s", c->city);
@@ -193,7 +253,117 @@ static void connect(FrnApp* app) {
 
 static void cb_voice(void* ctx, const int16_t* pcm, size_t n) {
     FrnApp* app = ctx;
-    if(!app->ptt) frn_audio_rx_push(app->audio, pcm, n);
+    if(app->ptt) return;
+    if(app->pmr) {
+        if(app->gw.pmr_tx) frn_pmr_tx_push(app->pmr, pcm, n);
+        if(!app->cfg.pmr_monitor) return;
+    }
+    frn_audio_rx_push(app->audio, pcm, n);
+}
+
+/* radio thread: PMR receive audio, 16 ms blocks -> 200 ms GSM packets to FRN (and the speaker) */
+static void gw_packet(FrnApp* app, bool to_frn) {
+    if(to_frn && app->gw_enc) {
+        for(int k = 0; k < 5; k++) {
+            gsm_encode(app->gw_enc, app->gw_buf + k * 320, app->gw_pkt + k * 65);
+            gsm_encode(app->gw_enc, app->gw_buf + k * 320 + 160, app->gw_pkt + k * 65 + 32);
+        }
+        frn_client_tx_packet(app->client, app->gw_pkt);
+    }
+    if(app->cfg.pmr_monitor) frn_audio_rx_push(app->audio, app->gw_buf, FRN_PACKET_SAMPLES);
+}
+
+static void cb_pmr_audio(void* ctx, const int16_t* pcm, size_t n) {
+    FrnApp* app = ctx;
+    const bool to_frn = app->gw_tx;
+    const bool listen = to_frn || (app->cfg.pmr_monitor && app->gw.cos);
+    if(listen && app->gw_buf) {
+        app->gw_monitor_open = true;
+        while(n) {
+            size_t k = FRN_PACKET_SAMPLES - app->gw_fill;
+            if(k > n) k = n;
+            memcpy(app->gw_buf + app->gw_fill, pcm, k * sizeof(int16_t));
+            app->gw_fill += k;
+            pcm += k;
+            n -= k;
+            if(app->gw_fill == FRN_PACKET_SAMPLES) {
+                gw_packet(app, to_frn);
+                app->gw_fill = 0;
+            }
+        }
+    }
+    if(app->gw_end) {
+        app->gw_end = false;
+        if(app->gw_fill && app->gw_buf) {
+            memset(app->gw_buf + app->gw_fill, 0, (FRN_PACKET_SAMPLES - app->gw_fill) * sizeof(int16_t));
+            gw_packet(app, true);
+        }
+        app->gw_fill = 0;
+        frn_client_tx_end(app->client);
+    }
+    if(!listen && app->gw_monitor_open) {
+        app->gw_monitor_open = false;
+        app->gw_fill = 0;
+        frn_audio_rx_end(app->audio);
+    }
+}
+
+static void pmr_update(FrnApp* app) {
+    const bool want = app->cfg.op_mode == 1;
+    FrnPmrConfig pc;
+    gw_pmr_cfg(&app->cfg, &pc);
+    app->gw.tx_enabled = app->cfg.pmr_tx && frn_pmr_tx_allowed(pc.freq_hz);
+    app->gw.sql_hang_ms = app->cfg.gw_sql_hang_ms;
+    app->gw.tail_ms = app->cfg.gw_tail_ms < 200 ? 200 : app->cfg.gw_tail_ms;
+    app->gw.lockout_ms = app->cfg.gw_lockout_ms;
+    app->gw.radio_timeout_ms = (uint32_t)app->cfg.gw_radio_timeout_sec * 1000u;
+    app->gw.frn_timeout_ms = (uint32_t)app->cfg.tx_timeout_sec * 1000u;
+    app->gw.attack_ms = pc.tone_squelch ? 0 : 80; /* the tone detector already waits 0.25-0.5 s */
+    if(want && !app->pmr) {
+        if(!app->gw_buf) app->gw_buf = malloc(FRN_PACKET_SAMPLES * sizeof(int16_t));
+        if(!app->gw_pkt) app->gw_pkt = malloc(FRN_PACKET_BYTES);
+        if(!app->gw_enc) {
+            app->gw_enc = gsm_create();
+            int one = 1;
+            if(app->gw_enc) gsm_option(app->gw_enc, GSM_OPT_WAV49, &one);
+        }
+        char err[48] = "";
+        app->gw_fill = 0;
+        app->pmr = frn_pmr_alloc(&pc, cb_pmr_audio, app, err, sizeof(err));
+        if(!app->pmr) {
+            char t[80];
+            snprintf(t, sizeof(t), "Gateway: %s", err);
+            toast(app, t);
+        }
+    } else if(!want && app->pmr) {
+        app->cfg.pmr_afc_hz = frn_pmr_afc_hz(app->pmr);
+        if(app->gw_tx) frn_client_tx_end(app->client);
+        app->gw_tx = false;
+        frn_pmr_free(app->pmr);
+        app->pmr = NULL;
+        frn_gw_init(&app->gw);
+    } else if(app->pmr) {
+        frn_pmr_set_config(app->pmr, &pc);
+    }
+}
+
+static void gw_tick(FrnApp* app, uint32_t now) {
+    if(!app->pmr) return;
+    FrnModel* m = frn_client_model(app->client);
+    const bool online = m->state == FrnStateOnline;
+    const bool frn_audio = m->rx_active && !app->ptt;
+    const uint32_t a = frn_gw_step(&app->gw, now, frn_pmr_raw_cos(app->pmr), frn_audio, online && !app->ptt);
+    if(a & FrnGwPmrKey) frn_pmr_key(app->pmr, true);
+    if(a & FrnGwPmrUnkey) frn_pmr_key(app->pmr, false);
+    if(a & FrnGwFrnTxStart) {
+        app->gw_fill = 0;
+        app->gw_tx = true;
+        frn_client_tx_begin(app->client);
+    }
+    if(a & FrnGwFrnTxStop) {
+        app->gw_tx = false;
+        app->gw_end = true;
+    }
 }
 
 static void cb_rx_start(void* ctx) {
@@ -410,6 +580,11 @@ static void ptt_on(FrnApp* app) {
         toast(app, "Nicht verbunden - 2× OK: Menü > Verbinden");
         return;
     }
+    if(app->gw_tx || app->gw.pmr_tx) {
+        frn_audio_beep_denied(app->audio);
+        toast(app, "Gateway ist gerade aktiv");
+        return;
+    }
     app->ptt = true;
     app->ptt_on_at = furi_get_tick();
     frn_client_tx_begin(app->client);
@@ -460,14 +635,28 @@ static void fill_view(FrnApp* app, FrnView* v, FrnModel* m) {
     const bool rx = m->rx_active;
     const FrnTx tx = m->tx;
 
-    snprintf(v->chips[0], sizeof(v->chips[0]), "FRN");
-    snprintf(v->chips[1], sizeof(v->chips[1]), "%s", st_name[c->status % 3]);
+    const bool gw = app->pmr != NULL;
+    const int pch = gw ? frn_pmr_hz_channel(gw_freq_hz(c)) : 0;
+    char pmr_name[16] = "";
+    if(gw) {
+        if(pch)
+            snprintf(pmr_name, sizeof(pmr_name), "PMR %d", pch);
+        else
+            snprintf(pmr_name, sizeof(pmr_name), "%s", c->gw_freq);
+    }
+    snprintf(v->chips[0], sizeof(v->chips[0]), "%s", gw ? "Gateway" : "FRN");
+    snprintf(v->chips[1], sizeof(v->chips[1]), "%s", gw ? pmr_name : st_name[c->status % 3]);
     v->chip_n = 2;
     if(tx == FrnTxOn || tx == FrnTxWaiting) {
         snprintf(v->badge, sizeof(v->badge), "TX");
         v->state_kind = tx == FrnTxOn ? 2 : 3;
-        snprintf(v->big, sizeof(v->big), "%s", c->callsign);
-        snprintf(v->sub, sizeof(v->sub), "an %s", frn_config_room(c));
+        if(app->gw_tx) {
+            snprintf(v->big, sizeof(v->big), "%s", pmr_name);
+            snprintf(v->sub, sizeof(v->sub), "PMR nach FRN · %s", frn_config_room(c));
+        } else {
+            snprintf(v->big, sizeof(v->big), "%s", c->callsign);
+            snprintf(v->sub, sizeof(v->sub), "an %s", frn_config_room(c));
+        }
         if(tx == FrnTxOn) {
             const uint32_t el = now - m->tx_start;
             snprintf(v->state, sizeof(v->state), "SPRICHT");
@@ -481,7 +670,7 @@ static void fill_view(FrnApp* app, FrnView* v, FrnModel* m) {
             snprintf(v->state, sizeof(v->state), "Warte auf Freigabe …");
         }
         v->level_tx = true;
-        v->level_db = frn_audio_tx_db(app->audio);
+        v->level_db = app->gw_tx ? frn_pmr_level_db(app->pmr) : frn_audio_tx_db(app->audio);
     } else if(rx) {
         const FrnStation* st = frn_client_station(app->client, m->rx_index);
         snprintf(v->badge, sizeof(v->badge), "RX");
@@ -500,7 +689,12 @@ static void fill_view(FrnApp* app, FrnView* v, FrnModel* m) {
         }
         snprintf(v->state, sizeof(v->state), "Empfang");
         fmt_mmss(v->timer, sizeof(v->timer), now - m->rx_start);
-        snprintf(v->line2, sizeof(v->line2), "heute %u Durchgänge · %s", m->rx_today, chan);
+        if(gw && app->gw.pmr_tx)
+            snprintf(v->line2, sizeof(v->line2), "FRN nach %s · gesendet", pmr_name);
+        else if(gw && c->pmr_tx)
+            snprintf(v->line2, sizeof(v->line2), "nicht auf PMR: %s", app->gw.timeout_pmr ? "Zeitlimit" : "Kanal belegt");
+        else
+            snprintf(v->line2, sizeof(v->line2), "heute %u Durchgänge · %s", m->rx_today, chan);
         v->level_db = frn_audio_rx_db(app->audio);
     } else {
         snprintf(v->badge, sizeof(v->badge), online ? "RX" : "OFF");
@@ -511,7 +705,11 @@ static void fill_view(FrnApp* app, FrnView* v, FrnModel* m) {
         case FrnStateOnline:
             v->state_kind = 0;
             snprintf(v->state, sizeof(v->state), "BEREIT");
-            snprintf(v->line2, sizeof(v->line2), "%s · %u Stationen · %d ms", m->access, m->station_count, (int)m->rtt_ms);
+            if(gw)
+                snprintf(v->line2, sizeof(v->line2), "%s · %d dBm (Squelch %d)%s", pmr_name, (int)frn_pmr_rssi(app->pmr),
+                         c->pmr_squelch_dbm, c->pmr_tx ? "" : " · nur Empfang");
+            else
+                snprintf(v->line2, sizeof(v->line2), "%s · %u Stationen · %d ms", m->access, m->station_count, (int)m->rtt_ms);
             snprintf(v->chips[2], sizeof(v->chips[2]), "%u St.", m->station_count);
             v->chip_n = 3;
             break;
@@ -584,6 +782,15 @@ static void fill_view(FrnApp* app, FrnView* v, FrnModel* m) {
             ROW("WLAN", "nicht verbunden");
         ROW("Programmieren", "%s", !c->cps_wlan ? "aus" : frn_cps_session_open(app->cps) ? "Rechner verbunden" : "bereit (47800)");
         ROW("Mikrofon", "%s", frn_audio_mic_ok(app->audio) ? "PDM, 16 kHz" : "nicht verfügbar");
+        if(gw) {
+            const uint32_t hz = gw_freq_hz(c);
+            ROW("Gateway", "%s, %lu.%05lu MHz", pmr_name, (unsigned long)(hz / 1000000u), (unsigned long)((hz % 1000000u) / 10u));
+            ROW("CTCSS", "%s%s", gw_tone_hz(c) > 0 ? c->gw_tone_val : "aus",
+                gw_tone_hz(c) > 0 ? (frn_pmr_tone_ok(app->pmr) ? " Hz (erkannt)" : " Hz") : "");
+            ROW("PMR-Pegel", "%d dBm, Squelch %d", (int)frn_pmr_rssi(app->pmr), c->pmr_squelch_dbm);
+            ROW("Senden auf PMR", "%s", c->pmr_tx ? (frn_pmr_tx_allowed(hz) ? "an" : "gesperrt") : "aus");
+            ROW("Korrektur", "%+ld Hz", (long)frn_pmr_afc_hz(app->pmr));
+        }
         ROW("App", "Embo Zero FRN %s", FRN_APP_VERSION);
         v->info_n = (uint8_t)n;
 #undef ROW
@@ -645,6 +852,18 @@ typedef enum {
     MCpsPw,
     MReload,
     MExit,
+    MGwMode,
+    MGwChannel,
+    MGwTone,
+    MGwToneSql,
+    MGwSquelch,
+    MGwTx,
+    MGwPower,
+    MGwLevel,
+    MGwTail,
+    MGwTimeout,
+    MGwMonitor,
+    MGwAfc,
 } MenuId;
 
 static void menu_cb(void* ctx, uint32_t index);
@@ -680,6 +899,47 @@ static void menu_build(FrnApp* app) {
     submenu_add_item(app->menu, b, MAuto, menu_cb, app);
     snprintf(b, sizeof(b), "Backup-Server: %s", c->use_backup ? "an" : "aus");
     submenu_add_item(app->menu, b, MBackup, menu_cb, app);
+    snprintf(b, sizeof(b), "Modus: %s", c->op_mode == 1 ? "Gateway FRN-PMR" : "Client");
+    submenu_add_item(app->menu, b, MGwMode, menu_cb, app);
+    if(c->op_mode == 1) {
+        const uint32_t hz = gw_freq_hz(c);
+        const int pch = frn_pmr_hz_channel(hz);
+        if(pch)
+            snprintf(b, sizeof(b), "PMR-Kanal: %d (%lu.%05lu)", pch, (unsigned long)(hz / 1000000u),
+                     (unsigned long)((hz % 1000000u) / 10u));
+        else
+            snprintf(b, sizeof(b), "Frequenz: %s MHz", c->gw_freq);
+        submenu_add_item(app->menu, b, MGwChannel, menu_cb, app);
+        const float t = gw_tone_hz(c);
+        if(t > 0)
+            snprintf(b, sizeof(b), "CTCSS: %s Hz", c->gw_tone_val);
+        else
+            snprintf(b, sizeof(b), "CTCSS: aus");
+        submenu_add_item(app->menu, b, MGwTone, menu_cb, app);
+        snprintf(b, sizeof(b), "Ton-Squelch: %s", c->pmr_tone_squelch ? "an" : "aus");
+        submenu_add_item(app->menu, b, MGwToneSql, menu_cb, app);
+        if(app->pmr)
+            snprintf(b, sizeof(b), "Squelch: %d dBm (jetzt %d)", c->pmr_squelch_dbm, (int)frn_pmr_rssi(app->pmr));
+        else
+            snprintf(b, sizeof(b), "Squelch: %d dBm", c->pmr_squelch_dbm);
+        submenu_add_item(app->menu, b, MGwSquelch, menu_cb, app);
+        snprintf(b, sizeof(b), "Senden auf PMR: %s", c->pmr_tx ? "an" : "aus");
+        submenu_add_item(app->menu, b, MGwTx, menu_cb, app);
+        static const char* pw[] = {"-10 dBm", "0 dBm", "+5 dBm", "+10 dBm"};
+        snprintf(b, sizeof(b), "Sendeleistung: %s", pw[c->pmr_power & 3]);
+        submenu_add_item(app->menu, b, MGwPower, menu_cb, app);
+        snprintf(b, sizeof(b), "Pegel zum PMR: %+d dB", (int)c->pmr_tx_gain_db);
+        submenu_add_item(app->menu, b, MGwLevel, menu_cb, app);
+        snprintf(b, sizeof(b), "PTT-Nachlauf: %u ms", c->gw_tail_ms);
+        submenu_add_item(app->menu, b, MGwTail, menu_cb, app);
+        snprintf(b, sizeof(b), "PMR-Zeitlimit: %u s", c->gw_radio_timeout_sec);
+        submenu_add_item(app->menu, b, MGwTimeout, menu_cb, app);
+        snprintf(b, sizeof(b), "Mithören: %s", c->pmr_monitor ? "an" : "aus");
+        submenu_add_item(app->menu, b, MGwMonitor, menu_cb, app);
+        snprintf(b, sizeof(b), "Frequenz-Korrektur: %+ld Hz (zurücksetzen)",
+                 (long)(app->pmr ? frn_pmr_afc_hz(app->pmr) : c->pmr_afc_hz));
+        submenu_add_item(app->menu, b, MGwAfc, menu_cb, app);
+    }
     snprintf(b, sizeof(b), "Konto: %s", c->callsign[0] ? c->callsign : "eintragen");
     submenu_add_item(app->menu, b, MAccount, menu_cb, app);
     snprintf(b, sizeof(b), "Server: %s", frn_config_server(c)->host);
@@ -817,6 +1077,29 @@ static void list_build(FrnApp* app) {
         }
         break;
     }
+    case ListPmrChannel: {
+        submenu_set_header(app->list, "PMR446-Kanal");
+        const int cur = frn_pmr_hz_channel(gw_freq_hz(c));
+        for(int ch = 1; ch <= FRN_PMR_CHANNELS; ch++) {
+            const uint32_t hz = frn_pmr_channel_hz(ch);
+            snprintf(b, sizeof(b), "Kanal %d  %lu.%05lu MHz", ch, (unsigned long)(hz / 1000000u),
+                     (unsigned long)((hz % 1000000u) / 10u));
+            submenu_add_item(app->list, b, (uint32_t)ch, list_cb, app);
+        }
+        sel = cur ? (uint32_t)cur : 1;
+        break;
+    }
+    case ListTone: {
+        submenu_set_header(app->list, "CTCSS-Ton");
+        submenu_add_item(app->list, "aus (kein Ton)", 0, list_cb, app);
+        const float t = gw_tone_hz(c);
+        for(int i = 0; i < frn_ctcss_count; i++) {
+            snprintf(b, sizeof(b), "%d  %d.%d Hz", i + 1, (int)frn_ctcss_tones[i], (int)(frn_ctcss_tones[i] * 10 + .5f) % 10);
+            submenu_add_item(app->list, b, (uint32_t)(i + 1), list_cb, app);
+            if(t > 0 && frn_ctcss_index(t) == i) sel = (uint32_t)(i + 1);
+        }
+        break;
+    }
     default:
         break;
     }
@@ -907,6 +1190,28 @@ static void list_cb(void* ctx, uint32_t index) {
             reconnect = true;
         }
         frn_client_unlock(app->client);
+        break;
+    case ListPmrChannel: {
+        const uint32_t hz = frn_pmr_channel_hz((int)index);
+        cfg_lock(app);
+        snprintf(c->gw_freq, sizeof(c->gw_freq), "%lu.%05lu", (unsigned long)(hz / 1000000u), (unsigned long)((hz % 1000000u) / 10u));
+        cfg_unlock(app);
+        pmr_update(app);
+        reconnect = frn_client_wants_online(app->client); /* the band (BC) goes with the login */
+        break;
+    }
+    case ListTone:
+        cfg_lock(app);
+        if(index == 0) {
+            snprintf(c->gw_tone, sizeof(c->gw_tone), "NONE");
+        } else {
+            const float t = frn_ctcss_tones[index - 1];
+            snprintf(c->gw_tone, sizeof(c->gw_tone), "CTC");
+            snprintf(c->gw_tone_val, sizeof(c->gw_tone_val), "%d.%d", (int)t, (int)(t * 10 + .5f) % 10);
+        }
+        cfg_unlock(app);
+        pmr_update(app);
+        reconnect = frn_client_wants_online(app->client);
         break;
     case ListStatus:
         c->status = (uint8_t)index;
@@ -1005,11 +1310,72 @@ static void menu_cb(void* ctx, uint32_t index) {
     case MCpsPw:
         c->cps_password = !c->cps_password;
         break;
+    case MGwMode:
+        c->op_mode = c->op_mode == 1 ? 0 : 1;
+        pmr_update(app);
+        if(frn_client_wants_online(app->client)) connect(app); /* gateway logs in with CL 1 and its band */
+        if(c->op_mode == 1 && !c->pmr_tx) toast(app, "Gateway: Senden auf PMR ist aus (Menü)");
+        break;
+    case MGwChannel:
+        open_list(app, ListPmrChannel);
+        return;
+    case MGwTone:
+        open_list(app, ListTone);
+        return;
+    case MGwToneSql:
+        c->pmr_tone_squelch = !c->pmr_tone_squelch;
+        break;
+    case MGwSquelch: {
+        int v = c->pmr_squelch_dbm + 5;
+        if(v > -70) v = -120;
+        c->pmr_squelch_dbm = (int16_t)v;
+        break;
+    }
+    case MGwTx:
+        c->pmr_tx = !c->pmr_tx;
+        if(c->pmr_tx && !frn_pmr_tx_allowed(gw_freq_hz(c))) toast(app, "Senden auf dieser Frequenz gesperrt (Region)");
+        break;
+    case MGwPower:
+        c->pmr_power = (uint8_t)((c->pmr_power + 1) & 3);
+        break;
+    case MGwLevel: {
+        int v = (int)c->pmr_tx_gain_db + 3;
+        if(v > 9) v = -9;
+        c->pmr_tx_gain_db = (float)v;
+        break;
+    }
+    case MGwTail: {
+        static const uint16_t t[] = {200, 400, 800, 1500};
+        int i = 0;
+        while(i < 4 && t[i] <= c->gw_tail_ms) i++;
+        c->gw_tail_ms = t[i % 4];
+        break;
+    }
+    case MGwTimeout: {
+        static const uint16_t t[] = {60, 120, 180, 300, 600};
+        int i = 0;
+        while(i < 5 && t[i] <= c->gw_radio_timeout_sec) i++;
+        c->gw_radio_timeout_sec = t[i % 5];
+        break;
+    }
+    case MGwMonitor:
+        c->pmr_monitor = !c->pmr_monitor;
+        break;
+    case MGwAfc:
+        if(app->pmr) {
+            /* restart the radio with a clean offset (pmr_update below starts it again) */
+            c->op_mode = 0;
+            pmr_update(app);
+            c->op_mode = 1;
+        }
+        c->pmr_afc_hz = 0;
+        break;
     case MReload:
         cfg_lock(app);
         frn_config_load(&app->cfg);
         cfg_unlock(app);
         cps_update(app);
+        pmr_update(app);
         toast(app, "Konfiguration neu geladen");
         break;
     case MExit:
@@ -1019,6 +1385,7 @@ static void menu_cb(void* ctx, uint32_t index) {
         break;
     }
     apply_audio(app);
+    if(index >= MGwMode) pmr_update(app);
     save(app);
     menu_build(app);
 }
@@ -1136,6 +1503,7 @@ static bool custom_event(void* ctx, uint32_t ev) {
            app->cfg.auto_connect)
             connect(app);
         cps_update(app);
+        pmr_update(app);
         view_commit_model(app->main, true);
         return true;
     default:
@@ -1175,6 +1543,7 @@ static void tick(void* ctx) {
         app->taps = 0;
         if(app->page == FrnPageRadio) toast(app, "OK halten: Senden · 2× OK: Menü");
     }
+    gw_tick(app, now);
     /* TX limit */
     if(app->ptt && now - app->ptt_on_at > (uint32_t)app->cfg.tx_timeout_sec * 1000) {
         ptt_off(app);
@@ -1183,6 +1552,7 @@ static void tick(void* ctx) {
     /* timers and meters move while something happens */
     FrnModel* m = frn_client_model(app->client);
     const bool busy = m->rx_active || m->tx != FrnTxIdle || m->state == FrnStateConnecting ||
+                      (app->pmr && (app->gw.cos || app->gw.pmr_tx)) ||
                       (app->toast[0] && now - app->toast_at < TOAST_MS + 200) ||
                       (app->volume_at && now - app->volume_at < VOLUME_SHOW_MS + 200);
     static uint32_t last;
@@ -1241,6 +1611,8 @@ int32_t frn_app(void* p) {
     /* raw PTT only when the pin reads "released" now */
     app->raw_enabled = furi_hal_gpio_read(&ok_pin);
     cps_update(app);
+    frn_gw_init(&app->gw);
+    pmr_update(app);
     if(!had_file)
         toast(app, "Willkommen! 2× OK: Menü > Konto eintragen");
     else if(app->cfg.auto_connect && frn_config_complete(&app->cfg))
@@ -1253,6 +1625,14 @@ int32_t frn_app(void* p) {
 
     /* shutdown */
     ptt_off(app);
+    if(app->pmr) {
+        app->cfg.pmr_afc_hz = frn_pmr_afc_hz(app->pmr);
+        frn_pmr_free(app->pmr); /* before the client: the radio thread calls into it */
+        app->pmr = NULL;
+    }
+    if(app->gw_enc) gsm_destroy(app->gw_enc);
+    free(app->gw_buf);
+    free(app->gw_pkt);
     if(app->cps) frn_cps_stop(app->cps);
     frn_client_free(app->client);
     frn_audio_free(app->audio);

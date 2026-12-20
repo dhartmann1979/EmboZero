@@ -18,6 +18,7 @@ typedef struct {
     char city[48];
     char room[48];
     uint8_t status;
+    bool gateway; /* log in as gateway (CL 1) instead of PC client (CL 2) */
 } FrnLogin;
 
 typedef struct {
