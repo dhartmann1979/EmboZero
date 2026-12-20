@@ -8,6 +8,7 @@
 #include <nui_list.h>
 #include <nui_app.h>
 #include <nui_dialog.h>
+#include <nui_files.h>
 #include <hdc_statusbar.h>
 #include <assets_icons.h>
 
@@ -105,23 +106,18 @@ int main(int argc, char** argv) {
     nui_dialog_draw(&surf, &th, &d);
     save("04_dialog");
 
-    /* 5 file browser (layout of file_browser.c) */
-    frame("Sub-GHz", 0xF28C28, hex(0xF28C28));
-    nui_draw_background(&surf, &th);
+    /* 5 file browser: Archive with tab and folder in the status bar (nui_files.c) */
     {
-        const int rh = 30, top = 4, rw = surf.w - 20;
-        static const char* fn[] = {"Garage", "Tesla", "Garage_Door.sub", "Doorbell_Nice_FLO_433.sub", "Wetterstation.sub"};
-        for(int i = 0; i < 5; i++) {
-            const int y = top + i * rh;
-            const bool sel = i == 2;
-            if(sel) nui_select(&surf, &th, 6, y, rw, rh - 2, 9);
-            const int ix = 14, iy = y + (rh - 2 - 22) / 2;
-            const uint16_t ic = sel ? th.accent2 : th.accent;
-            if(i < 2) nui_icon_folder(&surf, ix, iy, nui_mix(th.bg, ic, 230), nui_mix(th.bg, ic, 140));
-            else nui_icon_doc(&surf, &th, ix, iy, "SUB", nui_mix(th.bg, ic, 220));
-            nui_text(&surf, &nui_font_body, ix + 36, y + (rh - 2 - nui_font_body.line_height) / 2, fn[i], th.text, rw - 60);
-        }
-        nui_scrollbar(&surf, &th, surf.w - 9, top, 5 * rh - 2, 1, 5, 9);
+        NuiFilesScreen fs = {0};
+        static const NuiFilesRow fr[] = {{"Tore", NuiFilesRowFolder}, {"Garage_Door.sub", NuiFilesRowFile, "SUB", 0xF28C28},
+            {"Doorbell_Nice_FLO_433.sub", NuiFilesRowFile, "SUB", 0xF28C28, 0, 0, true}, {"Wetterstation.sub", NuiFilesRowFile, "SUB", 0xF28C28},
+            {"Tesla_Charge.sub", NuiFilesRowFile, "SUB", 0xF28C28}};
+        memcpy(fs.rows, fr, sizeof fr);
+        fs.row_count = 5; fs.rows_max = 5; fs.item_cnt = 9; fs.list_offset = 1; fs.sel_row = 1; fs.tab_count = 11; fs.tab_pos = 3;
+        char ttl[HDC_STATUSBAR_TITLE_LEN];
+        nui_files_title(ttl, sizeof ttl, "Sub-GHz", "Garage");
+        frame(ttl, 0, 0);
+        nui_files_draw(&surf, &th, &fs);
     }
     save("05_dateibrowser");
 

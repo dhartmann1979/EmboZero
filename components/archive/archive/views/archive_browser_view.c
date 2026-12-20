@@ -1,7 +1,12 @@
 #include "assets_icons.h"
 #include "toolbox/path.h"
 #include <furi.h>
+#include <furi_hal_rtc.h>
 #include "archive_browser_view.h"
+#include <nui_files.h>
+#include <nui_screen.h>
+#include <hdc_app.h>
+#include <hdc_statusbar.h>
 #include "../helpers/archive_browser.h"
 
 #define TAG             "Archive"
@@ -437,8 +442,142 @@ static void archive_render_status_bar(Canvas* canvas, ArchiveBrowserViewModel* m
     canvas_set_color(canvas, ColorBlack);
 }
 
+/* ---- Native HD archive (Embo Zero look, see archive_hd.c) ------------- */
+
+static const char* archive_hd_badge(ArchiveFileTypeEnum t) {
+    switch(t) {
+    case ArchiveFileTypeIButton: return "iB";
+    case ArchiveFileTypeNFC: return "NFC";
+    case ArchiveFileTypeSubGhz: return "SUB";
+    case ArchiveFileTypeSubGhzRemote: return "REM";
+    case ArchiveFileTypeLFRFID: return "RFID";
+    case ArchiveFileTypeInfrared: return "IR";
+    case ArchiveFileTypeBadUsb: return "BAD";
+    case ArchiveFileTypeU2f: return "U2F";
+    case ArchiveFileTypeApplication:
+    case ArchiveFileTypeAppOrJs: return "APP";
+    case ArchiveFileTypeJS: return "JS";
+    case ArchiveFileTypeMp3: return "MP3";
+    case ArchiveFileTypeMp4: return "MP4";
+    case ArchiveFileTypeSetting: return "SET";
+    case ArchiveFileTypeUpdateManifest: return "UPD";
+    default: return "";
+    }
+}
+
+/* Colour of the app that opens the file (same accents as the apps themselves). */
+static uint32_t archive_hd_color(ArchiveFileTypeEnum type) {
+    switch(type) {
+    case ArchiveFileTypeSubGhz:
+    case ArchiveFileTypeSubGhzRemote: return hdc_app_accent_rgb(HdcAppAccentBrand);
+    case ArchiveFileTypeNFC: return hdc_app_accent_rgb(HdcAppAccentNfc);
+    case ArchiveFileTypeIButton:
+    case ArchiveFileTypeLFRFID: return hdc_app_accent_rgb(HdcAppAccentRfid);
+    case ArchiveFileTypeInfrared: return hdc_app_accent_rgb(HdcAppAccentInfrared);
+    case ArchiveFileTypeBadUsb:
+    case ArchiveFileTypeU2f: return hdc_app_accent_rgb(HdcAppAccentBluetooth);
+    case ArchiveFileTypeApplication:
+    case ArchiveFileTypeAppOrJs:
+    case ArchiveFileTypeJS:
+    case ArchiveFileTypeMp3:
+    case ArchiveFileTypeMp4: return hdc_app_accent_rgb(HdcAppAccentTools);
+    default: return 0;
+    }
+}
+
+static bool archive_view_render_hd(Canvas* canvas, ArchiveBrowserViewModel* model) {
+    NuiTheme t;
+    NuiSurface* s = nui_screen_begin(&t);
+    if(!s) return false;
+    const bool menu = model->menu && !model->folder_loading;
+    if(menu) {
+        /* builds the context menu lazily (as the mono view does); its mono drawing is discarded */
+        render_item_menu(canvas, model);
+        canvas_clear(canvas);
+    }
+
+    /* The old tab bar lives in the HD status bar now: "Sub-GHz › Garage". */
+    char title[HDC_STATUSBAR_TITLE_LEN];
+    nui_files_title(title, sizeof(title), ArchiveTabNames[model->tab_idx], model->hd_folder);
+    hdc_statusbar_set_title(title);
+
+    static NuiFilesScreen scr;
+    memset(&scr, 0, sizeof(scr));
+    scr.rows_max = MENU_ITEMS;
+    scr.item_cnt = model->item_cnt;
+    scr.list_offset = (uint32_t)model->list_offset;
+    scr.loading = model->folder_loading;
+    scr.empty = !model->folder_loading && model->item_cnt == 0;
+    scr.move_fav = model->move_fav;
+    scr.sel_row = -1;
+    scr.tick = furi_get_tick();
+    if(model->clipboard_mode == CLIPBOARD_MODE_COPY) scr.clip = "Copy";
+    if(model->clipboard_mode == CLIPBOARD_MODE_CUT) scr.clip = "Cut";
+
+    /* tab position (Internal only shows in debug mode) */
+    const bool debug = furi_hal_rtc_is_flag_set(FuriHalRtcFlagDebug);
+    for(int i = 0; i < ArchiveTabTotal; i++) {
+        if(i == ArchiveTabInternal && !debug) continue;
+        if(i == (int)model->tab_idx) scr.tab_pos = scr.tab_count;
+        scr.tab_count++;
+    }
+
+    /* names live in FuriStrings while the draw runs */
+    FuriString* names[NUI_FILES_MAX_ROWS] = {0};
+    if(!scr.loading && !scr.empty) {
+        const size_t array_size = files_array_size(model->files);
+        size_t scroll = model->scroll_counter;
+        for(uint32_t i = 0; i < MIN(model->item_cnt, (uint32_t)MIN(MENU_ITEMS, NUI_FILES_MAX_ROWS)); i++) {
+            if(!names[i]) names[i] = furi_string_alloc();
+            const int32_t idx = CLAMP((uint32_t)(i + model->list_offset), model->item_cnt, 0u);
+            NuiFilesRow* r = &scr.rows[i];
+            r->kind = NuiFilesRowLoading;
+            furi_string_set(names[i], "...");
+            if(archive_is_item_in_array(model, idx) && array_size > 0) {
+                ArchiveFile_t* file = files_array_get(
+                    model->files, CLAMP(idx - model->array_offset, (int32_t)(array_size - 1), 0));
+                r->kind = file->type == ArchiveFileTypeFolder ? NuiFilesRowFolder : NuiFilesRowFile;
+                r->fav = file->fav;
+                if(file->type == ArchiveFileTypeApplication && file->custom_icon_data) {
+                    r->icon = file->custom_icon_data;
+                    furi_string_set(names[i], file->custom_name);
+                } else {
+                    path_extract_filename(file->path, names[i], archive_is_known_app(file->type));
+                }
+                r->badge = archive_hd_badge(file->type);
+                r->color = archive_hd_color(file->type);
+            }
+            r->name = furi_string_get_cstr(names[i]);
+            if(model->item_idx == idx) scr.sel_row = (int8_t)i;
+            scr.row_count++;
+        }
+        scr.scroll = scroll;
+    }
+
+    if(menu) {
+        scr.menu = true;
+        scr.menu_head = model->menu_file_manage ? "Manage" : "Actions";
+        scr.menu_can_switch = model->menu_can_switch;
+        const size_t n = menu_array_size(model->context_menu);
+        for(size_t i = 0; i < n && i < NUI_FILES_MAX_MENU; i++) {
+            ArchiveContextMenuItem_t* it = menu_array_get(model->context_menu, i);
+            scr.menu_items[i] = furi_string_get_cstr(it->text);
+            scr.menu_count++;
+        }
+        scr.menu_idx = model->menu_idx;
+    }
+
+    nui_files_draw(s, &t, &scr);
+    nui_screen_end();
+    for(size_t i = 0; i < NUI_FILES_MAX_ROWS; i++) {
+        if(names[i]) furi_string_free(names[i]);
+    }
+    return true;
+}
+
 static void archive_view_render(Canvas* canvas, void* mdl) {
     ArchiveBrowserViewModel* model = mdl;
+    if(archive_view_render_hd(canvas, model)) return;
 
     archive_render_status_bar(canvas, mdl);
 

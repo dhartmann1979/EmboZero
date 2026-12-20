@@ -155,8 +155,11 @@ Wenn eine App eine Datei braucht (Signal senden, Karte emulieren …), öffnet s
 - **Ordner** haben einen Pfeil ›, Drücken öffnet sie, *Back* oben führt eine Ebene zurück.
 - **Dateien** zeigen ihre Endung (SUB, NFC, IR …) als kleines Dokument-Symbol.
 - Der Balken rechts zeigt, wie weit du in einem langen Ordner bist.
-- Das **Archiv** (*Hauptmenü → Archive*) sieht genauso aus, hat oben aber Reiter (Favoriten, Sub-GHz, NFC …).
-  ◀ / ▶ wechselt den Reiter, OK auf einer Datei öffnet ein Menü mit Starten, Umbenennen, Kopieren, Löschen und Favorit.
+- Das **Archiv** (*Hauptmenü → Archive*) sieht genauso aus. Reiter (Favoriten, Sub-GHz, NFC …) und Ordner stehen
+  oben in der Statusleiste, z. B. *Sub-GHz › Garage*; die Punkte unten zeigen, auf welchem Reiter du bist.
+  ◀ / ▶ wechselt den Reiter, OK auf einer Datei öffnet ein Menü mit Starten, Umbenennen, Kopieren, Löschen und
+  Favorit. Dateien tragen die Farbe der App, die sie öffnet, Favoriten einen goldenen Stern, lange Namen laufen
+  in der ausgewählten Zeile durch.
 
 ## 8. Eingaben: Text, Zahlen, Datum
 

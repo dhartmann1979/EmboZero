@@ -118,6 +118,7 @@ typedef struct {
     size_t scroll_counter;
 
     uint32_t button_held_for_ticks;
+    char hd_folder[24]; /* current sub folder for the HD status bar title, "" at the tab root */
 } ArchiveBrowserViewModel;
 
 void archive_browser_set_callback(

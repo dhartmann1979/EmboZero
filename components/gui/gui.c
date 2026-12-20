@@ -330,6 +330,9 @@ static void gui_redraw(Gui* gui) {
                 if(!hd_bar) gui_redraw_status_bar(gui, false);
             }
         }
+        /* A view may have changed the bar title while drawing (the Archive
+         * shows tab and folder there): refresh the strip in the same frame. */
+        if(hd_bar) gui_hd_statusbar(gui);
 
         canvas_commit(gui->canvas);
     } while(false);

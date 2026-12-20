@@ -16,6 +16,7 @@
 #include <m-array.h>
 #include <nui_screen.h>
 #include <nui_app.h>
+#include <nui_files.h>
 #include <ctype.h>
 
 #define LIST_ITEMS   5u
@@ -648,107 +649,72 @@ static void browser_draw_list(Canvas* canvas, FileBrowserModel* model) {
     furi_string_free(filename);
 }
 
-/* ---- Native HD file browser ----------------------------------------- */
-
-#define FB_HD_ROW_H 30
+/* ---- Native HD file browser (same list as the Archive, nui_files.c) ---- */
 
 static bool browser_draw_hd(FileBrowserModel* model) {
     NuiTheme t;
     NuiSurface* s = nui_screen_begin(&t);
     if(!s) return false;
-    nui_draw_background(s, &t);
 
-    if(model->folder_loading) {
-        const int cx = s->w / 2, cy = s->h / 2 - 8;
-        const uint32_t ph = (furi_get_tick() / 30) % 40;
-        nui_ring(s, cx, cy, 18.0f, 3.0f, nui_mix(t.bg, t.accent, 60));
-        nui_ring(s, cx, cy, 6.0f + ph * 0.5f, 2.0f, nui_mix(t.bg, t.accent, (uint8_t)(240 - ph * 5)));
-        nui_disc(s, cx, cy, 5.0f, t.accent);
-        const char* txt = "Loading...";
-        nui_text(s, &nui_font_body, cx - nui_text_width(&nui_font_body, txt) / 2, cy + 28, txt, t.text_dim, 0);
-        nui_screen_end();
-        return true;
-    }
+    static NuiFilesScreen scr;
+    memset(&scr, 0, sizeof(scr));
+    scr.rows_max = LIST_ITEMS;
+    scr.item_cnt = model->item_cnt;
+    scr.list_offset = (uint32_t)model->list_offset;
+    scr.loading = model->folder_loading;
+    scr.sel_row = -1;
+    scr.tick = furi_get_tick();
+    scr.empty_text = "Empty folder";
+    const uint32_t folder_items = model->is_root ? model->item_cnt : model->item_cnt - 1;
+    scr.empty = !model->folder_loading && !model->list_loading && model->item_cnt == 0;
 
-    const uint32_t array_size = items_array_size(model->items);
-    const bool scroll = model->item_cnt > LIST_ITEMS;
-    const int rw = s->w - 12 - (scroll ? 8 : 0);
-    const int top = (s->h - (int)LIST_ITEMS * FB_HD_ROW_H) / 2;
-    char ext[6];
-
-    for(uint32_t i = 0; i < MIN(model->item_cnt, LIST_ITEMS); i++) {
-        const int32_t idx = CLAMP((uint32_t)(i + model->list_offset), model->item_cnt, 0u);
-        BrowserItemType type = BrowserItemTypeLoading;
-        const char* name = "...";
-        uint8_t* custom = NULL;
-        ext[0] = 0;
-        if(browser_is_item_in_array(model, idx)) {
-            BrowserItem_t* item = items_array_get(
-                model->items, CLAMP(idx - model->array_offset, (int32_t)(array_size - 1), 0));
-            type = item->type;
-            if(model->list_loading && type != BrowserItemTypeBack) {
-                type = BrowserItemTypeLoading;
-            } else {
-                name = furi_string_get_cstr(item->display_name);
-                if(type == BrowserItemTypeFile) {
-                    custom = item->custom_icon_data;
-                    const char* p = furi_string_get_cstr(item->path);
-                    const char* dot = strrchr(p, '.');
-                    const char* slash = strrchr(p, '/');
-                    if(dot && (!slash || dot > slash) && dot[1]) {
-                        size_t n = 0;
-                        for(const char* q = dot + 1; *q && n < 3; q++) ext[n++] = (char)toupper((unsigned char)*q);
-                        ext[n] = 0;
+    static char ext[NUI_FILES_MAX_ROWS][6];
+    if(!scr.loading && !scr.empty) {
+        const uint32_t array_size = items_array_size(model->items);
+        for(uint32_t i = 0; i < MIN(model->item_cnt, (uint32_t)MIN(LIST_ITEMS, NUI_FILES_MAX_ROWS)); i++) {
+            const int32_t idx = CLAMP((uint32_t)(i + model->list_offset), model->item_cnt, 0u);
+            NuiFilesRow* r = &scr.rows[i];
+            r->kind = NuiFilesRowLoading;
+            r->name = "...";
+            ext[i][0] = 0;
+            if(browser_is_item_in_array(model, idx) && array_size > 0) {
+                BrowserItem_t* item = items_array_get(
+                    model->items, CLAMP(idx - model->array_offset, (int32_t)(array_size - 1), 0));
+                if(item->type == BrowserItemTypeBack) {
+                    r->kind = NuiFilesRowBack;
+                    r->name = "Back";
+                } else if(!model->list_loading) {
+                    r->name = furi_string_get_cstr(item->display_name);
+                    if(item->type == BrowserItemTypeFolder) {
+                        r->kind = NuiFilesRowFolder;
+                    } else if(item->type == BrowserItemTypeFile) {
+                        r->kind = NuiFilesRowFile;
+                        r->icon = item->custom_icon_data;
+                        r->icon_w = 10;
+                        const char* p = furi_string_get_cstr(item->path);
+                        const char* dot = strrchr(p, '.');
+                        const char* slash = strrchr(p, '/');
+                        if(dot && (!slash || dot > slash) && dot[1]) {
+                            size_t n = 0;
+                            for(const char* q = dot + 1; *q && n < 3; q++)
+                                ext[i][n++] = (char)toupper((unsigned char)*q);
+                            ext[i][n] = 0;
+                        }
+                        r->badge = ext[i];
                     }
                 }
             }
+            if(model->item_idx == idx) scr.sel_row = (int8_t)i;
+            scr.row_count++;
         }
-        if(type == BrowserItemTypeBack) name = "Back";
-        const bool sel = model->item_idx == idx;
-        const int y = top + (int)i * FB_HD_ROW_H;
-        if(sel) {
-            nui_select(s, &t, 6, y, rw, FB_HD_ROW_H - 2, 9);
-        }
-        const int ix = 14, iy = y + (FB_HD_ROW_H - 2 - 22) / 2;
-        const uint16_t ic = sel ? t.accent2 : t.accent;
-        switch(type) {
-        case BrowserItemTypeFolder:
-            nui_icon_folder(s, ix, iy, nui_mix(t.bg, ic, 230), nui_mix(t.bg, ic, 140));
-            break;
-        case BrowserItemTypeBack:
-            nui_icon_back(s, ix, iy, t.text_dim);
-            break;
-        case BrowserItemTypeFile:
-            if(custom) {
-                nui_fill_round_rect(s, ix - 1, iy - 1, 24, 24, 5, nui_mix(t.bg, ic, 50));
-                nui_bitmap_2x(s, ix + 1, iy + 1, custom, 10, 10, ic);
-            } else {
-                nui_icon_doc(s, &t, ix, iy, ext, nui_mix(t.bg, ic, 220));
-            }
-            break;
-        default:
-            nui_ring(s, ix + 11, iy + 11, 7.0f, 2.0f, t.text_dim);
-            break;
-        }
-        const NuiFont* f = &nui_font_body;
-        const int tx = ix + 36;
-        const int maxw = 6 + rw - tx - (type == BrowserItemTypeFolder ? 22 : 8);
-        nui_text(s, f, tx, y + (FB_HD_ROW_H - 2 - f->line_height) / 2, name,
-            type == BrowserItemTypeBack ? t.text_dim : t.text, maxw);
-        if(type == BrowserItemTypeFolder) {
-            /* chevron */
-            const int cx = 6 + rw - 16, cy = y + (FB_HD_ROW_H - 2) / 2;
-            for(int k = 0; k < 4; k++) nui_fill_rect(s, cx + k, cy - 4 + k, 2, 1, t.text_dim);
-            for(int k = 0; k < 4; k++) nui_fill_rect(s, cx + 3 - k, cy + k, 2, 1, t.text_dim);
-        }
+        scr.scroll = model->scroll_counter;
     }
-    if(scroll) {
-        nui_scrollbar(s, &t, s->w - 9, top, (int)LIST_ITEMS * FB_HD_ROW_H - 2, (size_t)model->list_offset, LIST_ITEMS, model->item_cnt);
-    }
-    const uint32_t folder_items = model->is_root ? model->item_cnt : model->item_cnt - 1;
-    if(folder_items == 0 && !model->list_loading) {
-        const char* txt = "Empty folder";
-        nui_text(s, &nui_font_title, (s->w - nui_text_width(&nui_font_title, txt)) / 2, s->h / 2 - 4, txt, t.text_dim, 0);
+    nui_files_draw(s, &t, &scr);
+    if(folder_items == 0 && !model->list_loading && !scr.loading && !scr.empty) {
+        /* only the Back entry: say so below it */
+        const char* txt = scr.empty_text;
+        nui_text(s, &nui_font_body, (s->w - nui_text_width(&nui_font_body, txt)) / 2, s->h / 2 + 4, txt,
+            t.text_dim, 0);
     }
     nui_screen_end();
     return true;

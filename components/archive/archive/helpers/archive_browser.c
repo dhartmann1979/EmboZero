@@ -3,6 +3,7 @@
 #include "archive_browser.h"
 #include "../views/archive_browser_view.h"
 
+#include <string.h>
 #include <core/common_defines.h>
 #include <core/log.h>
 #include <gui/modules/file_browser_worker.h>
@@ -33,6 +34,13 @@ static void
                 model->list_offset = 0;
                 model->list_loading = true;
                 model->folder_loading = false;
+                /* folder name for the HD status bar title */
+                model->hd_folder[0] = 0;
+                if(!is_root) {
+                    const char* p = furi_string_get_cstr(browser->path);
+                    const char* slash = strrchr(p, '/');
+                    strlcpy(model->hd_folder, slash ? slash + 1 : p, sizeof(model->hd_folder));
+                }
             },
             false);
         archive_update_offset(browser);
@@ -533,6 +541,7 @@ void archive_switch_tab(ArchiveBrowserView* browser, InputKey key) {
             {
                 model->item_idx = 0;
                 model->array_offset = 0;
+                model->hd_folder[0] = 0;
             },
             false);
         archive_get_items(browser, furi_string_get_cstr(browser->path));
