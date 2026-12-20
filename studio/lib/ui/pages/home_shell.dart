@@ -13,12 +13,14 @@ import '../widgets/hardware.dart';
 import '../widgets/n8_widgets.dart';
 import '../widgets/startup_gate.dart';
 import 'apps_page.dart';
+import 'config_page.dart';
 import 'device_page.dart';
 import 'files_page.dart';
 import 'firmware_page.dart';
 import 'flasher_page.dart';
 import 'sd_page.dart';
 import 'settings_page.dart';
+import 'stats_page.dart';
 
 class HomeShell extends StatefulWidget {
   final AppController c;
@@ -63,6 +65,8 @@ class _HomeShellState extends State<HomeShell> {
     final oldFw = d != null && !hasForkUpdateChannel(d.firmwareVersion);
     final items = [
       const N8MenuItem('device', 'Gerät', Icons.developer_board),
+      const N8MenuItem('stats', 'Statistik', Icons.query_stats),
+      const N8MenuItem('config', 'Anpassen', Icons.palette_outlined),
       const N8MenuItem('files', 'Dateien', Icons.folder_outlined),
       N8MenuItem('apps', 'Apps', Icons.extension_outlined, badge: updates),
       const N8MenuItem('sd', 'SD-Karte', Icons.sd_card_outlined),
@@ -97,6 +101,8 @@ class _HomeShellState extends State<HomeShell> {
     ];
 
     final body = switch (page) {
+      'stats' => StatsPage(c),
+      'config' => ConfigPage(c),
       'files' => FilesPage(c),
       'apps' => AppsPage(c),
       'sd' => SdPage(c),

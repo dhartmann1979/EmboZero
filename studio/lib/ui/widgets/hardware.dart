@@ -70,7 +70,12 @@ class _LedRingState extends State<LedRing> with SingleTickerProviderStateMixin {
                 if (widget.sub.isNotEmpty)
                   Text(
                     widget.sub,
-                    style: TextStyle(color: l.textDim, fontFamily: n8Mono, fontSize: math.max(9, s / 12.5), letterSpacing: 1),
+                    style: TextStyle(
+                      color: l.textDim,
+                      fontFamily: n8Mono,
+                      fontSize: math.max(9, s / 12.5),
+                      letterSpacing: 1,
+                    ),
                   ),
               ],
             ),
@@ -130,12 +135,17 @@ BoxDecoration brushed(N8Look l, {double radius = 18}) => BoxDecoration(
   ),
   border: Border.all(color: l.light ? const Color(0x1A000000) : l.surface(.16)),
   boxShadow: [
-    BoxShadow(color: Colors.black.withValues(alpha: l.light ? .06 : .45), blurRadius: 28, offset: const Offset(0, 10)),
+    BoxShadow(
+      color: Colors.black.withValues(alpha: l.light ? .06 : .45),
+      blurRadius: 28,
+      offset: const Offset(0, 10),
+    ),
   ],
 );
 
 /// Der T-Embed als Gehäuse: links das Display ([screen], 2:1), rechts das Drehrad mit LED-Ring.
 /// Drehrad: Mausrad/Wischen = hoch/runter, Tippen = OK, lange drücken = langes OK.
+/// Live-Bild groß mit dem Drehrad daneben (ohne gezeichnetes Gehäuse: das Bild selbst steht im Mittelpunkt).
 class TEmbedBody extends StatefulWidget {
   final Widget screen;
   final void Function(String key, {bool long})? onKey;
@@ -159,151 +169,115 @@ class _TEmbedBodyState extends State<TEmbedBody> {
   Widget build(BuildContext context) {
     final l = N8Scope.of(context);
     final w = widget.width;
-    final h = w * .47;
-    final knob = h * .64;
+    final knob = (w * .24).clamp(86.0, 140.0);
     return SizedBox(
       width: w,
-      height: h + 8,
-      child: Stack(
-        clipBehavior: Clip.none,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          // Seitentasten oben
-          for (final x in [w * .17, w * .17 + 58])
-            Positioned(
-              left: x,
-              top: 0,
-              child: Container(
-                width: 46,
-                height: 10,
-                decoration: BoxDecoration(color: l.surface(.12), borderRadius: BorderRadius.circular(5)),
-              ),
-            ),
-          Positioned(
-            top: 6,
-            left: 0,
-            right: 0,
-            bottom: 0,
+          Expanded(
             child: Container(
+              padding: const EdgeInsets.all(6),
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(h / 2),
-                gradient: const LinearGradient(
-                  begin: Alignment(-.6, -1),
-                  end: Alignment(.6, 1),
-                  colors: [Color(0xFF29231F), Color(0xFF110E0C), Color(0xFF0B0908)],
-                ),
-                border: Border.all(color: const Color(0xFF3A2F26)),
-                boxShadow: [
-                  BoxShadow(color: Colors.black.withValues(alpha: .5), blurRadius: 40, offset: const Offset(0, 12)),
-                  BoxShadow(color: l.accent.withValues(alpha: .08), blurRadius: 60),
-                ],
+                color: const Color(0xFF050505),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: l.glassBorder),
+                boxShadow: [BoxShadow(color: l.accent.withValues(alpha: .22), blurRadius: 34)],
               ),
-              padding: EdgeInsets.fromLTRB(h * .24, h * .14, h * .18, h * .14),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Center(
-                      child: Container(
-                        padding: const EdgeInsets.all(4),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF050505),
-                          borderRadius: BorderRadius.circular(8),
-                          boxShadow: [BoxShadow(color: l.accent.withValues(alpha: .25), blurRadius: 34)],
-                        ),
-                        child: ClipRRect(borderRadius: BorderRadius.circular(5), child: widget.screen),
-                      ),
+              child: ClipRRect(borderRadius: BorderRadius.circular(6), child: widget.screen),
+            ),
+          ),
+          SizedBox(width: (w * .05).clamp(14.0, 28.0)),
+          // Drehrad
+          Listener(
+            onPointerSignal: (e) {
+              if (e is PointerScrollEvent && e.scrollDelta.dy != 0) _turn(e.scrollDelta.dy > 0 ? 1 : -1);
+            },
+            child: GestureDetector(
+              onTapDown: (_) => setState(() => _pressed = true),
+              onTapCancel: () => setState(() => _pressed = false),
+              onTapUp: (_) {
+                setState(() => _pressed = false);
+                widget.onKey?.call('ok', long: false);
+              },
+              onLongPress: () => widget.onKey?.call('ok', long: true),
+              onVerticalDragUpdate: (d) {
+                _drag += d.delta.dy;
+                if (_drag.abs() > 18) {
+                  _turn(_drag > 0 ? 1 : -1);
+                  _drag = 0;
+                }
+              },
+              child: MouseRegion(
+                cursor: SystemMouseCursors.click,
+                child: AnimatedScale(
+                  scale: _pressed ? .95 : 1,
+                  duration: const Duration(milliseconds: 90),
+                  child: Container(
+                    width: knob,
+                    height: knob,
+                    padding: const EdgeInsets.all(5),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: SweepGradient(colors: [l.accent, l.accent2, l.accent, l.preset.glow2, l.accent]),
+                      boxShadow: [BoxShadow(color: l.accent.withValues(alpha: .55), blurRadius: 26)],
                     ),
-                  ),
-                  SizedBox(width: h * .16),
-                  // Drehrad
-                  Listener(
-                    onPointerSignal: (e) {
-                      if (e is PointerScrollEvent && e.scrollDelta.dy != 0) _turn(e.scrollDelta.dy > 0 ? 1 : -1);
-                    },
-                    child: GestureDetector(
-                      onTapDown: (_) => setState(() => _pressed = true),
-                      onTapCancel: () => setState(() => _pressed = false),
-                      onTapUp: (_) {
-                        setState(() => _pressed = false);
-                        widget.onKey?.call('ok', long: false);
-                      },
-                      onLongPress: () => widget.onKey?.call('ok', long: true),
-                      onVerticalDragUpdate: (d) {
-                        _drag += d.delta.dy;
-                        if (_drag.abs() > 18) {
-                          _turn(_drag > 0 ? 1 : -1);
-                          _drag = 0;
-                        }
-                      },
-                      child: MouseRegion(
-                        cursor: SystemMouseCursors.click,
-                        child: AnimatedScale(
-                          scale: _pressed ? .95 : 1,
-                          duration: const Duration(milliseconds: 90),
-                          child: Container(
-                            width: knob,
-                            height: knob,
-                            padding: const EdgeInsets.all(5),
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              gradient: SweepGradient(
-                                colors: [l.accent, l.accent2, l.accent, l.preset.glow2, l.accent],
-                              ),
-                              boxShadow: [BoxShadow(color: l.accent.withValues(alpha: .55), blurRadius: 26)],
-                            ),
-                            child: Transform.rotate(
-                              angle: _angle,
-                              child: Container(
-                                decoration: const BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  gradient: SweepGradient(
-                                    colors: [Color(0xFF1C1916), Color(0xFF0E0C0B), Color(0xFF1C1916), Color(0xFF0E0C0B), Color(0xFF1C1916)],
-                                  ),
-                                ),
-                                child: Stack(
-                                  alignment: Alignment.center,
-                                  children: [
-                                    // Markierung zeigt die Drehung
-                                    Align(
-                                      alignment: const Alignment(0, -.82),
-                                      child: Container(
-                                        width: 4,
-                                        height: knob * .1,
-                                        decoration: BoxDecoration(
-                                          color: l.accent2.withValues(alpha: .8),
-                                          borderRadius: BorderRadius.circular(2),
-                                        ),
-                                      ),
-                                    ),
-                                    Container(
-                                      width: knob * .52,
-                                      height: knob * .52,
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        gradient: const RadialGradient(
-                                          center: Alignment(-.3, -.4),
-                                          colors: [Color(0xFF3A332D), Color(0xFF0F0D0C)],
-                                        ),
-                                        border: Border.all(color: const Color(0xFF3A2F26)),
-                                      ),
-                                      alignment: Alignment.center,
-                                      child: Transform.rotate(
-                                        angle: -_angle,
-                                        child: Text(
-                                          'OK',
-                                          style: TextStyle(color: l.accent2, fontWeight: FontWeight.w700, fontSize: knob * .13),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
+                    child: Transform.rotate(
+                      angle: _angle,
+                      child: Container(
+                        decoration: const BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: SweepGradient(
+                            colors: [
+                              Color(0xFF1C1916),
+                              Color(0xFF0E0C0B),
+                              Color(0xFF1C1916),
+                              Color(0xFF0E0C0B),
+                              Color(0xFF1C1916),
+                            ],
                           ),
                         ),
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            // Markierung zeigt die Drehung
+                            Align(
+                              alignment: const Alignment(0, -.82),
+                              child: Container(
+                                width: 4,
+                                height: knob * .1,
+                                decoration: BoxDecoration(
+                                  color: l.accent2.withValues(alpha: .8),
+                                  borderRadius: BorderRadius.circular(2),
+                                ),
+                              ),
+                            ),
+                            Container(
+                              width: knob * .52,
+                              height: knob * .52,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                gradient: const RadialGradient(
+                                  center: Alignment(-.3, -.4),
+                                  colors: [Color(0xFF3A332D), Color(0xFF0F0D0C)],
+                                ),
+                                border: Border.all(color: const Color(0xFF3A2F26)),
+                              ),
+                              alignment: Alignment.center,
+                              child: Transform.rotate(
+                                angle: -_angle,
+                                child: Text(
+                                  'OK',
+                                  style: TextStyle(color: l.accent2, fontWeight: FontWeight.w700, fontSize: knob * .13),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ],
+                ),
               ),
             ),
           ),

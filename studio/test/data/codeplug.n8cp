@@ -1,0 +1,56 @@
+{
+  "n8codeplug": 1,
+  "device": {},
+  "homeApp": false,
+  "settings": {
+    "account": {
+      "callsign": "DL0EMB",
+      "opName": "Embo",
+      "email": "name@example.org",
+      "city": "Musterstadt",
+      "country": "Germany",
+      "band": "PC Only",
+      "description": "Embo Zero FRN"
+    },
+    "servers": [
+      {
+        "name": "Auf der NachtSchicht",
+        "host": "frn.auf-der-nachtschicht.de",
+        "port": 10024,
+        "backupHost": "frn-backup.auf-der-nachtschicht.de",
+        "backupPort": 10024,
+        "room": "Nachtschicht"
+      }
+    ],
+    "serverIndex": 0,
+    "channels": [
+      {
+        "name": "Nachtschicht",
+        "server": 0,
+        "room": "Nachtschicht",
+        "skip": false
+      },
+      {
+        "name": "Regional",
+        "server": 0,
+        "room": "Regional",
+        "skip": false
+      }
+    ],
+    "homeChannel": 0,
+    "emboChannel": 0,
+    "autoConnect": false,
+    "useBackup": true,
+    "status": 0,
+    "rxVolume": 0.7,
+    "txGainDb": 0,
+    "agc": true,
+    "grantBeep": true,
+    "rogerBeep": false,
+    "txTimeoutSec": 180,
+    "deviceAlias": "",
+    "cpsWlan": true,
+    "emboCpsPassword": false
+  },
+  "password": "beispiel"
+}

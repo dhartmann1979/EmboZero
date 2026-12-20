@@ -2,7 +2,8 @@
 //
 // Mit hdFormat = 1 schickt die Firmware statt 128x64 mono Teilbilder:
 // "EHD1", dann x, y, w, h (je u16 little endian), dann w*h Pixel RGB565
-// (big endian). Das erste Teilbild deckt das ganze Display ab.
+// (big endian). Ein Teilbild hat höchstens 64 KB (Grenze der Firmware-Protobuf-Felder), das ganze Display
+// kommt deshalb in Streifen; vollständig ist das Bild, sobald jede Zeile einmal ganz kam.
 
 import 'dart:typed_data';
 
@@ -13,7 +14,9 @@ class HdScreen {
   static final marker = Uint8List.fromList(const [0x45, 0x48, 0x44, 0x31]);
 
   final rgba = Uint8List(width * height * 4);
-  bool complete = false;
+  final _rows = List<bool>.filled(height, false);
+  int _rowsSeen = 0;
+  bool get complete => _rowsSeen == height;
 
   static bool isHd(Uint8List f) => f.length >= 4 && f[0] == 0x45 && f[1] == 0x48 && f[2] == 0x44 && f[3] == 0x31;
 
@@ -36,7 +39,14 @@ class HdScreen {
         dst += 4;
       }
     }
-    if (x == 0 && y == 0 && w == width && h == height) complete = true;
+    if (x == 0 && w == width) {
+      for (var r = y; r < y + h; r++) {
+        if (!_rows[r]) {
+          _rows[r] = true;
+          _rowsSeen++;
+        }
+      }
+    }
     return true;
   }
 }

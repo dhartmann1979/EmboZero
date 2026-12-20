@@ -421,7 +421,7 @@ static LoaderMessageLoaderStatusResult loader_do_start_by_name(
     LoaderMessageLoaderStatusResult status;
     status.value = LoaderStatusOk;
 
-    esp_rom_printf("\r\n[LDR] start_by_name name='%s'\r\n", name ? name : "(null)");
+    FURI_LOG_D(TAG, "start_by_name name='%s'", name ? name : "(null)");
 
     if(name == NULL) return status;
 
@@ -448,9 +448,9 @@ static LoaderMessageLoaderStatusResult loader_do_start_by_name(
 
         const FlipperInternalApplication* app =
             loader_find_application_by_name(name);
-        esp_rom_printf("[LDR] find_app('%s')=%p\r\n", name, (void*)app);
+        FURI_LOG_D(TAG, "find_app('%s')=%p", name, (void*)app);
         if(app) {
-            esp_rom_printf("[LDR] found name='%s' appid='%s' stack=%u\r\n",
+            FURI_LOG_D(TAG, "found name='%s' appid='%s' stack=%u",
                 app->name, app->appid, (unsigned)app->stack_size);
             loader_start_internal_app(loader, app, args);
             break;

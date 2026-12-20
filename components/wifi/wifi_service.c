@@ -140,7 +140,33 @@ static void wifi_shutdown_bt(void) {
     furi_record_close(RECORD_BT);
 }
 
+/* Embo Zero Studio: "/ext/wifi/.connect" holds the SSID to join at the next
+ * Wi-Fi start (one shot). It becomes the remembered network, the file goes. */
+#define WIFI_CONNECT_NEXT_PATH "/ext/wifi/.connect"
+
+static void wifi_take_connect_request(Wifi* wifi) {
+    Storage* storage = furi_record_open(RECORD_STORAGE);
+    File* file = storage_file_alloc(storage);
+    char ssid[33] = {0};
+    size_t len = 0;
+    if(storage_file_open(file, WIFI_CONNECT_NEXT_PATH, FSAM_READ, FSOM_OPEN_EXISTING)) {
+        len = storage_file_read(file, ssid, sizeof(ssid) - 1);
+        storage_file_close(file);
+    }
+    storage_file_free(file);
+    if(len) storage_simply_remove(storage, WIFI_CONNECT_NEXT_PATH);
+    furi_record_close(RECORD_STORAGE);
+    ssid[len] = '\0';
+    while(len > 0 && (ssid[len - 1] == '\n' || ssid[len - 1] == '\r')) ssid[--len] = '\0';
+    if(!len) return;
+    FURI_LOG_I(TAG, "Studio asks for network '%s'", ssid);
+    strncpy(wifi->settings.last_ssid, ssid, sizeof(wifi->settings.last_ssid) - 1);
+    wifi->settings.last_ssid[sizeof(wifi->settings.last_ssid) - 1] = '\0';
+    wifi_settings_save(&wifi->settings);
+}
+
 static void wifi_try_reconnect(Wifi* wifi) {
+    wifi_take_connect_request(wifi);
     if(!wifi->settings.last_ssid[0]) return;
     char pw[65] = {0};
     bool has = wlan_password_read(wifi->settings.last_ssid, pw, sizeof(pw));

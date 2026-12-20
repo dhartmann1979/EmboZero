@@ -315,14 +315,10 @@ jobs:
         run: |
           sed -n 's/^version:[ ]*\([^+ ]*\).*/\1/p' studio/pubspec.yaml | head -1 | tr -d '\n' > dist/Embo-Zero-Studio-version.txt
           echo "Studio $(cat dist/Embo-Zero-Studio-version.txt)"
-          # Übergang: ältere Apps suchen noch die alten Dateinamen – „ESP32 Port Studio“ (bis 0.4.3)
-          # PortStudio-…, „T-Embed Flipper Zero Studio“ T-Embed-Flipper-Zero-Studio-…. Kopien unter
-          # altem Namen, damit sie sich einmal auf die umbenannte App (Embo Zero Studio) aktualisieren.
-          cp dist/Embo-Zero-Studio-version.txt dist/PortStudio-version.txt
+          # Übergang: „T-Embed Flipper Zero Studio“ (0.5/0.6) sucht noch T-Embed-Flipper-Zero-Studio-…;
+          # Kopien unter altem Namen, damit es sich einmal auf Embo Zero Studio aktualisiert.
+          # (Die PortStudio-…-Kopien für 0.4.x sind seit 2.8.0 entfallen.)
           cp dist/Embo-Zero-Studio-version.txt dist/T-Embed-Flipper-Zero-Studio-version.txt
-          for os in linux-x86_64.tar.gz windows-x86_64.zip macos.zip; do
-            [ -f "dist/Embo-Zero-Studio-$os" ] && cp "dist/Embo-Zero-Studio-$os" "dist/PortStudio-$os"
-          done
           for os in linux-x86_64.tar.gz windows-x86_64.zip macos.zip android.apk; do
             [ -f "dist/Embo-Zero-Studio-$os" ] && cp "dist/Embo-Zero-Studio-$os" "dist/T-Embed-Flipper-Zero-Studio-$os"
           done
@@ -350,7 +346,7 @@ jobs:
           - \`sdcard.zip\` – Inhalt der SD-Karte inkl. Apps (in der App: *SD-Karte* bzw. *Apps*)
           - \`firmware-${BOARD}-${VERSION}.zip\` – Images + Flash-Skripte für esptool
           - \`furi_esp32.bin.sha256\`, \`Embo-Zero-Studio-version.txt\` – für die automatischen Updates
-          - \`T-Embed-Flipper-Zero-Studio-…\`, \`PortStudio-…\` – dieselben App-Pakete unter altem Namen, nur für das Update älterer App-Versionen
+          - \`T-Embed-Flipper-Zero-Studio-…\` – dieselben App-Pakete unter altem Namen, nur für das Update älterer App-Versionen
 
           **Automatische Updates:** Embo Zero Studio meldet neue App-, Firmware- und SD-Versionen selbst.
           Auf dem Gerät: WLAN verbinden, dann *Settings → Update Firmware* (Firmware + SD-Karte aus diesem Release).

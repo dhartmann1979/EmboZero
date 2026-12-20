@@ -22,6 +22,7 @@ import '../firmware/image.dart';
 import '../firmware/releases.dart';
 import '../theme/n8_theme.dart';
 import '../version.dart';
+import 'hw_stats.dart';
 import 'self_update.dart';
 import 'settings.dart';
 
@@ -60,7 +61,13 @@ class AppController extends ChangeNotifier {
   final hdImage = ValueNotifier<ui.Image?>(null);
   HdScreen? _hd;
   bool _hdDecoding = false, _hdDirty = false;
+  /// Abgeschnittene Farbbilder (Firmware bis 2.7.0); ab zwei Mono-Bild bis zum nächsten Verbinden.
+  int _hdFails = 0;
+  bool _hdMono = false;
+  DateTime? _hdPartialSince;
   bool streaming = false;
+  /// Hardware-Statistik (Seite „Statistik“), Verlauf bleibt beim Seitenwechsel erhalten.
+  final stats = HwStats();
 
   List<Release> releases = [];
   Release? release;
@@ -125,6 +132,7 @@ class AppController extends ChangeNotifier {
   void dispose() {
     _poll?.cancel();
     _releaseTimer?.cancel();
+    stats.dispose();
     device?.close();
     super.dispose();
   }
@@ -404,6 +412,8 @@ class AppController extends ChangeNotifier {
     streaming = false;
     frame.value = null;
     _resetHd();
+    _hdFails = 0;
+    _hdMono = false;
     sdSpace = null;
     power = {};
     installed = [];
@@ -419,6 +429,8 @@ class AppController extends ChangeNotifier {
     streaming = false;
     frame.value = null;
     _resetHd();
+    _hdFails = 0;
+    _hdMono = false;
     dev.rpc.onClosed = null;
     connectStatus = reason;
     notifyListeners();
@@ -460,7 +472,7 @@ class AppController extends ChangeNotifier {
     _lastFrame = DateTime.now();
     notifyListeners();
     final ok = await deviceJob('Live-Bild', (d, j) async {
-      await d.screenStart(_onFrame);
+      await d.screenStart(_onFrame, hd: !_hdMono);
       return true;
     }, quiet: true);
     if (ok != true) {
@@ -470,15 +482,26 @@ class AppController extends ChangeNotifier {
   }
 
   void _onFrame(Uint8List f) {
-    _lastFrame = DateTime.now();
     if (HdScreen.isHd(f)) {
       final hd = _hd ??= HdScreen();
-      if (!hd.apply(f) || !hd.complete) return;
+      if (!hd.apply(f)) {
+        // Abgeschnittenes Farbbild: so schickt es Firmware bis 2.7.0 (106 KB in einem 64-KB-Feld).
+        if (++_hdFails >= 2 && !_hdMono) unawaited(_monoFallback());
+        return;
+      }
+      // Erst ein vollständiges Bild zählt: fehlt ein Streifen, fordert der Wächter das ganze Bild neu an.
+      if (!hd.complete) {
+        _hdPartialSince ??= DateTime.now();
+        return;
+      }
+      _hdPartialSince = null;
+      _lastFrame = DateTime.now();
       if (frame.value != HdScreen.marker) frame.value = HdScreen.marker;
       _hdDirty = true;
       _hdDecode();
       return;
     }
+    _lastFrame = DateTime.now();
     _resetHd();
     if (!listEquals(frame.value, f)) frame.value = f; // gleiches Bild nicht neu zeichnen
   }
@@ -504,6 +527,7 @@ class AppController extends ChangeNotifier {
   }
 
   void _resetHd() {
+    _hdPartialSince = null;
     if (_hd == null && hdImage.value == null) return;
     _hd = null;
     _hdDirty = false;
@@ -517,18 +541,41 @@ class AppController extends ChangeNotifier {
   /// harmlos (ALREADY_STARTED).
   void _streamWatchdog() {
     if (!streaming || device == null || _restartingStream || job != null) return;
-    if (DateTime.now().difference(_lastFrame) < const Duration(seconds: 6)) return;
+    final now = DateTime.now();
+    // Kein Bild seit 6 s – oder seit 3 s nur Teile eines Farbbilds (ein Streifen ging verloren):
+    // Stream erneut anfordern, die Firmware schickt dann das ganze Bild noch einmal.
+    final partial = _hdPartialSince != null && now.difference(_hdPartialSince!) > const Duration(seconds: 3);
+    if (!partial && now.difference(_lastFrame) < const Duration(seconds: 6)) return;
     _restartingStream = true;
-    _lastFrame = DateTime.now();
+    _lastFrame = now;
+    _hdPartialSince = null;
     run(
       'Live-Bild',
       (j) async {
         final d = device;
-        if (d != null && streaming) await d.screenStart(_onFrame);
+        if (d != null && streaming) await d.screenStart(_onFrame, hd: !_hdMono);
       },
       quiet: true,
       showError: false,
     ).whenComplete(() => _restartingStream = false);
+  }
+
+  /// Firmware bis 2.7.0: Farbbild abschalten und das klassische 128x64-Bild holen (bis zum nächsten Verbinden).
+  Future<void> _monoFallback() async {
+    _hdMono = true;
+    info('Farbbild kommt abgeschnitten an (Firmware vor 2.8.0) – Live-Bild in 128x64.');
+    await run(
+      'Live-Bild',
+      (j) async {
+        final d = device;
+        if (d == null || !streaming) return;
+        await d.screenStop();
+        _resetHd();
+        await d.screenStart(_onFrame, hd: false);
+      },
+      quiet: true,
+      showError: false,
+    );
   }
 
   Future<void> stopStream() async {
@@ -827,6 +874,8 @@ class AppController extends ChangeNotifier {
       streaming = false;
       frame.value = null;
       _resetHd();
+      _hdFails = 0;
+      _hdMono = false;
       notifyListeners();
     }
     final ok = await run('Reset in den Flash-Modus', (j) async {
@@ -938,6 +987,8 @@ class AppController extends ChangeNotifier {
       streaming = false;
       frame.value = null;
       _resetHd();
+      _hdFails = 0;
+      _hdMono = false;
       notifyListeners();
     }
     final ok = await run('Komplett flashen', (j) async {

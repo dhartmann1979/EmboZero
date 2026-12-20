@@ -126,10 +126,14 @@ void furi_hal_display_hd_set_theme(const uint8_t* mask, bool on, uint16_t ink, u
  * so it can be streamed. false if the panel or memory does not allow it. */
 bool furi_hal_display_mirror_enable(bool enable);
 
-/** Copy the area changed since the last call into `out`:
+/** Copy (a band of rows of) the area changed since the last call into `out`:
  * "EHD1", u16 x, y, w, h (little endian), then w*h RGB565 pixels big endian.
+ * At most `cap` bytes: what does not fit stays pending for the next call.
  * Returns the length, 0 if nothing changed or `cap` is too small. */
 size_t furi_hal_display_mirror_take(uint8_t* out, size_t cap);
+
+/** true while changed pixels wait for furi_hal_display_mirror_take(). */
+bool furi_hal_display_mirror_pending(void);
 
 /** Get native panel dimensions (post swap_xy). Intended for full-screen
  * takeover apps (e.g. game emulators) that bypass the 128x64 framebuffer.

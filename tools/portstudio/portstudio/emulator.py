@@ -240,9 +240,45 @@ class Session:
         self.reply(req, app_lock_status_response=application_pb2.LockStatusResponse(locked=False))
 
     def h_gui_start_screen_stream_request(self, req):
+        # hd_format = 1 (Feld 1) kennt das kompilierte gui_pb2 nicht: steckt als unbekanntes Feld in den Rohdaten
+        hd = req.gui_start_screen_stream_request.SerializeToString() == b"\x08\x01"
         self.empty(req)
+        if self.streaming:
+            return
         self.streaming = True
-        threading.Thread(target=self._stream_frames, daemon=True).start()
+        target = self._stream_hd if hd and HD_FRAME.exists() else self._stream_frames
+        threading.Thread(target=target, daemon=True).start()
+
+    def _stream_hd(self):
+        """Farbbild wie die Firmware ab 2.8.0: EHD1-Streifen von höchstens 96 Zeilen."""
+        import struct
+        px = HD_FRAME.read_bytes()
+        first = True
+        while self.streaming:
+            if first:
+                for y0 in range(0, 170, 96):
+                    h = min(96, 170 - y0)
+                    m = PB.Main(command_id=0)
+                    m.gui_screen_frame.data = b"EHD1" + struct.pack("<4H", 0, y0, 320, h) + px[y0 * 640:(y0 + h) * 640]
+                    try:
+                        self.send(m)
+                    except OSError:
+                        return
+                first = False
+            time.sleep(0.2)
+
+    def h_property_get_request(self, req):
+        from .proto import property_pb2
+        key = req.property_get_request.key
+        top, _, sub = key.partition(".")
+        props = {"stats": self.srv.stats_props, "theme": lambda: THEME_PROPS, "devinfo": lambda: DEVICE_INFO}.get(top)
+        if props is None:
+            self.empty(req, PB.ERROR_INVALID_PARAMETERS)
+            return
+        items = [(k, v) for k, v in props().items() if k.startswith(sub)]
+        for k, v in items:
+            self.reply(req, has_next=True, property_get_response=property_pb2.GetResponse(key=k, value=v))
+        self.empty(req)
 
     def h_gui_stop_screen_stream_request(self, req):
         self.streaming = False
@@ -278,8 +314,40 @@ class Session:
             time.sleep(0.1)
 
 
+HD_FRAME = Path(__file__).with_name("data") / "embo_hd.bin"  # 320x170 RGB565 (big endian)
+
+THEME_PROPS = {
+    "format.major": "1", "color.field": "34", "color.ink": "35", "color.profile_base": "32",
+    "color.custom_index": "11", "display.hd": "1", "display.scale": "3", "display.menus": "1", "display.statusbar": "1",
+}
+
+
 class Emulator:
     """TCP-Emulator; ``url`` für pyserial (socket://…)."""
+
+    def stats_props(self) -> dict:
+        """Hardware-Werte wie die Firmware-Eigenschaft „stats“ (leicht schwankend)."""
+        import math
+        n = self._stats_n = self._stats_n + 1
+        w = lambda a, p: a * math.sin(n / p)
+        tasks = [("GuiRpcWorker", 9.5, 2100, 1), ("gui", 6.2, 1500, 0), ("SubGhzWorker", 4.1, 1800, 1),
+                 ("rpc_srv", 2.4, 2600, 0), ("wifi", 1.3, 3100, 0), ("Notification", 0.8, 900, -1)]
+        p = {
+            "format.major": "1", "uptime.s": str(5400 + n), "cpu.mhz": "240",
+            "heap.free": str(int(118000 + w(6000, 7))), "heap.total": "331000", "heap.min": "86500", "heap.block": "61000",
+            "psram.free": str(int(2980000 + w(90000, 11))), "psram.total": "8386000", "psram.min": "2650000",
+            "temp.chip": f"{41.5 + w(1.2, 13):.1f}", "tasks.count": "34",
+            "cpu.load0": f"{24 + w(9, 5):.1f}", "cpu.load1": f"{37 + w(14, 4):.1f}",
+            "wifi.connected": "1", "wifi.ssid": "N8-Heim", "wifi.rssi": str(int(-58 + w(5, 6))), "wifi.channel": "6",
+            "wifi.ip": "192.168.178.42",
+        }
+        for i, (name, cpu, stack, core) in enumerate(tasks):
+            p[f"task.{i}.name"] = name
+            p[f"task.{i}.cpu"] = f"{max(0.0, cpu + w(cpu / 3, 3 + i)):.1f}"
+            p[f"task.{i}.stack"] = str(stack)
+            p[f"task.{i}.core"] = str(core)
+        p["end.ok"] = "1"
+        return p
 
     def __init__(self, root: Path, port: int = 0):
         self.storage = FakeStorage(root)
@@ -288,6 +356,7 @@ class Emulator:
         self.started_apps: list[str] = []
         self.inputs: list[tuple[int, int]] = []
         self.fail_writes_over = 0
+        self._stats_n = 0
         emu = self
 
         class Handler(socketserver.BaseRequestHandler):

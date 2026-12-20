@@ -17,6 +17,8 @@
 #include <gui/modules/variable_item_list.h>
 #include <gui/view_dispatcher.h>
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 #include "theme_profiles.h"
 #include "theme_gallery.h"
 #include "theme_color_picker.h"
@@ -350,8 +352,69 @@ static void theme_app_free(ThemeApp* app) {
     free(app);
 }
 
+/* ---- remote apply (Embo Zero Studio) -------------------------------------- */
+/* The Studio starts this app over RPC with arguments instead of opening the
+ * screens: "studio profile=2 custom=1E90FF scale=3 menus=1 statusbar=1".
+ * Every key is optional; profile -1 keeps the colours, custom picks the field
+ * colour by hand. Applied and saved at once, then the app ends. */
+static bool theme_apply_args(const char* args) {
+    if(!args || strncmp(args, "studio", 6) != 0) return false;
+    NotificationApp* notification = furi_record_open(RECORD_NOTIFICATION);
+    NotificationSettings* s = &notification->settings;
+    bool colours = false;
+    const char* p = args + 6;
+    while(*p) {
+        while(*p == ' ' || *p == ';') p++;
+        if(!*p) break;
+        char key[16] = {0};
+        size_t k = 0;
+        while(*p && *p != '=' && *p != ' ' && k < sizeof(key) - 1) key[k++] = *p++;
+        if(*p != '=') {
+            while(*p && *p != ' ') p++;
+            continue;
+        }
+        p++;
+        char* end = NULL;
+        if(!strcmp(key, "custom")) {
+            const unsigned long rgb = strtoul(p, &end, 16);
+            if(end != p) {
+                s->ui_custom_color = rgb & 0xFFFFFF;
+                s->ui_custom_color_set = true;
+                s->ui_color_index = UI_COLOR_CUSTOM_INDEX;
+                if(s->ui_fg_color_index >= UI_COLOR_COUNT) s->ui_fg_color_index = 0;
+                colours = true;
+            }
+        } else {
+            const long v = strtol(p, &end, 10);
+            if(end != p) {
+                if(!strcmp(key, "profile") && v >= 0 && v < THEME_PROFILE_COUNT) {
+                    theme_profile_indices((uint8_t)v, &s->ui_color_index, &s->ui_fg_color_index);
+                    colours = true;
+                } else if(!strcmp(key, "scale") && v >= 0 && v < FuriHalDisplayScaleCount &&
+                          furi_hal_display_get_h_res() > 128) {
+                    /* FuriHalDisplayScaleMode value, as "theme" property display.scale */
+                    notification_set_ui_scale_mode(notification, (uint8_t)v);
+                } else if(!strcmp(key, "menus") && furi_hal_display_get_h_res() > 128) {
+                    notification_set_ui_native_menus(notification, v != 0);
+                } else if(!strcmp(key, "statusbar") && furi_hal_display_get_h_res() > 128) {
+                    momentum_settings_set_hd_statusbar(v != 0);
+                    momentum_settings_save();
+                }
+            }
+        }
+        p = end && end != p ? end : p;
+        while(*p && *p != ' ' && *p != ';') p++;
+    }
+    if(colours) {
+        notification_apply_ui_color(notification);
+        notification_message_save_settings(notification);
+    }
+    furi_record_close(RECORD_NOTIFICATION);
+    return true;
+}
+
 int32_t theme_settings_app(void* p) {
-    UNUSED(p);
+    if(theme_apply_args(p)) return 0;
     ThemeApp* app = theme_app_alloc();
     view_dispatcher_run(app->view_dispatcher);
     save_if_dirty(app);

@@ -5,7 +5,8 @@
 Embo Zero Studio verwaltet die Firmware Embo Zero auf dem LilyGo T-Embed CC1101 über USB, WLAN oder Bluetooth:
 Firmware, SD-Karte, Apps und Dateien, dazu ein Live-Bild des Displays. Es gibt die App für Windows, macOS, Linux und Android. Für den schnellen Einstieg siehe [Schnellstart](ANLEITUNG.md).
 
-**Inhalt:** [Oberfläche](#oberfläche) · [Verbinden](#verbinden-usb-wlan-bluetooth) · [Android](#android) · [Gerät](#gerät) · [Dateien](#dateien) · [Apps](#apps) ·
+**Inhalt:** [Oberfläche](#oberfläche) · [Verbinden](#verbinden-usb-wlan-bluetooth) · [Android](#android) · [Gerät](#gerät) ·
+[Statistik](#statistik) · [Anpassen](#anpassen-theme-wlan-frn) · [Dateien](#dateien) · [Apps](#apps) ·
 [SD-Karte](#sd-karte) · [Firmware](#firmware) · [Einstellungen](#einstellungen) ·
 [Automatische Updates](#automatische-updates) · [Releases](#releases-veröffentlichen) · [Fehlerhilfe](#fehlerhilfe)
 
@@ -16,7 +17,7 @@ Himmelblau, wie die Firmware ab 2.6) und dem T-Embed nachempfunden: dunkles Geh�
 als Anzeige für Akku, SD-Karte und Fortschritt. Andere Farbprofile, darunter das frühere Bernstein „T-Embed“, gibt
 es unter *Einstellungen*.
 
-- **Seitenleiste** (breite Fenster): Logo (N8-Plakette mit Studio-Monitor und T-Embed), die sieben Seiten, unten der Verbindungszustand mit *Verbinden* bzw.
+- **Seitenleiste** (breite Fenster): Logo (N8-Plakette mit Studio-Monitor und T-Embed), die neun Seiten, unten der Verbindungszustand mit *Verbinden* bzw.
   *Trennen*. Zahlen an den Seiten zeigen verfügbare App-Updates und eine neuere Firmware.
 - **Untere Leiste** (schmale Fenster und Android): dieselben Seiten; *Verbinden/Trennen* sitzt oben rechts.
 - **Statuszeile** oben: Seitentitel, Firmware, Board, freier SD-Speicher, Akku, das gewählte Release und der
@@ -56,7 +57,10 @@ es unter *Einstellungen*.
 
 ![Gerät](screenshots/geraet.png)
 
-- **Live-Bild im T-Embed:** Das Display erscheint im gezeichneten Gehäuse (Schalter *Live*). Das **Drehrad** bedienst
+- **Live-Bild:** Das Display erscheint groß und in Farbe (320×170, Schalter *Live*), daneben das **Drehrad**. Ab
+  Firmware 2.8.0 kommt das Farbbild in Streifen von höchstens 64 KB; bis 2.7.0 war das ganze Bild (106 KB) zu groß
+  für ein Protobuf-Feld, kam abgeschnitten an und die App blieb bei „Warte auf Bild …“. Mit Firmware 2.7.0 schaltet
+  die App nach zwei Versuchen auf das klassische 128×64-Bild um. Das Drehrad bedienst
   du wie am Gerät: Mausrad oder Wischen = hoch/runter, Antippen = OK, lange drücken = langer Druck. Dazu *Links*,
   *Rechts* und *Zurück* (lange drücken = langes Zurück) sowie die Tastatur: Pfeile, Enter/Leertaste = OK,
   Esc/Rücktaste = Zurück, mit gehaltener Umschalttaste = langer Druck.
@@ -64,6 +68,45 @@ es unter *Einstellungen*.
 - **Foto:** speichert das aktuelle Bild als PNG (vierfach vergrößert).
 - **Gerät:** Firmware, Board, ob OTA-Updates möglich sind, API-Version, SD-Karte, Akku. *Alle Werte* zeigt sämtliche
   Angaben des Geräts. *Uhrzeit setzen* übernimmt die Uhrzeit des Rechners, *Neustart* startet den T-Embed neu.
+
+## Statistik
+
+![Statistik](screenshots/statistik.png)
+
+Hardware-Werte des T-Embed live, einmal pro Sekunde, mit Verlauf der letzten fünf Minuten (ab Firmware 2.8.0):
+
+- **Kacheln:** CPU-Last beider Kerne und Takt, freier interner RAM (mit Tiefstwert seit dem Start), freier PSRAM,
+  Chip-Temperatur, Laufzeit und Anzahl Tasks, WLAN-Signal mit Netz und IP-Adresse.
+- **Graphen:** CPU-Last je Kern, RAM und PSRAM belegt, Temperatur, Akku (mit Spannung) und WLAN-Signal. Mit der Maus
+  über einen Graphen fahren (Android: wischen) zeigt Zeitpunkt und Werte.
+- **Rechenzeit je Task:** die zehn Tasks mit der meisten Rechenzeit in der letzten Sekunde, Kern (blau 0, orange 1)
+  und der kleinste freie Stack seit dem Start – so fallen hängende oder knappe Tasks sofort auf.
+- *Anhalten* friert die Anzeige ein, *Verlauf leeren* beginnt neu. Während Übertragungen pausiert die Messung.
+
+## Anpassen: Theme, WLAN, FRN
+
+![Anpassen – Theme](screenshots/anpassen-theme.png)
+
+- **Theme:** alle zwölf Farbprofile als Vorschau, eigene Feldfarbe als Hex-Wert oder per Farbpunkt, dazu
+  Bildschirm-Skalierung, native HD-Menüs und feste HD-Statusleiste. *Aufs Gerät übertragen* startet am T-Embed die
+  Theme-App mit diesen Werten, sie übernimmt und speichert sie sofort (ab Firmware 2.8.0). Läuft am Gerät gerade eine
+  andere App, erst zum Hauptbildschirm zurück.
+
+![Anpassen – WLAN](screenshots/anpassen-wlan.png)
+
+- **WLAN:** die auf der SD-Karte gespeicherten Netze (`/ext/wifi/<Netz>.txt`). *Netz hinzufügen* legt ein Netz mit
+  Passwort an, der Stift ändert das Passwort, der Papierkorb löscht. *Als Nächstes verbinden* merkt das Netz vor:
+  beim nächsten Einschalten des WLANs am T-Embed verbindet es sich damit und behält es als Standardnetz
+  (Datei `/ext/wifi/.connect`, ab 2.8.0).
+
+![Anpassen – FRN](screenshots/anpassen-frn.png)
+
+- **FRN:** Zugang (Rufzeichen, Name, E-Mail, Kennwort, Ort, Land, Band, Beschreibung), Server mit Ausweich-Server,
+  Kanäle, Heimat- und Start-Kanal sowie Betrieb und Audio (QRV/QRL/QRT, Lautstärke, Mikrofon-Verstärkung,
+  Sendezeit-Begrenzung, AGC, Töne, WLAN-CPS) der FRN-App. Gespeichert wird der Codeplug des N8-Clients
+  (`/ext/apps_data/frn/codeplug.n8cp`): dieselbe Datei schreibt der N8-Client im CPS-Modus über WLAN, und *Als
+  Datei sichern* / *Aus Datei laden* tauschen sie mit dem N8-Client am PC. Unbekannte Einträge bleiben erhalten.
+  Danach in der FRN-App *Neu laden* wählen.
 
 ## Dateien
 
@@ -252,7 +295,9 @@ und legt alles in ein GitHub-Release. Zum Schluss füllt er den Update-Kanal (Br
 | Kein Download-Port beim Flashen | BOOT halten, USB einstecken, loslassen, erneut *Komplett flashen* |
 | Releases laden nicht | Internetverbindung, GitHub-Limit (60 Abrufe/Stunde) – später erneut, oder lokale Quelle |
 | macOS meldet „nicht verifiziert“ | Rechtsklick auf die App → *Öffnen* |
-| Live-Bild bleibt bei „Warte auf Bild …“ | Die App fordert den Stream nach 6 s ohne Bild neu an (ab App 0.2.0). Bleibt es leer: Live-Schalter aus und wieder an, sonst USB kurz trennen |
+| Live-Bild bleibt bei „Warte auf Bild …“ | Behoben mit Firmware 2.8.0 (Farbbild in Streifen). Mit 2.7.0 zeigt die App nach etwa 12 s das klassische Mono-Bild. Sonst: Live-Schalter aus und wieder an, USB kurz trennen |
+| Statistik: „liefert noch keine Hardware-Werte“ | Firmware älter als 2.8.0 → *Firmware → Update installieren* |
+| Theme übertragen: „Am Gerät läuft gerade eine App“ | Am T-Embed zum Hauptbildschirm zurück, dann erneut *Aufs Gerät übertragen* |
 | Linux: Verbindung bricht beim Einstecken ab | ModemManager greift sich den Port. `sudo ./install.sh` erneut ausführen (die udev-Regel schließt das Gerät jetzt aus) oder `sudo systemctl stop ModemManager` |
 | App-Update: „Keine Schreibrechte …“ | Systemweit installiert (`/opt/port-studio`): neues Paket laden und `sudo ./install.sh` ausführen |
 | SD-Abgleich startet nicht von selbst | Firmware ist älter als das Release – erst *Firmware → Update installieren*, beim nächsten Verbinden folgt die Karte |

@@ -5,12 +5,15 @@
 #include <core/core_defines.h>
 
 #include "rpc_i.h"
+#include "rpc_stats.h"
 
 #define TAG "RpcProperty"
 
 #define PROPERTY_CATEGORY_DEVICE_INFO "devinfo"
 #define PROPERTY_CATEGORY_POWER_INFO  "pwrinfo"
 #define PROPERTY_CATEGORY_POWER_DEBUG "pwrdebug"
+#define PROPERTY_CATEGORY_STATS       "stats"
+#define PROPERTY_CATEGORY_THEME       "theme"
 
 typedef struct {
     RpcSession* session;
@@ -79,6 +82,10 @@ static void rpc_system_property_get_process(const PB_Main* request, void* contex
         furi_hal_power_info_get(rpc_system_property_get_callback, '.', &property_context);
     } else if(!furi_string_cmp(topkey, PROPERTY_CATEGORY_POWER_DEBUG)) {
         furi_hal_power_debug_get(rpc_system_property_get_callback, &property_context);
+    } else if(!furi_string_cmp(topkey, PROPERTY_CATEGORY_STATS)) {
+        rpc_stats_get(rpc_system_property_get_callback, '.', &property_context);
+    } else if(!furi_string_cmp(topkey, PROPERTY_CATEGORY_THEME)) {
+        rpc_theme_get(rpc_system_property_get_callback, '.', &property_context);
     } else {
         rpc_send_and_release_empty(
             session, request->command_id, PB_CommandStatus_ERROR_INVALID_PARAMETERS);

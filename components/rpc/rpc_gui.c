@@ -148,6 +148,9 @@ static void rpc_system_gui_screen_stream_frame_callback(
  * stream starved the RPC replies sharing the same CDC pipe. */
 #define RPC_GUI_MIN_FRAME_INTERVAL_MS 33
 
+/* Largest HD band per frame message (must stay below 65535, see start). */
+#define RPC_GUI_HD_CHUNK (12 + 320 * 2 * 96)
+
 static int32_t rpc_system_gui_screen_stream_frame_transmit_thread(void* context) {
     furi_assert(context);
 
@@ -184,7 +187,7 @@ static int32_t rpc_system_gui_screen_stream_frame_transmit_thread(void* context)
                 screen->orientation =
                     rpc_system_gui_screen_orientation_map[rpc_gui->pending_orientation];
                 furi_mutex_release(rpc_gui->frame_mutex);
-                if(pending) {
+                if(pending || furi_hal_display_mirror_pending()) {
                     const size_t len =
                         furi_hal_display_mirror_take(screen->data->bytes, rpc_gui->hd_cap);
                     if(len) {
@@ -200,7 +203,7 @@ static int32_t rpc_system_gui_screen_stream_frame_transmit_thread(void* context)
                                 RpcGuiWorkerFlagExit, FuriFlagWaitAny | FuriFlagNoClear, delay);
                             if(!(ef & FuriFlagError) && (ef & RpcGuiWorkerFlagExit)) break;
                         }
-                        if(rpc_gui->frame_pending)
+                        if(rpc_gui->frame_pending || furi_hal_display_mirror_pending())
                             furi_thread_flags_set(
                                 furi_thread_get_id(rpc_gui->transmit_thread),
                                 RpcGuiWorkerFlagTransmit);
@@ -301,6 +304,13 @@ static void rpc_system_gui_start_screen_stream_process(const PB_Main* request, v
     furi_assert(session);
 
     if(rpc_gui->is_streaming) {
+        /* The Studio asks again when it has no complete image (e.g. after a
+         * lost frame): send the whole panel once more. */
+        if(rpc_gui->hd_stream) {
+            furi_hal_display_mirror_enable(true);
+            furi_thread_flags_set(
+                furi_thread_get_id(rpc_gui->transmit_thread), RpcGuiWorkerFlagTransmit);
+        }
         rpc_send_and_release_empty(
             session, request->command_id, PB_CommandStatus_ERROR_VIRTUAL_DISPLAY_ALREADY_STARTED);
     } else {
@@ -312,12 +322,15 @@ static void rpc_system_gui_start_screen_stream_process(const PB_Main* request, v
             request->content.gui_start_screen_stream_request.hd_format == 1 &&
             furi_hal_display_mirror_enable(true);
         if(rpc_gui->hd_stream) {
-            rpc_gui->hd_cap = 12 + (size_t)furi_hal_display_get_h_res() *
-                                       furi_hal_display_get_v_res() * 2;
+            /* nanopb bytes fields hold at most 65535 bytes (16-bit
+             * pb_size_t): a full 320x170 frame (~106 KB) used to be cut to
+             * 43 KB, so the Studio never got a complete first image. Bands
+             * of rows that fit are sent instead. */
+            rpc_gui->hd_cap = RPC_GUI_HD_CHUNK;
             framebuffer_size = rpc_gui->hd_cap;
         }
         // Reusable Frame
-        rpc_gui->transmit_frame = malloc(sizeof(PB_Main));
+        rpc_gui->transmit_frame = calloc(1, sizeof(PB_Main)); /* command_id 0, has_next false */
         rpc_gui->transmit_frame->which_content = PB_Main_gui_screen_frame_tag;
         rpc_gui->transmit_frame->command_status = PB_CommandStatus_OK;
         rpc_gui->transmit_frame->content.gui_screen_frame.data =

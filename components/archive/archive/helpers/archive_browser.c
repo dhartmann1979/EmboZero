@@ -458,12 +458,12 @@ static bool archive_is_dir_exists(FuriString* path) {
     if(furi_string_equal(path, STORAGE_EXT_PATH_PREFIX)) {
         FS_Error sd_err = storage_sd_status(storage);
         state = sd_err == FSE_OK;
-        esp_rom_printf("[ARCH] sd_status=%d (0=OK) for '%s' -> %d\r\n", sd_err, furi_string_get_cstr(path), state);
+        FURI_LOG_D("ArchiveBrowser", "sd_status=%d (0=OK) for '%s' -> %d", sd_err, furi_string_get_cstr(path), state);
     } else if(storage_common_stat(storage, furi_string_get_cstr(path), &file_info) == FSE_OK) {
         state = file_info_is_dir(&file_info);
-        esp_rom_printf("[ARCH] stat('%s') is_dir=%d\r\n", furi_string_get_cstr(path), state);
+        FURI_LOG_D("ArchiveBrowser", "stat('%s') is_dir=%d", furi_string_get_cstr(path), state);
     } else {
-        esp_rom_printf("[ARCH] stat('%s') FAILED\r\n", furi_string_get_cstr(path));
+        FURI_LOG_D("ArchiveBrowser", "stat('%s') FAILED", furi_string_get_cstr(path));
     }
     furi_record_close(RECORD_STORAGE);
     return state;
@@ -492,13 +492,13 @@ void archive_switch_tab(ArchiveBrowserView* browser, InputKey key) {
     archive_set_tab(browser, tab);
 
     furi_string_set(browser->path, archive_get_default_path(tab));
-    esp_rom_printf("\r\n[ARCH] switch_tab=%d path='%s'\r\n", tab, furi_string_get_cstr(browser->path));
+    FURI_LOG_D("ArchiveBrowser", "switch_tab=%d path='%s'", tab, furi_string_get_cstr(browser->path));
     bool tab_empty = true;
     if(tab == ArchiveTabFavorites) {
         if(archive_favorites_count(browser) > 0) {
             tab_empty = false;
         }
-        esp_rom_printf("[ARCH] favorites count>0: %d\r\n", !tab_empty);
+        FURI_LOG_D("ArchiveBrowser", "favorites count>0: %d", !tab_empty);
     } else if(furi_string_start_with_str(browser->path, "/app:")) {
         char* app_name = strchr(furi_string_get_cstr(browser->path), ':');
         if(app_name != NULL) {
@@ -506,25 +506,25 @@ void archive_switch_tab(ArchiveBrowserView* browser, InputKey key) {
                 tab_empty = false;
             }
         }
-        esp_rom_printf("[ARCH] app tab empty=%d\r\n", tab_empty);
+        FURI_LOG_D("ArchiveBrowser", "app tab empty=%d", tab_empty);
     } else {
         tab = archive_get_tab(browser);
         bool dir_exists = archive_is_dir_exists(browser->path);
-        esp_rom_printf("[ARCH] dir_exists('%s')=%d\r\n", furi_string_get_cstr(browser->path), dir_exists);
+        FURI_LOG_D("ArchiveBrowser", "dir_exists('%s')=%d", furi_string_get_cstr(browser->path), dir_exists);
         if(dir_exists) {
             bool skip_assets = (strcmp(archive_get_tab_ext(tab), "*") == 0) ? false : true;
             // Hide dot files everywhere except Browser
             bool hide_dot_files = (strcmp(archive_get_tab_ext(tab), "*") == 0) ? false : true;
-            esp_rom_printf("[ARCH] set_path ext='%s' skip=%d hide_dot=%d\r\n", archive_get_tab_ext(tab), skip_assets, hide_dot_files);
+            FURI_LOG_D("ArchiveBrowser", "set_path ext='%s' skip=%d hide_dot=%d", archive_get_tab_ext(tab), skip_assets, hide_dot_files);
             archive_file_browser_set_path(
                 browser, browser->path, archive_get_tab_ext(tab), skip_assets, hide_dot_files);
             tab_empty = false; // Empty check will be performed later
         }
     }
 
-    esp_rom_printf("[ARCH] tab_empty=%d tab=%d\r\n", tab_empty, tab);
+    FURI_LOG_D("ArchiveBrowser", "tab_empty=%d tab=%d", tab_empty, tab);
     if((tab_empty) && (tab != ArchiveTabBrowser)) {
-        esp_rom_printf("[ARCH] skipping empty tab %d\r\n", tab);
+        FURI_LOG_D("ArchiveBrowser", "skipping empty tab %d", tab);
         archive_switch_tab(browser, key);
     } else {
         with_view_model(

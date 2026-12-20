@@ -1,4 +1,4 @@
 // Wird vom Release-Workflow aus pubspec.yaml übernommen.
-const appVersion = '2.7.0';
+const appVersion = '2.8.0';
 const appName = 'Embo Zero Studio';
 const appRepo = 'dhartmann1979/FlipperZeroESP32Port';

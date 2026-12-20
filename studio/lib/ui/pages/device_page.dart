@@ -92,7 +92,7 @@ class _DevicePageState extends State<DevicePage> {
                 const SizedBox(height: 6),
                 Center(
                   child: TEmbedBody(
-                    width: box.maxWidth.clamp(280, 600),
+                    width: box.maxWidth.clamp(280, 900),
                     onKey: (k, {bool long = false}) {
                       _focus.requestFocus();
                       c.press(k, long: long);
@@ -100,7 +100,6 @@ class _DevicePageState extends State<DevicePage> {
                     screen: LcdView(
                       frame: c.frame,
                       hd: c.hdImage,
-                      bare: true,
                       placeholder: c.streaming ? 'Warte auf Bild …' : 'Live-Bild aus',
                     ),
                   ),

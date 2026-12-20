@@ -223,6 +223,10 @@ size_t furi_hal_display_mirror_take(uint8_t* out, size_t cap) {
     return 0;
 }
 
+bool furi_hal_display_mirror_pending(void) {
+    return false;
+}
+
 void furi_hal_display_topbar_set(const uint16_t* px, uint16_t h) {
     (void)px;
     (void)h;

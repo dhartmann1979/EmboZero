@@ -63,11 +63,19 @@ struct BrowserWorker {
     BrowserWorkerLongLoadCallback long_load_cb;
 };
 
+/* Stack trace of the worker steps (debug aid). It printed straight onto the
+ * USB console, also into a host that just opened the port for RPC; set to 1
+ * only while hunting stack problems. */
+#define BROWSER_WORKER_TRACE 0
 static void browser_worker_trace(const char* step) {
+#if BROWSER_WORKER_TRACE
     esp_rom_printf(
         "\r\n[FBW] %s free=%u\r\n",
         step,
         (unsigned)furi_thread_get_stack_space(furi_thread_get_current_id()));
+#else
+    UNUSED(step);
+#endif
 }
 
 static bool browser_path_is_file(FuriString* path) {
@@ -557,7 +565,9 @@ void file_browser_worker_start(BrowserWorker* browser) {
     furi_check(browser->thread);
 
     furi_thread_start(browser->thread);
+#if BROWSER_WORKER_TRACE
     esp_rom_printf("\r\n[FBW] start stack=%u\r\n", (unsigned)BROWSER_WORKER_STACK_SIZE);
+#endif
 }
 
 void file_browser_worker_free(BrowserWorker* browser) {

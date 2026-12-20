@@ -916,27 +916,45 @@ bool furi_hal_display_mirror_enable(bool enable) {
 size_t furi_hal_display_mirror_take(uint8_t* out, size_t cap) {
     if(!mirror_on || !mirror_buf || !out) return 0;
     xSemaphoreTake(mirror_lock, portMAX_DELAY);
-    int x0 = mirror_x0, y0 = mirror_y0, x1 = mirror_x1, y1 = mirror_y1;
-    if(mirror_full) x0 = 0, y0 = 0, x1 = LCD_H_RES, y1 = LCD_V_RES;
+    if(mirror_full) {
+        mirror_x0 = 0, mirror_y0 = 0, mirror_x1 = LCD_H_RES, mirror_y1 = LCD_V_RES;
+        mirror_full = false;
+    }
+    const int x0 = mirror_x0, y0 = mirror_y0, x1 = mirror_x1, y1 = mirror_y1;
     size_t len = 0;
-    const size_t need = 12 + (size_t)(x1 - x0) * (y1 - y0) * 2;
-    if(x0 < x1 && y0 < y1 && need <= cap) {
+    const int w = x1 - x0;
+    /* A protobuf bytes field holds at most 65535 bytes (16-bit pb_size_t), and
+     * a whole 320x170 frame is ~106 KB: send the dirty area in bands of rows
+     * that fit; the rest stays dirty for the next take. */
+    int rows = 0;
+    if(w > 0 && y1 > y0 && cap > 12) rows = (int)((cap - 12) / ((size_t)w * 2));
+    if(rows > y1 - y0) rows = y1 - y0;
+    if(rows > 0) {
         /* "EHD1", then rect x, y, w, h (u16 LE), then RGB565 big endian */
         memcpy(out, "EHD1", 4);
-        const uint16_t hdr[4] = {(uint16_t)x0, (uint16_t)y0, (uint16_t)(x1 - x0), (uint16_t)(y1 - y0)};
+        const uint16_t hdr[4] = {(uint16_t)x0, (uint16_t)y0, (uint16_t)w, (uint16_t)rows};
         memcpy(out + 4, hdr, 8);
         uint8_t* d = out + 12;
-        const int w = x1 - x0;
-        for(int y = y0; y < y1; y++) {
+        for(int y = y0; y < y0 + rows; y++) {
             memcpy(d, &mirror_buf[(size_t)y * LCD_H_RES + x0], (size_t)w * 2);
             d += (size_t)w * 2;
         }
-        len = need;
-        mirror_full = false;
-        mirror_x0 = mirror_x1 = 0;
+        len = 12 + (size_t)w * rows * 2;
+        if(y0 + rows >= y1)
+            mirror_x0 = mirror_x1 = 0; /* all sent */
+        else
+            mirror_y0 = y0 + rows;
     }
     xSemaphoreGive(mirror_lock);
     return len;
+}
+
+bool furi_hal_display_mirror_pending(void) {
+    if(!mirror_on || !mirror_lock) return false;
+    xSemaphoreTake(mirror_lock, portMAX_DELAY);
+    const bool p = mirror_full || mirror_x0 < mirror_x1;
+    xSemaphoreGive(mirror_lock);
+    return p;
 }
 
 bool furi_hal_display_hd_available(void) {

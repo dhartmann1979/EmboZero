@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show Image, SizedBox, precacheImage;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:port_studio/core/controller.dart';
+import 'package:port_studio/core/hw_stats.dart';
 import 'package:port_studio/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -37,10 +38,16 @@ void main() {
     HttpOverrides.global = null; // echte Releases von GitHub laden (der Test-Binding blockt HTTP sonst)
     SharedPreferences.setMockInitialValues({'autoSync': false, 'appUpdates': false});
     final emu = await tester.runAsync(Emulator.start);
+    // Inhalte für „Anpassen“: zwei WLAN-Netze und der Beispiel-Codeplug der FRN-App
+    Directory('${emu!.ext.path}/wifi').createSync(recursive: true);
+    File('${emu.ext.path}/wifi/N8-Heim.txt').writeAsStringSync('geheim123');
+    File('${emu.ext.path}/wifi/Werkstatt.txt').writeAsStringSync('loetkolben');
+    Directory('${emu.ext.path}/apps_data/frn').createSync(recursive: true);
+    File('${emu.ext.path}/apps_data/frn/codeplug.n8cp').writeAsStringSync(File('test/data/codeplug.n8cp').readAsStringSync());
     final c = AppController();
     await tester.runAsync(() async {
       await c.init();
-      c.settings.manualPort = emu!.url;
+      c.settings.manualPort = emu.url;
       await c.connect();
       await c.loadReleases();
       await c.loadBundle();
@@ -48,13 +55,19 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 200));
       }
       await c.refreshInstalled();
-      for (var i = 0; i < 40 && c.frame.value == null; i++) {
+      for (var i = 0; i < 40 && c.hdImage.value == null; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 100));
       }
+      // Verlauf für die Statistik-Graphen (sonst eine Minute warten)
+      for (var i = 0; i < 90; i++) {
+        final t = DateTime.now().subtract(Duration(seconds: 90 - i));
+        c.stats.history.add(parseStats(await c.device!.property('stats'), await c.device!.powerInfo(), t));
+      }
+      c.stats.supported = true;
     });
     expect(c.device, isNotNull);
 
-    Future<void> shot(String name, Size size, {String? page}) async {
+    Future<void> shot(String name, Size size, {String? page, String? tab}) async {
       tester.view.physicalSize = size * 2;
       tester.view.devicePixelRatio = 2;
       await tester.pumpWidget(const SizedBox());
@@ -62,8 +75,13 @@ void main() {
       if (page != null) {
         await tester.tap(find.text(page).first);
       }
+      if (tab != null) {
+        await tester.pump(const Duration(milliseconds: 300));
+        await tester.tap(find.text(tab).first);
+      }
       for (var i = 0; i < 6; i++) {
         await tester.pump(const Duration(milliseconds: 200));
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 120)));
       }
       // Bilder (z. B. das Embo-Symbol) wirklich dekodieren, sonst bleiben sie im Golden leer
       await tester.runAsync(() async {
@@ -76,6 +94,10 @@ void main() {
     }
 
     await shot('geraet', const Size(1280, 820));
+    await shot('statistik', const Size(1280, 1180), page: 'Statistik');
+    await shot('anpassen-theme', const Size(1280, 980), page: 'Anpassen');
+    await shot('anpassen-wlan', const Size(1280, 820), page: 'Anpassen', tab: 'WLAN');
+    await shot('anpassen-frn', const Size(1280, 1500), page: 'Anpassen', tab: 'FRN');
     await shot('dateien', const Size(1280, 820), page: 'Dateien');
     await shot('apps', const Size(1280, 820), page: 'Apps');
     await shot('sd-karte', const Size(1280, 820), page: 'SD-Karte');
@@ -87,7 +109,7 @@ void main() {
     await tester.runAsync(() async {
       await c.disconnect();
       c.dispose();
-      await emu!.stop();
+      await emu.stop();
     });
   });
 }

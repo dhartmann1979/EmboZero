@@ -51,9 +51,7 @@ class LcdView extends StatelessWidget {
   /// Farbbild des Displays; ist es da, wird es statt des Mono-Bildes gezeigt.
   final ValueListenable<ui.Image?>? hd;
   final String? placeholder;
-  /// Ohne eigenen Rahmen (z. B. im gezeichneten Gehäuse).
-  final bool bare;
-  const LcdView({super.key, required this.frame, this.hd, this.placeholder, this.bare = false});
+  const LcdView({super.key, required this.frame, this.hd, this.placeholder});
 
   Widget _screen(Uint8List? f, Color bg) {
     final mono = CustomPaint(painter: LcdPainter(f, bg, lcdOn));
@@ -74,8 +72,10 @@ class LcdView extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = N8Scope.of(context);
     final bg = l.accent;
-    final lcd = AspectRatio(
-      aspectRatio: 2,
+    // Farbbild 320x170, Mono-Bild 128x64
+    final lcd = ValueListenableBuilder<ui.Image?>(
+      valueListenable: hd ?? ValueNotifier<ui.Image?>(null),
+      builder: (_, img, child) => AspectRatio(aspectRatio: img == null ? 2 : HdScreen.width / HdScreen.height, child: child),
       child: ValueListenableBuilder<Uint8List?>(
         valueListenable: frame,
         builder: (_, f, _) => Stack(
@@ -94,39 +94,7 @@ class LcdView extends StatelessWidget {
         ),
       ),
     );
-    if (bare) return lcd;
-    return Container(
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: const Color(0xFF111111),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: l.glassBorder),
-        boxShadow: [BoxShadow(color: bg.withValues(alpha: .28), blurRadius: 30)],
-      ),
-      child: AspectRatio(
-        aspectRatio: 2,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(4),
-          child: ValueListenableBuilder<Uint8List?>(
-            valueListenable: frame,
-            builder: (_, f, _) => Stack(
-              fit: StackFit.expand,
-              children: [
-                _screen(f, bg),
-                if (f == null && placeholder != null)
-                  Center(
-                    child: Text(
-                      placeholder!,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: lcdOn, fontFamily: n8Mono, fontWeight: FontWeight.w700, fontSize: 14),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
+    return lcd;
   }
 }
 

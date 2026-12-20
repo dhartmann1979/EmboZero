@@ -12,6 +12,7 @@ import '../proto/gui.pb.dart' as gui;
 import '../proto/storage.pb.dart' as st;
 import '../proto/system.pb.dart' as sys;
 import '../proto/application.pb.dart' as app;
+import '../proto/property.pb.dart' as prop;
 import 'rpc.dart';
 
 // Upload chunk: the firmware decodes any size; 4 KB means one multi-sector SD
@@ -67,6 +68,18 @@ class Device {
     final out = <String, String>{};
     await for (final m in rpc.stream([(m) => m.systemPowerInfoRequest = sys.PowerInfoRequest()], what: 'Akku')) {
       final r = m.systemPowerInfoResponse;
+      if (r.key.isNotEmpty) out[r.key] = r.value;
+    }
+    return out;
+  }
+
+  /// Eigenschaften einer Kategorie (devinfo, pwrinfo, ab 2.8.0 auch stats und theme). Schlüssel mit Punkt.
+  /// Ältere Firmware kennt stats/theme nicht: dann kommt ERROR_INVALID_PARAMETERS.
+  Future<Map<String, String>> property(String key, {Duration timeout = const Duration(seconds: 5)}) async {
+    final out = <String, String>{};
+    await for (final m in rpc.stream([(m) => m.propertyGetRequest = prop.GetRequest(key: key)],
+        timeout: timeout, what: 'Eigenschaft $key')) {
+      final r = m.propertyGetResponse;
       if (r.key.isNotEmpty) out[r.key] = r.value;
     }
     return out;
@@ -244,13 +257,15 @@ class Device {
       rpc.call((m) => m.appStartRequest = app.StartRequest(name: nameOrPath, args: args), what: 'App starten');
 
   // ── Bildschirm ──────────────────────────────────────────────────────
-  Future<void> screenStart(void Function(Uint8List frame) onFrame) async {
+  /// hd = false: klassisches 128x64-Bild (Rückfall für Firmware bis 2.7.0, deren Farbbild zu groß für ein
+  /// Protobuf-Feld war und abgeschnitten ankam).
+  Future<void> screenStart(void Function(Uint8List frame) onFrame, {bool hd = true}) async {
     rpc.onUnsolicited = (m) {
       if (m.whichContent() == Main_Content.guiScreenFrame) onFrame(Uint8List.fromList(m.guiScreenFrame.data));
     };
     try {
       // hdFormat 1: neue Firmware schickt das Farbbild des Displays, ältere ignorieren das Feld.
-      await rpc.call((m) => m.guiStartScreenStreamRequest = gui.StartScreenStreamRequest(hdFormat: 1), what: 'Bildschirm');
+      await rpc.call((m) => m.guiStartScreenStreamRequest = gui.StartScreenStreamRequest(hdFormat: hd ? 1 : 0), what: 'Bildschirm');
     } on RpcError catch (e) {
       // Läuft schon (z. B. nach einem Neuaufbau der Sitzung) – die Bilder kommen trotzdem.
       if (e.status != CommandStatus.ERROR_VIRTUAL_DISPLAY_ALREADY_STARTED) {
