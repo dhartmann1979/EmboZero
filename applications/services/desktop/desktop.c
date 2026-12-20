@@ -374,7 +374,7 @@ static bool desktop_custom_event_callback(void* context, uint32_t event) {
         /* Auto-off der Bridge (Host weg): derselbe Pfad wie "Disable qFlipper"
          * im Lock-Menue — Bridge stoppen, Composite abbauen, PHY zurueck zu USJ. */
         if(qflipper_bridge_is_active()) {
-            FURI_LOG_I(TAG, "Host disconnected — leaving qFlipper mode");
+            FURI_LOG_I(TAG, "Host disconnected — leaving qT-Embed mode");
             qflipper_bridge_stop();
             furi_hal_usb_composite_uninstall();
             desktop_scene_lock_menu_refresh(desktop);
@@ -385,11 +385,11 @@ static bool desktop_custom_event_callback(void* context, uint32_t event) {
          * exakt der Pfad des Lock-Menue-Toggles "Enable qFlipper". Quelle:
          * OTA-Resume-Timer oder "qflipper"-Kommando von qT-Embed (USJ). */
         if(qflipper_bridge_is_active()) {
-            FURI_LOG_D(TAG, "qFlipper bridge already active");
+            FURI_LOG_D(TAG, "qT-Embed bridge already active");
         } else {
-            FURI_LOG_I(TAG, "Starting qFlipper bridge (host request / OTA resume)");
+            FURI_LOG_I(TAG, "Starting qT-Embed bridge (host request / OTA resume)");
             if(!qflipper_bridge_start()) {
-                FURI_LOG_W(TAG, "qFlipper bridge start failed (no USB-OTG on this board?)");
+                FURI_LOG_W(TAG, "qT-Embed bridge start failed (no USB-OTG on this board?)");
             }
             /* Falls das Lock-Menue gerade offen ist: Label "Enable" → "Disable qFlipper"
              * nachziehen (die View liest den Zustand sonst nur beim Betreten). */

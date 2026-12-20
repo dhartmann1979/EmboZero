@@ -89,7 +89,7 @@ static const uint8_t s_composite_config_desc[] = {
     /* CDC */
     TUD_CDC_DESCRIPTOR(
         ITF_NUM_CDC_NOTIF,
-        5 /* iInterface = "Flipper Serial" */,
+        5 /* iInterface = "qT-Embed Bridge" */,
         CDC_EP_NOTIF,
         CDC_EP_NOTIF_SIZE,
         CDC_EP_OUT,
@@ -181,7 +181,7 @@ static bool furi_hal_usb_composite_install_internal(
     s_string_descriptor[2] = s_product;
     s_string_descriptor[3] = s_serial;
     s_string_descriptor[4] = "Flipper HID";
-    s_string_descriptor[5] = "Flipper Serial";
+    s_string_descriptor[5] = "qT-Embed Bridge";
     s_string_descriptor[6] = "Flipper Storage";
 
     /* VID/PID */

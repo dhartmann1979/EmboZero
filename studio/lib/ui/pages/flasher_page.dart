@@ -180,7 +180,7 @@ class _FlasherPageState extends State<FlasherPage> {
               if (ports.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 for (final p in ports)
-                  KV(p.role == PortRole.bridge ? 'RPC-Bridge' : 'Konsole/Flashen', p.path, mono: true),
+                  KV(p.role == PortRole.bridge ? 'qT-Embed-Bridge' : 'Konsole/Flashen', p.path, mono: true),
               ],
             ],
           ),

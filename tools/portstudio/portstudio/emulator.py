@@ -357,6 +357,8 @@ class Emulator:
         self.inputs: list[tuple[int, int]] = []
         self.fail_writes_over = 0
         self._stats_n = 0
+        # Wie eine Bridge, die noch in der RPC-Sitzung eines früheren Programms steckt: kein Prompt, gleich Protobuf.
+        self.rpc_mode = False
         emu = self
 
         class Handler(socketserver.BaseRequestHandler):
@@ -381,6 +383,8 @@ class Emulator:
         self.server.server_close()
 
     def _serve(self, sock: socket.socket) -> None:
+        if self.rpc_mode:
+            return self._serve_rpc(sock, skip_junk=True)
         sock.sendall(b"\r\n\r\nESP32 Port Emulator\r\n\r\n>: ")
         line = bytearray()
         while True:  # Mini-CLI wie in qflipper_bridge.c
@@ -398,10 +402,19 @@ class Emulator:
                 sock.sendall(b">: ")
             else:
                 line += ch
+        self._serve_rpc(sock)
+
+    def _serve_rpc(self, sock: socket.socket, skip_junk: bool = False) -> None:
         session = Session(sock, self.storage, self)
         dec = FrameDecoder()
         while True:
             data = sock.recv(4096)
+            if data and skip_junk:
+                # Die Firmware startet die Sitzung nach CLI-Resten (CR/LF) per Dekodierfehler neu.
+                data = data.lstrip(b"\r\n")
+                skip_junk = not data
+                if not data:
+                    continue
             if not data:
                 session.streaming = False
                 return
@@ -415,9 +428,12 @@ def main() -> None:
     ap = argparse.ArgumentParser(description="ESP32-Port-Geräteemulator (RPC über TCP)")
     ap.add_argument("--root", default="./emulator-sd", help="Ordner, der als SD-Karte dient")
     ap.add_argument("--port", type=int, default=7777)
+    ap.add_argument("--rpc-mode", action="store_true", help="ohne CLI-Prompt gleich in der RPC-Sitzung (Test)")
     a = ap.parse_args()
     logging.basicConfig(level=logging.INFO)
-    emu = Emulator(Path(a.root), a.port).start()
+    emu = Emulator(Path(a.root), a.port)
+    emu.rpc_mode = a.rpc_mode
+    emu.start()
     print(f"Emulator läuft: {emu.url}  (SD = {Path(a.root).resolve()}/ext)", flush=True)
     try:
         while True:

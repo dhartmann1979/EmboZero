@@ -49,7 +49,7 @@
 #define QFLIPPER_HAVE_COMPOSITE 0
 #endif
 
-#define TAG "qFlipperBridge"
+#define TAG "qTEmbedBridge"
 
 #define USB_RPC_CDC_ITF       0
 /* Larger drain chunks shorten the race window between the avail-check and
@@ -85,6 +85,7 @@ typedef struct {
     bool auto_off_armed;  /* host was connected and dropped DTR — grace period running */
     bool exiting; /* stop() requested — bail out of any blocking loop */
     bool rx_pending; /* an RxAvailable event is already queued (coalescing) */
+    bool dtr_line; /* last DTR level seen in the ctrl-line callback (edge detection) */
 
     /* CLI handshake line buffer (qFlipper sends "start_rpc_session\r") */
     char cli_buf[64];
@@ -134,13 +135,19 @@ static void usb_rpc_cdc_state(void* ctx, CdcState state) {
     /* Connected via DTR edge in ctrl_line callback below */
 }
 
+/* Only DTR edges count. The callback also fires for RTS changes (the host sets
+ * DTR/RTS one after the other after opening the port); repeated "Connected"
+ * events for the same DTR level are dropped here, so a Connected event reaching
+ * the bridge thread is always a fresh host. If the matching "Disconnected" got
+ * lost (full queue), the thread still starts over with the CLI on the next
+ * Connected – before, the bridge stayed in RPC mode and a new host waited
+ * forever for the ">:" prompt ("bridge found, but no RPC session"). */
 static void usb_rpc_cdc_ctrl_line(void* ctx, CdcCtrlLine ctrl) {
     UsbRpcSrv* srv = ctx;
-    if(ctrl & CdcCtrlLineDTR) {
-        usb_rpc_post_event(srv, UsbRpcEventConnected);
-    } else {
-        usb_rpc_post_event(srv, UsbRpcEventDisconnected);
-    }
+    const bool dtr = (ctrl & CdcCtrlLineDTR) != 0;
+    const bool was = __atomic_exchange_n(&srv->dtr_line, dtr, __ATOMIC_ACQ_REL);
+    if(dtr == was) return;
+    usb_rpc_post_event(srv, dtr ? UsbRpcEventConnected : UsbRpcEventDisconnected);
 }
 
 /* No TX-complete callback: furi_hal_cdc_send() is blocking and the bridge has
@@ -346,7 +353,7 @@ static void qflipper_bridge_run(UsbRpcSrv* srv) {
             if(auto_off_deadline && srv->auto_off_armed && !srv->connected &&
                !qflipper_bridge_is_exiting(srv)) {
                 srv->auto_off_armed = false;
-                FURI_LOG_I(TAG, "host gone for %u ms — leaving qFlipper mode", (unsigned)QFLIPPER_BRIDGE_AUTO_OFF_MS);
+                FURI_LOG_I(TAG, "host gone for %u ms — leaving qT-Embed mode", (unsigned)QFLIPPER_BRIDGE_AUTO_OFF_MS);
                 if(s_auto_off_cb) s_auto_off_cb(s_auto_off_ctx);
             }
             continue;
@@ -361,7 +368,12 @@ static void qflipper_bridge_run(UsbRpcSrv* srv) {
 
         case UsbRpcEventConnected:
             srv->auto_off_armed = false;
-            if(srv->connected) break;
+            if(srv->connected) {
+                /* New DTR edge without the falling one: a new host. Drop the old
+                 * session and greet it with the CLI like any other host. */
+                FURI_LOG_W(TAG, "DTR up again without down — restarting CLI");
+                usb_rpc_session_close(srv);
+            }
             srv->connected = true;
             srv->rpc_mode = false;
             srv->cli_len = 0;
@@ -521,12 +533,13 @@ static bool qflipper_bridge_start_locked(void) {
     srv->auto_off_armed = false;
     srv->exiting = false;
     srv->rx_pending = false;
+    srv->dtr_line = false;
     srv->cli_len = 0;
 
     srv->rpc = furi_record_open(RECORD_RPC);
     furi_check(srv->rpc);
 
-    srv->thread = furi_thread_alloc_ex("QflipperBridge", 8192, qflipper_bridge_thread, srv);
+    srv->thread = furi_thread_alloc_ex("qTEmbedBridge", 8192, qflipper_bridge_thread, srv);
     if(!srv->thread) {
         FURI_LOG_E(TAG, "Cannot allocate qFlipper bridge thread");
         furi_record_close(RECORD_RPC);

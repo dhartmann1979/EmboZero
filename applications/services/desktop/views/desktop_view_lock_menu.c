@@ -11,7 +11,7 @@
 #define LOCK_MENU_MAX_ITEMS 7
 
 // Menu items and events are built dynamically from the current toggle states:
-//   qFlipper       Enable/Disable (background RPC bridge)   [USB-OTG only]
+//   qT-Embed       Enable/Disable (background RPC bridge for Embo Zero Studio/qFlipper)   [USB-OTG only]
 //   USB-Storage    open the full-screen mass-storage scene  [USB-OTG only]
 //   Bluetooth      Enable/Disable
 //   Mesh: Off/Master/Client    cycle the mesh role
@@ -62,9 +62,9 @@ static void lock_menu_build_items(bool usb_available, bool qflipper_on, bool bt_
 
     if(usb_available) {
         s_items[s_item_count++] = (LockMenuItem){
-            qflipper_on ? "Disable qFlipper" : "Enable qFlipper",
+            qflipper_on ? "Disable qT-Embed" : "Enable qT-Embed",
             DesktopLockMenuEventQflipperToggle,
-            "qFlipper",
+            "qT-Embed",
             NuiVGlyphLink,
             qflipper_on ? 1 : 0};
         s_items[s_item_count++] = (LockMenuItem){

@@ -5,7 +5,7 @@
 * The original **qFlipper** only gives you the remote display and file access. It cannot flash this firmware; use Embo Zero Studio for updates.
 * The **Flipper mobile app** (Android/iOS) works over Bluetooth, but apps from the official app store cannot be installed. They are built for the Flipper's ARM chip, not for the ESP32.
 * **Bluetooth and WiFi are mutually exclusive.** While WiFi is enabled, Bluetooth is off (and vice versa). Toggle them in the desktop menu (rotate the wheel to the left).
-* While qFlipper mode or USB storage is active, the device is not visible as a serial/esptool port. This is expected. Embo Zero Studio leaves qFlipper mode automatically when you disconnect.
+* While qT-Embed mode (formerly “qFlipper mode”) or USB storage is active, the device is not visible as a serial/esptool port. This is expected. Embo Zero Studio leaves qT-Embed mode automatically when you disconnect.
 
 
 ## SD card not detected
@@ -25,7 +25,7 @@
 
 **Embo Zero Studio / qFlipper**
 > Embo Zero Studio fills the card on connect (or *SD-Karte → Aus Release → Prüfen → Dateien übertragen*); it copies the release content (including apps) to the card. In qFlipper open the file manager, go to *SD Card* and copy the contents of `sdcard.zip` there.
-> Embo Zero Studio switches the device into qFlipper mode automatically. If you use the original qFlipper, enable it manually first: go to the desktop, rotate the wheel to the left and select *Enable qFlipper*.
+> Embo Zero Studio switches the device into qT-Embed mode automatically. If you use the original qFlipper, enable it manually first: go to the desktop, rotate the wheel to the left and select *qT-Embed* (older firmware: *Enable qFlipper*).
 
 **USB storage**
 > Go to the desktop, rotate the wheel to the left and select *USB-Storage*. The SD card shows up as a drive on your PC; copy the contents of `sdcard.zip` there. Leave the mode again when you are done.
@@ -41,7 +41,7 @@
 > Some features may still have bugs. To track them down we need logs.
 
 **How to get logs**
-1. Make sure the device is in normal mode (qFlipper mode and USB storage off, otherwise the serial port is not available). Just plugging it in after a reboot is fine.
+1. Make sure the device is in normal mode (qT-Embed mode and USB storage off, otherwise the serial port is not available). Just plugging it in after a reboot is fine.
 2. Open the ESPConnect web app: https://thelastoutpostworkshop.github.io/ESPConnect/ (Chrome or Edge).
 3. Click *Connect* and choose the *USB JTAG/serial debug unit*.
 4. Open *Serial Monitor* and reproduce the problem.

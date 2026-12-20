@@ -19,7 +19,7 @@ bool qflipper_usj_cmd_poll(void) {
         char c = (char)buf[i];
         if(c == '\r' || c == '\n') {
             s_line[s_len] = '\0';
-            if(s_len > 0 && strcmp(s_line, QFLIPPER_USJ_COMMAND) == 0) {
+            if(s_len > 0 && (strcmp(s_line, QFLIPPER_USJ_COMMAND) == 0 || strcmp(s_line, "qtembed") == 0)) {
                 hit = true;
             }
             s_len = 0;
@@ -32,7 +32,7 @@ bool qflipper_usj_cmd_poll(void) {
     }
 
     if(hit) {
-        static const char ack[] = "qflipper: starting bridge\r\n";
+        static const char ack[] = "qtembed: starting bridge\r\n";
         furi_hal_usb_serial_jtag_write((const uint8_t*)ack, sizeof(ack) - 1);
     }
     return hit;

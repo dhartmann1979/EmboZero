@@ -215,7 +215,7 @@ USB HID FIDO U2F authenticator for configured ESP32-S3 profiles. Supports U2F re
 
 #### Lock Menu / System Toggles
 The desktop lock menu doubles as the central system control panel (board-dependent, scrollable):
-- **qFlipper** — enable the qFlipper desktop bridge (VID/PID spoof + CDC RPC) so the official qFlipper app can connect *(USB-OTG boards)*
+- **qT-Embed** — enable the qT-Embed bridge (USB RPC for Embo Zero Studio; Flipper VID/PID, so the official qFlipper app can connect too) *(USB-OTG boards)*
 - **USB Storage** — expose the SD card as a USB mass-storage device *(USB-OTG boards)*
 - **Bluetooth** — toggle BLE on/off
 - **WiFi** — toggle WiFi on/off (mutually exclusive with Bluetooth; reconnects to the last network automatically)

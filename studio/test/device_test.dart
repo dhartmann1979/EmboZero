@@ -50,6 +50,18 @@ void main() {
 
   final skip = Emulator.python() == null ? 'Python-Emulator nicht verfügbar' : null;
 
+  test('Bridge ohne Prompt (hängt noch in alter RPC-Sitzung): Verbinden per Ping', () async {
+    final emu = await Emulator.start(rpcMode: true);
+    try {
+      final dev = Device(await openRpc(emu.url));
+      await dev.deviceInfo();
+      expect(await dev.ping(), isTrue);
+      await dev.close();
+    } finally {
+      await emu.stop();
+    }
+  }, skip: skip, timeout: const Timeout(Duration(seconds: 30)));
+
   group('gegen Emulator', () {
     late Emulator emu;
     late Device dev;

@@ -23,7 +23,7 @@ class Emulator {
     return null;
   }
 
-  static Future<Emulator> start() async {
+  static Future<Emulator> start({bool rpcMode = false}) async {
     final py = python() ?? (throw StateError('Python mit protobuf + pyserial fehlt'));
     final root = await Directory.systemTemp.createTemp('portstudio-emu');
     final tools = File.fromUri(Platform.script).parent.path.contains('studio')
@@ -31,7 +31,7 @@ class Emulator {
         : 'tools/portstudio';
     final proc = await Process.start(
       py,
-      ['-u', '-m', 'portstudio.emulator', '--root', root.path, '--port', '0'], // freien Port wählt der Emulator selbst (kein Wettlauf mit parallelen Tests)
+      ['-u', '-m', 'portstudio.emulator', '--root', root.path, '--port', '0', if (rpcMode) '--rpc-mode'], // freien Port wählt der Emulator selbst (kein Wettlauf mit parallelen Tests)
       workingDirectory: tools,
       environment: {'PYTHONIOENCODING': 'utf-8', 'PYTHONUNBUFFERED': '1'},
     );

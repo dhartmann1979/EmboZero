@@ -2,7 +2,7 @@
 //
 // Das Gerät meldet sich in zwei Rollen:
 //  * Konsole: ESP32-S3 USB-Serial/JTAG (303a:1001) – Logs und Flashen. Die Firmware lauscht dort auf „qflipper“.
-//  * Bridge: nach „qflipper“ schaltet die Firmware auf ein TinyUSB-CDC mit Flipper-IDs (0483:5740) um. Dort läuft ein
+//  * qT-Embed-Bridge: nach „qflipper“ schaltet die Firmware auf ein TinyUSB-CDC mit Flipper-IDs (0483:5740) um. Dort läuft ein
 //    Mini-CLI mit „start_rpc_session“ → Protobuf-RPC. DTR low beendet die Sitzung, kurz danach verlässt die Firmware
 //    den Bridge-Modus von selbst.
 
@@ -15,6 +15,7 @@ import 'package:flutter_libserialport/flutter_libserialport.dart';
 
 import 'android_usb.dart';
 import 'channel.dart';
+import '../proto/system.pb.dart' as sys;
 import 'rpc.dart';
 
 const espressifVid = 0x303A, usjPid = 0x1001;
@@ -32,7 +33,7 @@ class FoundPort {
   final PortRole role;
   final String description;
   const FoundPort(this.path, this.role, this.description);
-  String get label => '$path (${role == PortRole.bridge ? 'RPC-Bridge' : 'Konsole/Flashen'})';
+  String get label => '$path (${role == PortRole.bridge ? 'qT-Embed-Bridge' : 'Konsole/Flashen'})';
 }
 
 PortRole? roleOf(int vid, int pid) => vid == bridgeVid && pid == bridgePid
@@ -106,7 +107,24 @@ Future<RpcClient> openRpc(String target, {Duration timeout = const Duration(seco
       await buf.readUntil(_prompt, const Duration(milliseconds: 1500));
     } on TimeoutException {
       ch.write([13]); // Prompt verpasst → neu anfordern
-      await buf.readUntil(_prompt, timeout);
+      try {
+        await buf.readUntil(_prompt, const Duration(milliseconds: 2500));
+      } on TimeoutException {
+        // Kein Prompt: Die Bridge steckt evtl. noch in der RPC-Sitzung eines früheren Programms (Firmware bis 2.8.3
+        // hat das DTR-Ende dann verpasst). Direkt mit Protobuf versuchen; das CR oben hat die alte Sitzung per
+        // Dekodierfehler schon neu gestartet.
+        final rpc = RpcClient(ch, initial: buf.take());
+        await buf.dispose();
+        for (var i = 0; i < 2; i++) {
+          try {
+            await rpc.call1((m) => m.systemPingRequest = sys.PingRequest(data: [1, 2, 3, 4]),
+                timeout: const Duration(milliseconds: 1500), what: 'Ping');
+            return rpc;
+          } catch (_) {}
+        }
+        await rpc.close(sendStop: false);
+        throw TimeoutException('Gerät antwortet nicht (weder Prompt „>:“ noch RPC)');
+      }
     }
     buf.clear();
     ch.write(_rpcStart);
@@ -135,8 +153,9 @@ Future<RpcClient> connectDevice({
   bool wake = true,
   void Function(String)? status,
 }) async {
-  final end = DateTime.now().add(wait);
+  var end = DateTime.now().add(wait);
   final woke = <String>{};
+  var bridgeReset = false;
   while (true) {
     final bridge = findBridge();
     if (bridge != null) {
@@ -150,7 +169,22 @@ Future<RpcClient> connectDevice({
           await Future<void>.delayed(const Duration(milliseconds: 800)); // CDC braucht nach dem Umschalten etwas
         }
       }
-      throw ConnectException('Bridge gefunden, aber keine RPC-Sitzung: $last');
+      if (!bridgeReset) {
+        // Bridge antwortet gar nicht (z. B. totes CDC nach USB-Neuanmeldung): DTR fallen lassen. Ohne Host verlässt
+        // die Firmware den qT-Embed-Modus nach 3 s, die Konsole erscheint wieder und wir wecken neu.
+        bridgeReset = true;
+        status?.call('qT-Embed-Bridge antwortet nicht – setze sie zurück …');
+        await _dropDtr(bridge.path);
+        final until = DateTime.now().add(const Duration(seconds: 10));
+        while (findBridge() != null && DateTime.now().isBefore(until)) {
+          await Future<void>.delayed(const Duration(milliseconds: 300));
+        }
+        woke.clear();
+        end = DateTime.now().add(wait);
+        continue;
+      }
+      throw ConnectException('qT-Embed-Bridge gefunden, aber keine RPC-Sitzung: $last. '
+          'Am Gerät im Schnellmenü „qT-Embed“ aus- und wieder einschalten oder das Kabel kurz ziehen.');
     }
     final console = findConsole();
     if (console != null && wake && !woke.contains(console.path)) {
@@ -165,12 +199,23 @@ Future<RpcClient> connectDevice({
     if (DateTime.now().isAfter(end)) {
       if (console != null) {
         throw const ConnectException('Gerät gefunden, aber es wechselt nicht in den RPC-Modus. Firmware zu alt? '
-            'Dann einmal unter „Firmware“ komplett flashen oder im Sperrmenü „Enable qFlipper“ wählen.');
+            'Dann einmal unter „Firmware“ komplett flashen oder im Schnellmenü „qT-Embed“ einschalten.');
       }
       throw const ConnectException('Kein Gerät gefunden. USB-Kabel (mit Datenleitungen) prüfen.');
     }
     await Future<void>.delayed(const Duration(milliseconds: 500));
   }
+}
+
+/// Öffnet die Bridge kurz und lässt DTR fallen (= Host weg).
+Future<void> _dropDtr(String path) async {
+  try {
+    final ch = await ByteChannel.open(path, baud: 230400, dtr: true, rts: false);
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    ch.setSignals(dtr: false);
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    await ch.close();
+  } catch (_) {}
 }
 
 Uint8List asciiBytes(String s) => Uint8List.fromList(ascii.encode(s));
