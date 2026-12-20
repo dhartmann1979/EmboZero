@@ -1,6 +1,7 @@
 #include "desktop_i.h"
 #include "animations/embo_calendar.h"
 #include "embo_pet.h"
+#include "embo_env.h"
 
 #include <string.h>
 #include <esp_heap_caps.h>
@@ -882,6 +883,7 @@ int32_t desktop_srv(void* p) {
      * "Timezone:" in /ext/embo/calendar.txt). SNTP delivers UTC. */
     embo_calendar_apply_timezone();
     embo_pet_init();
+    embo_env_init();
 
     Desktop* desktop = desktop_alloc();
 

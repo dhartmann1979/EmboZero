@@ -12,6 +12,7 @@ import 'package:port_studio/device/ports.dart';
 import 'package:port_studio/device/rpc.dart';
 import 'package:port_studio/proto/flipper.pb.dart';
 import 'package:port_studio/proto/system.pb.dart';
+import 'package:port_studio/ui/pages/embo_page.dart';
 
 import 'emulator.dart';
 
@@ -178,6 +179,27 @@ void main() {
       expect(t.args, contains('led=46D26E ledbright=60 ledeffect=0'));
       await dev.ledProgress(42);
       await dev.ledProgress(-1);
+    });
+
+    test('Embo-Abteilung: Werte, Orte, Pflege, Umbenennen', () async {
+      var s = EmboState.fromProperty(await dev.property('embopet'))!;
+      expect(s.places.length, 4);
+      expect(s.hereLabel, 'Zuhause');
+      expect(s.places.first.hours.length, 24);
+      expect(s.hSatiety.length, 96);
+      expect(s.scan.first.ssid, 'FRITZ!Box 7590 KL');
+      final before = s.mood;
+      expect((await dev.property('embo.pet.pet')).values.first, 'ok');
+      expect((await dev.property('embo.pet.sleep')).values.first, 'fell_asleep');
+      await dev.property('embo.env.rename.2.Funkclub Mitte');
+      s = EmboState.fromProperty(await dev.property('embopet'))!;
+      expect(s.mood, greaterThan(before));
+      expect(s.sleeping, isTrue);
+      expect(s.places[2].label, 'Funkclub Mitte');
+      expect(s.places[2].named, isTrue);
+      await dev.property('embo.env.forget.3');
+      s = EmboState.fromProperty(await dev.property('embopet'))!;
+      expect(s.places.length, 3);
     });
 
     test('OTA-Update', () async {

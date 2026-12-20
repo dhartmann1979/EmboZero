@@ -273,10 +273,12 @@ class Session:
         top, _, sub = key.partition(".")
         if top == "embo":  # Studio-Job (z. B. SD-Abgleich) auf dem LED-Ring: progress.<n>|busy|end
             self.srv.led_jobs.append(sub)
-            self.reply(req, has_next=True, property_get_response=property_pb2.GetResponse(key=key, value="ok"))
+            value = self.srv.embo.command(sub) if sub.startswith(("pet.", "env.")) else "ok"
+            self.reply(req, has_next=True, property_get_response=property_pb2.GetResponse(key=key, value=value))
             self.empty(req)
             return
-        props = {"stats": self.srv.stats_props, "theme": lambda: THEME_PROPS, "devinfo": lambda: DEVICE_INFO}.get(top)
+        props = {"stats": self.srv.stats_props, "theme": lambda: THEME_PROPS, "devinfo": lambda: DEVICE_INFO,
+                 "embopet": self.srv.embo.props}.get(top)
         if props is None:
             self.empty(req, PB.ERROR_INVALID_PARAMETERS)
             return
@@ -362,6 +364,7 @@ class Emulator:
         self.started_apps: list[str] = []
         self.inputs: list[tuple[int, int]] = []
         self.led_jobs: list[str] = []  # empfangene embo.progress-Befehle
+        self.embo = EmboPetEmu()  # Embo-Abteilung (Property „embopet“, Befehle embo.pet.*/embo.env.*)
         self.fail_writes_over = 0
         self._stats_n = 0
         # Wie eine Bridge, die noch in der RPC-Sitzung eines früheren Programms steckt: kein Prompt, gleich Protobuf.
@@ -431,6 +434,101 @@ class Emulator:
                     return
 
 
+
+class EmboPetEmu:
+    """Embo wie die Firmware ab 3.1.0 ihn meldet: Werte, Orte, letzter Scan, 24-h-Verlauf."""
+
+    def __init__(self):
+        import math
+        import time
+        self.now = int(time.time())
+        self.satiety, self.mood, self.energy, self.sleeping = 62, 81, 58, False
+        self.born = self.now - 23 * 86400
+        night = [40, 38, 41, 39, 37, 30, 12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 20, 34, 41, 45, 52, 48]
+        day = [0, 0, 0, 0, 0, 0, 0, 6, 38, 52, 55, 50, 34, 51, 54, 49, 30, 8, 0, 0, 0, 0, 0, 0]
+        cafe = [0] * 15 + [44, 20] + [0] * 7
+        club = [0] * 18 + [52, 58, 31] + [0] * 3
+        self.places = [
+            dict(name="FRITZ!Box 7590 KL", named=False, hours=night, visits=23, networks=9),
+            dict(name="Werkstatt-Gast", named=True, hours=day, visits=17, networks=6),
+            dict(name="OV Funk-Club", named=False, hours=club, visits=5, networks=4),
+            dict(name="Cafe Mokka", named=False, hours=cafe, visits=3, networks=3),
+        ]
+        for i, p in enumerate(self.places):
+            p["minutes"] = sum(p["hours"]) * (12 if i < 2 else 3)
+            p["first"] = self.born + i * 86400 * 2
+            p["last"] = self.now - (0 if i == 0 else 3600 * (i * 5))
+        self.current = 0
+        self.scan = [("FRITZ!Box 7590 KL", -41, 6), ("Vodafone-2A", -63, 1), ("Nachbar", -70, 11), ("", -74, 6),
+                     ("o2-WLAN", -79, 13), ("DIRECT-Drucker", -84, 3)]
+        n = 96
+        self.hist = [(int(55 + 30 * math.sin(i / 9)), int(70 + 18 * math.sin(i / 13 + 1)),
+                      int(60 + 35 * math.sin(i / 16 - 0.5)), 0 if (i % 96) < 40 else 1) for i in range(n)]
+
+    def props(self) -> dict:
+        look = 4 if self.sleeping else 1 if self.satiety < 30 else 2 if self.energy < 25 else 3 if self.mood < 30 else 0
+        p = {"format.major": "1", "time.now": str(self.now),
+             "pet.satiety": str(self.satiety), "pet.mood": str(self.mood), "pet.energy": str(self.energy),
+             "pet.sleeping": "1" if self.sleeping else "0", "pet.look": str(look), "pet.born": str(self.born),
+             "pet.last_pet": "0", "env.wifi": "1", "env.busy": "0", "env.current": str(self.current),
+             "env.home": "0", "env.arrived": str(self.now - 2 * 3600 - 900), "env.last_scan": str(self.now - 240),
+             "env.last_aps": str(len(self.scan)), "env.scans": "1184", "env.count": str(len(self.places))}
+        p["env.label"] = self.label(self.current)
+        for i, pl in enumerate(self.places):
+            p.update({f"place.{i}.name": pl["name"], f"place.{i}.label": self.label(i),
+                      f"place.{i}.named": "1" if pl["named"] else "0", f"place.{i}.minutes": str(pl["minutes"]),
+                      f"place.{i}.visits": str(pl["visits"]), f"place.{i}.scans": str(pl["minutes"] // 10),
+                      f"place.{i}.first": str(pl["first"]), f"place.{i}.last": str(pl["last"]),
+                      f"place.{i}.networks": str(pl["networks"]),
+                      f"place.{i}.hours": ",".join(str(x) for x in pl["hours"])})
+        for i, (ssid, rssi, ch) in enumerate(self.scan):
+            p.update({f"scan.{i}.ssid": ssid, f"scan.{i}.rssi": str(rssi), f"scan.{i}.ch": str(ch)})
+        p.update({"hist.step": "900", "hist.end": str(self.now - 300),
+                  "hist.satiety": ",".join(str(h[0]) for h in self.hist),
+                  "hist.mood": ",".join(str(h[1]) for h in self.hist),
+                  "hist.energy": ",".join(str(h[2]) for h in self.hist),
+                  "hist.place": ",".join(str(h[3]) for h in self.hist), "hist.count": str(len(self.hist))})
+        return p
+
+    def label(self, i: int) -> str:
+        if i < 0 or i >= len(self.places):
+            return "unterwegs"
+        p = self.places[i]
+        return "Zuhause" if i == 0 and not p["named"] else p["name"]
+
+    def command(self, cmd: str) -> str:
+        if cmd == "pet.feed":
+            if self.satiety > 90:
+                return "full"
+            self.satiety = min(100, self.satiety + 35)
+        elif cmd == "pet.pet":
+            self.mood = min(100, self.mood + 8)
+        elif cmd == "pet.play":
+            if self.energy < 15:
+                return "too_tired"
+            self.mood, self.energy = min(100, self.mood + 15), max(0, self.energy - 10)
+        elif cmd == "pet.sleep":
+            self.sleeping = not self.sleeping
+            return "fell_asleep" if self.sleeping else "woke_up"
+        elif cmd == "env.scan":
+            return "ok"
+        elif cmd.startswith(("env.rename.", "env.forget.")):
+            rest = cmd[11:]
+            idx, _, name = rest.partition(".")
+            if not idx.isdigit() or int(idx) >= len(self.places):
+                return "invalid"
+            i = int(idx)
+            if cmd.startswith("env.rename."):
+                self.places[i]["name"] = name or self.places[i]["name"]
+                self.places[i]["named"] = bool(name)
+            else:
+                del self.places[i]
+                self.current = -1 if self.current == i else self.current - (self.current > i)
+        else:
+            return "unknown"
+        return "ok"
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description="ESP32-Port-Geräteemulator (RPC über TCP)")
     ap.add_argument("--root", default="./emulator-sd", help="Ordner, der als SD-Karte dient")
@@ -451,3 +549,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+

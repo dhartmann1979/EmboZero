@@ -81,6 +81,27 @@ drücken führt ihn aus. Embo antwortet für drei Sekunden in einer Sprechblase 
 
 ![Embo reagiert](bilder/16b_embo_reaktion.png)
 
+### Embo schaut sich um: Orte (neu in 3.1)
+
+![Embo-Pflege mit Umschauen und Orte](bilder/30_embo_aktionen.png)
+
+Die Pflege hat zwei neue Knöpfe. **Umschauen** lässt Embo die WLAN-Netze in der Nähe scannen. Er merkt sich, welche
+Netze zusammen auftauchen, und erkennt daran Orte wieder. Ist das WLAN aus, schaltet Embo es für den Scan kurz ein und
+danach wieder aus.
+
+![Embo schaut sich um](bilder/30c_embo_schaut.png)
+
+Danach sagt er, was er gefunden hat: „Neuer Ort: …“, „Wieder in …“ oder „Ich bin noch in …“. Ein neuer Ort heißt
+zuerst wie das stärkste Netz dort, im Studio kannst du ihn umbenennen. Ist das WLAN ohnehin an, schaut Embo alle
+10 Minuten von selbst nach (nicht, während eine App läuft).
+
+![Embos Orte](bilder/30b_embo_orte.png)
+
+**Orte** zeigt die Statistikkarte: wo Embo gerade ist und seit wann, und die Orte mit der meisten Zeit, jeweils mit
+Balken. Den Ort, an dem er die meisten Nächte verbringt, nennt er von selbst **Zuhause**. Embo merkt sich bis zu
+12 Orte in `/ext/embo/places.dat`. Gespeichert werden nur Prüfsummen der Netzadressen, keine Passwörter und kein
+Standort; Handy-Hotspots mit zufälliger Adresse überspringt er.
+
 ## 3. Die Statusleiste
 
 ![Statusleiste](bilder/08_statusleiste.png)

@@ -20,6 +20,7 @@ import 'firmware_page.dart';
 import 'flasher_page.dart';
 import 'sd_page.dart';
 import 'settings_page.dart';
+import 'embo_page.dart';
 import 'stats_page.dart';
 
 class HomeShell extends StatefulWidget {
@@ -66,6 +67,7 @@ class _HomeShellState extends State<HomeShell> {
     final items = [
       const N8MenuItem('device', 'Gerät', Icons.developer_board),
       const N8MenuItem('stats', 'Statistik', Icons.query_stats),
+      const N8MenuItem('embo', 'Embo', Icons.pets),
       const N8MenuItem('config', 'Anpassen', Icons.palette_outlined),
       const N8MenuItem('files', 'Dateien', Icons.folder_outlined),
       N8MenuItem('apps', 'Apps', Icons.extension_outlined, badge: updates),
@@ -102,6 +104,7 @@ class _HomeShellState extends State<HomeShell> {
 
     final body = switch (page) {
       'stats' => StatsPage(c),
+      'embo' => EmboPage(c),
       'config' => ConfigPage(c),
       'files' => FilesPage(c),
       'apps' => AppsPage(c),

@@ -272,6 +272,13 @@ void embo_pet_on_deed(void) {
     pet_end(now, false);
 }
 
+void embo_pet_add_mood(float delta) {
+    uint32_t now;
+    if(!pet_begin(&now)) return;
+    pet.mood = clamp100(pet.mood + delta);
+    pet_end(now, true);
+}
+
 uint32_t embo_pet_tags(void) {
     EmboPet p;
     embo_pet_get(&p);

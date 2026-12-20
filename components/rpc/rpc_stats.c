@@ -243,22 +243,39 @@ bool rpc_embo_job_active(void) {
     return embo_job_tick && furi_get_tick() - embo_job_tick < furi_ms_to_ticks(4000);
 }
 
-void rpc_embo_command(const char* cmd) {
+static PropertyValueCallbackGetter embo_pet_getter = NULL;
+static RpcEmboPetCommand embo_pet_command = NULL;
+
+void rpc_embo_pet_register(PropertyValueCallbackGetter get, RpcEmboPetCommand command) {
+    embo_pet_getter = get;
+    embo_pet_command = command;
+}
+
+bool rpc_embo_pet_get(PropertyValueCallback out, char sep, void* context) {
+    if(!embo_pet_getter) return false;
+    embo_pet_getter(out, sep, context);
+    return true;
+}
+
+const char* rpc_embo_command(const char* cmd) {
+    if(!strncmp(cmd, "pet.", 4) || !strncmp(cmd, "env.", 4)) {
+        return embo_pet_command ? embo_pet_command(cmd) : "off";
+    }
     if(!strncmp(cmd, "progress.", 9)) {
         const char* v = cmd + 9;
         if(!strcmp(v, "end")) {
             embo_job_tick = 0;
             notification_led_progress_end();
-            return;
+            return "ok";
         }
         embo_job_tick = furi_get_tick() | 1;
-        if(0) {
-        } else if(!strcmp(v, "busy")) {
+        if(!strcmp(v, "busy")) {
             notification_led_progress(NotificationLedProgressBusy, 0, 0);
         } else {
             notification_led_progress(NotificationLedProgressFill, (uint8_t)atoi(v), 0);
         }
     }
+    return "ok";
 }
 
 void rpc_theme_get(PropertyValueCallback out, char sep, void* context) {

@@ -7,6 +7,7 @@
 #include "views/desktop_view_embo.h"
 #include "views/desktop_view_usb_storage.h"
 #include "embo_pet.h"
+#include "embo_env.h"
 #include "embo_pet_icons.h"
 #include <button_menu.h>
 #include <button_panel.h>
@@ -62,6 +63,34 @@ static EmboPet g_pet = {.satiety = 35, .mood = 82, .energy = 64};
 void embo_pet_get(EmboPet* o) { *o = g_pet; }
 EmboPetLook embo_pet_look(const EmboPet* p) { return p->satiety < 40 ? EmboPetLookHungry : EmboPetLookHappy; }
 EmboPetResult embo_pet_do(EmboPetAction a) { return 0; }
+/* places for the screenshots (real pure logic from embo_env.c) */
+static EmboEnv g_env;
+static uint32_t g_now = 1797800000;
+uint32_t furi_hal_rtc_get_timestamp(void) { return g_now; }
+void embo_env_get(EmboEnv* o) { *o = g_env; }
+bool embo_env_scan_request(bool r) { return true; }
+static bool g_busy = false;
+bool embo_env_scan_busy(void) { return g_busy; }
+static uint32_t g_seq = 0;
+static EmboEnvResult g_res = EmboEnvResultNone;
+EmboEnvResult embo_env_last_result(uint32_t* seq) { if(seq) *seq = g_seq; return g_res; }
+static EmboScanAp ap(int id, const char* ssid) { EmboScanAp a = {0}; snprintf(a.ssid, 33, "%s", ssid); a.bssid[1] = id; a.bssid[4] = id * 3; a.rssi = -40 - id; return a; }
+static void env_demo(void) {
+    embo_env_reset(&g_env);
+    EmboScanAp home[5] = {ap(1, "FRITZ!Box 7590 KL"), ap(2, "Nachbar"), ap(3, "Vodafone-2A"), ap(4, ""), ap(5, "o2-WLAN")};
+    EmboScanAp work[4] = {ap(40, "Werkstatt-Gast"), ap(41, "LAGER"), ap(42, ""), ap(43, "Drucker")};
+    EmboScanAp cafe[3] = {ap(70, "Cafe Mokka"), ap(71, "Telekom_FON"), ap(72, "Kasse")};
+    EmboScanAp club[3] = {ap(90, "OV Funk-Club"), ap(91, "Relais"), ap(92, "Gast")};
+    int p; uint32_t t = g_now - 9 * 86400;
+    for(int d = 0; d < 9; d++) {
+        for(int k = 0; k < 40; k++) embo_env_learn(&g_env, home, 5, t + d * 86400 + k * 600, (22 + k / 6) % 24, &p);
+        for(int k = 0; k < 30; k++) embo_env_learn(&g_env, work, 4, t + d * 86400 + 30000 + k * 600, 9 + k / 6, &p);
+        if(d % 3 == 0) for(int k = 0; k < 6; k++) embo_env_learn(&g_env, cafe, 3, t + d * 86400 + 52000 + k * 600, 15, &p);
+        if(d % 4 == 1) for(int k = 0; k < 12; k++) embo_env_learn(&g_env, club, 3, t + d * 86400 + 64000 + k * 600, 18 + k / 6, &p);
+    }
+    for(int k = 0; k < 8; k++) embo_env_learn(&g_env, home, 5, g_now - 4800 + k * 600, 21, &p);
+    g_env.arrived_ts = g_now - 2 * 3600 - 15 * 60;
+}
 static const char* out;
 static void shot(const char* name, const char* title) {
     HdcStatusState st = {0};
@@ -250,6 +279,24 @@ int main(int argc, char** argv) {
         for(int k = 0; k < 3; k++) { InputEvent ev = {.key = InputKeyLeft, .type = InputTypeShort}; b->input(&ev, b->ctx); }
         b->draw((Canvas*)fb, b->model); shot("d11_universal_tv_auswahl", "Infrared");
         button_panel_free(button_panel);
+    }
+    /* Embo with places: grid with "Umschauen"/"Orte", places card, scan reaction */
+    {
+        env_demo();
+        DesktopEmboView* ev2 = desktop_embo_view_alloc();
+        View* e2 = desktop_embo_view_get_view(ev2);
+        e2->enter(e2->ctx);
+        e2->draw((Canvas*)fb, e2->model); shot("d20_embo_aktionen", "Embo");
+        for(int i = 0; i < 5; i++) key(e2, InputKeyDown);
+        { InputEvent ok = {.key = InputKeyOk, .type = InputTypeShort}; e2->input(&ok, e2->ctx); e2->draw((Canvas*)fb, e2->model); }
+        shot("d21_embo_orte", "Embo");
+        { InputEvent bk = {.key = InputKeyBack, .type = InputTypeShort}; e2->input(&bk, e2->ctx); }
+        key(e2, InputKeyUp);
+        { InputEvent ok = {.key = InputKeyOk, .type = InputTypeShort}; e2->input(&ok, e2->ctx); e2->draw((Canvas*)fb, e2->model); }
+        shot("d22_embo_schaut", "Embo");
+        g_seq = 1; g_res = EmboEnvResultArrived;
+        for(int i = 0; i < 2000; i++) { key(e2, (InputKey)(i * 5 % 4)); if(i % 7 == 0) { InputEvent ok = {.key = InputKeyOk, .type = InputTypeShort}; e2->input(&ok, e2->ctx); } }
+        desktop_embo_view_free(ev2);
     }
     return 0;
 }

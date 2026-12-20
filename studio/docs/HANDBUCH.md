@@ -6,7 +6,7 @@ Embo Zero Studio verwaltet die Firmware Embo Zero auf dem LilyGo T-Embed CC1101 
 Firmware, SD-Karte, Apps und Dateien, dazu ein Live-Bild des Displays. Es gibt die App für Windows, macOS, Linux und Android. Für den schnellen Einstieg siehe [Schnellstart](ANLEITUNG.md).
 
 **Inhalt:** [Oberfläche](#oberfläche) · [Verbinden](#verbinden-usb-wlan-bluetooth) · [Android](#android) · [Gerät](#gerät) ·
-[Statistik](#statistik) · [Anpassen](#anpassen-theme-wlan-frn) · [Dateien](#dateien) · [Apps](#apps) ·
+[Statistik](#statistik) · [Embo](#embo) · [Anpassen](#anpassen-theme-wlan-frn) · [Dateien](#dateien) · [Apps](#apps) ·
 [SD-Karte](#sd-karte) · [Firmware](#firmware) · [Einstellungen](#einstellungen) ·
 [Automatische Updates](#automatische-updates) · [Releases](#releases-veröffentlichen) · [Fehlerhilfe](#fehlerhilfe)
 
@@ -85,6 +85,23 @@ Hardware-Werte des T-Embed live, einmal pro Sekunde, mit Verlauf der letzten fü
   nach jedem Absturz (Panic, Watchdog, Unterspannung) beim nächsten Start eine Zeile dorthin – bei einem Fehlerbericht
   bitte mitschicken.
 - *Anhalten* friert die Anzeige ein, *Verlauf leeren* beginnt neu. Während Übertragungen pausiert die Messung.
+
+## Embo
+
+![Embo](screenshots/embo.png)
+
+Eigene Abteilung für Embo, das Tamagotchi (ab Firmware 3.1.0). Das Studio fragt alle drei Sekunden nach:
+
+- **Embo:** Bild und Stimmung, die drei Werte Futter, Laune und Energie, dazu die Knöpfe *Füttern*, *Streicheln*,
+  *Spielen* und *Schlafen*/*Aufwecken*. Embo reagiert am Gerät genauso, als hättest du am Drehrad gedrückt.
+- **Letzte 24 Stunden:** Verlauf der drei Werte im Viertelstundentakt (mit der Maus darüber fahren zeigt die Werte).
+- **Kacheln:** aktueller Ort mit Aufenthaltsdauer, Zuhause, Anzahl Orte, letzter Scan.
+- **Orte:** alle Orte mit Zeitanteil, Besuchen und einem Balken je Tagesstunde (wann Embo dort ist). Mit dem Stift
+  umbenennen, mit dem Papierkorb vergessen.
+- **Letzter Scan:** die Netze aus dem letzten Umschauen mit Signal und Kanal. *Jetzt umschauen* startet einen Scan
+  (das WLAN schaltet sich dafür kurz ein).
+
+Ältere Firmware zeigt hier nur einen Hinweis.
 
 ## Anpassen: Theme, WLAN, FRN
 

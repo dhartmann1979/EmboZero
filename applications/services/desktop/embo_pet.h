@@ -71,6 +71,8 @@ EmboPetResult embo_pet_do(EmboPetAction action);
 /* Any use of the device (dolphin deed): Embo likes being busy. */
 void embo_pet_on_deed(void);
 uint32_t embo_pet_tags(void);
+/* Small joys from elsewhere (a new place found): mood +delta, saved. */
+void embo_pet_add_mood(float delta);
 
 #ifdef __cplusplus
 }

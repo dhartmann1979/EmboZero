@@ -95,6 +95,7 @@ void main() {
 
     await shot('geraet', const Size(1280, 820));
     await shot('statistik', const Size(1280, 1180), page: 'Statistik');
+    await shot('embo', const Size(1280, 1240), page: 'Embo');
     await shot('anpassen-theme', const Size(1280, 980), page: 'Anpassen');
     await shot('anpassen-wlan', const Size(1280, 820), page: 'Anpassen', tab: 'WLAN');
     await shot('anpassen-frn', const Size(1280, 1500), page: 'Anpassen', tab: 'FRN');
