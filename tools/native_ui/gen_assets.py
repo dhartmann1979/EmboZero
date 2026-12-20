@@ -16,7 +16,7 @@ FONTS=[('nui_font_title','IBMPlexSans-600.ttf',17),('nui_font_body','IBMPlexSans
 ICON_MAP=[('A_Sub1ghz_14','Sub-GHz'),('A_125khz_14','RFID 125kHz'),('A_NFC_14','NFC'),('A_Infrared_14','Infrared'),
 ('A_iButton_14','iButton'),('A_BadUsb_14','Bad USB'),('A_U2F_14','U2F'),('A_GPIO_14','GPIO'),('A_Plugins_14','Apps'),
 ('A_FileManager_14','Files'),('A_Clock_14','Clock'),('A_SubGHzRemote_14','Sub-GHz Remote'),('A_Settings_14','Settings'),
-('A_Debug_14','Debug'),('A_Streaming_14','Streaming')]
+('A_Debug_14','Debug'),('A_Streaming_14','Streaming'),('A_Embo_14','Embo')]
 ICON_SIZES=[34,26]
 def font_block(name,file,px,chars=None):
     chars=chars or CHARS

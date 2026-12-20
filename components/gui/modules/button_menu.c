@@ -3,6 +3,9 @@
 #include "../canvas.h"
 #include "../elements.h"
 #include <input.h>
+#include <nui_screen.h>
+#include <stdio.h>
+#include <string.h>
 
 #include <furi.h>
 #include <assets_icons.h>
@@ -127,11 +130,82 @@ static void button_menu_draw_common_button(
     button_menu_draw_text(canvas, item_x, item_y, text, selected, model);
 }
 
+/* HD (320x170 backdrop): the portrait button column of the classic layout
+ * becomes a landscape page of 3 x 2 pills in the Embo Zero look. The page
+ * size stays BUTTONS_PER_SCREEN, so the input logic (single steps with the
+ * wheel, pages when held) is unchanged; the order reads left to right. */
+#define HD_COLS 3
+#define HD_ROWS 2
+_Static_assert(HD_COLS * HD_ROWS == BUTTONS_PER_SCREEN, "HD page must match BUTTONS_PER_SCREEN");
+
+static bool button_menu_draw_hd(ButtonMenuModel* model) {
+    NuiTheme t;
+    NuiSurface* s = nui_screen_begin(&t);
+    if(!s) return false;
+    nui_draw_background(s, &t);
+
+    const size_t count = ButtonMenuItemArray_size(model->items);
+    const size_t pages = count ? (count - 1) / BUTTONS_PER_SCREEN + 1 : 1;
+    const size_t page = model->position / BUTTONS_PER_SCREEN;
+    char pos[24];
+    if(count) {
+        snprintf(pos, sizeof(pos), "%u/%u", (unsigned)(model->position + 1), (unsigned)count);
+    } else {
+        pos[0] = 0;
+    }
+    nui_draw_header(s, &t, model->header ? model->header : "", pos);
+
+    const int gap = 8, mx = 10;
+    const int top = NUI_LIST_HEADER_H + 4;
+    const int bottom = s->h - (pages > 1 ? 14 : 8);
+    const int bw = (s->w - 2 * mx - (HD_COLS - 1) * gap) / HD_COLS;
+    const int bh = (bottom - top - (HD_ROWS - 1) * gap) / HD_ROWS;
+    const int r = bh / 2 < 16 ? bh / 2 : 16;
+
+    for(size_t slot = 0; slot < BUTTONS_PER_SCREEN; slot++) {
+        const size_t idx = page * BUTTONS_PER_SCREEN + slot;
+        if(idx >= count) break;
+        const ButtonMenuItem* item = ButtonMenuItemArray_cget(model->items, idx);
+        const int x = mx + (int)(slot % HD_COLS) * (bw + gap);
+        const int y = top + (int)(slot / HD_COLS) * (bh + gap);
+        const bool sel = idx == model->position;
+        const bool control = item->type == ButtonMenuItemTypeControl;
+        uint16_t ink;
+        if(sel) {
+            nui_fill_round_rect_hgrad(s, x, y, bw, bh, r, t.accent2, t.accent);
+            ink = t.on_accent;
+        } else {
+            nui_glass(s, &t, x, y, bw, bh, r);
+            if(control) nui_round_rect_outline(s, x, y, bw, bh, r, t.accent, 160);
+            ink = control ? t.accent : t.text;
+        }
+        const char* label = item->label ? item->label : "";
+        /* a lone symbol ("+") gets the big type, long labels the small one */
+        const NuiFont* f = strlen(label) <= 2 ? &nui_font_title : &nui_font_body;
+        int lw = nui_text_width(f, label);
+        if(lw > bw - 16) { /* long labels: smaller type before cutting */
+            f = &nui_font_small;
+            lw = nui_text_width(f, label);
+        }
+        const int tx = lw < bw - 16 ? x + (bw - lw) / 2 : x + 8;
+        nui_text(s, f, tx, y + (bh - f->line_height) / 2, label, ink, bw - 16);
+    }
+    if(pages > 1) {
+        nui_page_dots(s, &t, s->w / 2, s->h - 6, pages, page, 1);
+    }
+    nui_screen_end();
+    return true;
+}
+
 static void button_menu_view_draw_callback(Canvas* canvas, void* _model) {
     furi_assert(canvas);
     furi_assert(_model);
 
     ButtonMenuModel* model = (ButtonMenuModel*)_model;
+    if(button_menu_draw_hd(model)) {
+        canvas_clear(canvas);
+        return;
+    }
     canvas_set_font(canvas, FontSecondary);
 
     const size_t active_screen = model->position / BUTTONS_PER_SCREEN;

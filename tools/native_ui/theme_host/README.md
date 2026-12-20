@@ -7,6 +7,6 @@ und die Desktop-Screens Schnellmenü, Embo-Pflege und USB-Speicher mit kleinen P
 ./build.sh                 # mit AddressSanitizer + UBSan
 ./theme                    # Zufallstest: 60.000 Eingaben auf allen Theme-Screens
 ./theme /tmp/shots         # Bilder: Liste, Galerie (alle Profile), Farbwähler
-./desk_shots /tmp/shots    # Bilder: Schnellmenü, Embo, USB-Speicher
+./desk_shots /tmp/shots    # Bilder: Schnellmenü, Embo, USB-Speicher, Hauptmenü mit Embo, Fernbedienung (button_menu)
 python3 sheet.py /tmp/shots /tmp/png   # 2x PNG
 ```

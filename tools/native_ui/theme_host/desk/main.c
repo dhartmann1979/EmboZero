@@ -8,6 +8,9 @@
 #include "views/desktop_view_usb_storage.h"
 #include "embo_pet.h"
 #include "embo_pet_icons.h"
+#include <button_menu.h>
+#include <nui_list.h>
+#include <assets_icons.h>
 struct View { ViewDrawCallback draw; ViewInputCallback input; void* ctx; void* model; ViewCallback enter; };
 View* view_alloc(void) { return calloc(1, sizeof(View)); }
 void view_free(View* v) { free(v->model); free(v); }
@@ -98,5 +101,60 @@ int main(int argc, char** argv) {
     View* u = desktop_usb_storage_get_view(us);
     desktop_usb_storage_set_state(us, DesktopUsbStorageStateActive, NULL);
     u->draw(NULL, u->model); shot("d05_usb_speicher", "USB Storage");
+    /* main menu with the new "Embo" entry (same calls as gui/modules/menu.c) */
+    {
+        static const struct { const char* l; const Icon* i; } mm[] = {
+            {"Sub-GHz", &A_Sub1ghz_14}, {"NFC", &A_NFC_14}, {"Infrared", &A_Infrared_14}, {"iButton", &A_iButton_14},
+            {"Bad USB", &A_BadUsb_14}, {"U2F", &A_U2F_14}, {"Clock", &A_Clock_14}, {"Embo", &A_Embo_14},
+            {"Apps", &A_Plugins_14}, {"Settings", &A_Settings_14}};
+        const size_t n = sizeof(mm) / sizeof(mm[0]);
+        NuiListItem rows[10];
+        for(size_t i = 0; i < n; i++) rows[i] = (NuiListItem){.label = mm[i].l, .icon = mm[i].i};
+        NuiTheme t;
+        NuiSurface* s = nui_screen_begin(&t);
+        const size_t vis = nui_list_visible_rows(s->h, true);
+        NuiList list = {.title = "Main Menu", .items = rows, .count = n, .selected = 7};
+        list.first = nui_list_scroll(0, 7, n, vis);
+        NuiListItem* shown = rows + list.first;
+        list.items = shown; list.items_offset = list.first;
+        nui_list_draw(s, &t, &list);
+        shot("d06_hauptmenue_embo", "Embo Zero");
+        /* tiles */
+        s = nui_screen_begin(&t);
+        nui_draw_background(s, &t);
+        const int cols_vis = 4, tw = 74, th = 70, gap = 4;
+        const int x0 = (s->w - cols_vis * tw - (cols_vis - 1) * gap) / 2, y0 = (s->h - 2 * th - gap) / 2;
+        const size_t first_col = 1;
+        for(int c = 0; c < cols_vis; c++)
+            for(int r = 0; r < 2; r++) {
+                const size_t idx = (first_col + c) * 2 + r;
+                if(idx >= n) continue;
+                const uint32_t rgb = idx == 7 ? 0xF28C28 : 0xE0B640;
+                nui_tile(s, &t, x0 + c * (tw + gap), y0 + r * (th + gap), tw, th, nui_icon_find(mm[idx].i, 34), mm[idx].l,
+                         nui_rgb(rgb >> 16, rgb >> 8, rgb), idx == 7);
+            }
+        nui_page_dots(s, &t, s->w / 2, s->h - 5, (n + 1) / 2, first_col, cols_vis);
+        shot("d07_kacheln_embo", "Embo Zero");
+    }
+    /* button menu (Infrared remote) in HD */
+    {
+        ButtonMenu* bm = button_menu_alloc();
+        View* b = button_menu_get_view(bm);
+        static const char* const labels[] = {"Power", "Vol +", "Vol -", "Mute", "Ch +", "Ch -", "Input", "Menu", "Netflix"};
+        button_menu_set_header(bm, "Wohnzimmer TV");
+        for(int i = 0; i < 9; i++) button_menu_add_item(bm, labels[i], i, NULL, ButtonMenuItemTypeCommon, NULL);
+        button_menu_add_item(bm, "+", 98, NULL, ButtonMenuItemTypeControl, NULL);
+        button_menu_add_item(bm, "Edit", 99, NULL, ButtonMenuItemTypeControl, NULL);
+        button_menu_set_selected_item(bm, 0);
+        b->draw((Canvas*)fb, b->model); shot("d08_fernbedienung", "Infrared");
+        button_menu_set_selected_item(bm, 98);
+        b->draw((Canvas*)fb, b->model); shot("d09_fernbedienung_seite2", "Infrared");
+        for(int i = 0; i < 2000; i++) {
+            InputEvent ev = {.key = (InputKey)(i * 7 % 4), .type = InputTypeShort};
+            b->input(&ev, b->ctx);
+            b->draw((Canvas*)fb, b->model);
+        }
+        button_menu_free(bm);
+    }
     return 0;
 }

@@ -89,5 +89,16 @@ def streaming(d,a,n):
     w=W(n,.07); d.rounded_rectangle((n*.08,n*.14,n*.92,n*.72),radius=n*.1,outline=255,width=w)
     d.rounded_rectangle((n*.3,n*.82,n*.7,n*.9),radius=w/2,fill=255)
     a.polygon([(n*.42,n*.3),(n*.42,n*.56),(n*.64,n*.43)],fill=255)
+def embo(d,a,n):
+    # Embo the raccoon: pointed ears, fluffy cheeks, dark eye mask, bright nose
+    d.polygon([(n*.1,n*.44),(n*.16,n*.08),(n*.42,n*.28)],fill=255)
+    d.polygon([(n*.9,n*.44),(n*.84,n*.08),(n*.58,n*.28)],fill=255)
+    d.ellipse((n*.14,n*.2,n*.86,n*.78),fill=255)
+    d.polygon([(n*.12,n*.5),(n*.02,n*.68),(n*.2,n*.7),(n*.5,n*.94),(n*.8,n*.7),(n*.98,n*.68),(n*.88,n*.5)],fill=255)
+    d.polygon([(n*.19,n*.34),(n*.2,n*.19),(n*.31,n*.28)],fill=0)
+    d.polygon([(n*.81,n*.34),(n*.8,n*.19),(n*.69,n*.28)],fill=0)
+    d.polygon([(n*.08,n*.56),(n*.2,n*.44),(n*.42,n*.46),(n*.5,n*.54),(n*.58,n*.46),(n*.8,n*.44),(n*.92,n*.56),(n*.76,n*.66),(n*.56,n*.62),(n*.5,n*.66),(n*.44,n*.62),(n*.24,n*.66)],fill=0)
+    d.ellipse((n*.27,n*.49,n*.37,n*.59),fill=255); d.ellipse((n*.63,n*.49,n*.73,n*.59),fill=255)
+    a.ellipse((n*.42,n*.72,n*.58,n*.82),fill=255)
 ICONS={'Sub-GHz':subghz,'RFID 125kHz':rfid,'NFC':nfc,'Infrared':infrared,'iButton':ibutton,'Bad USB':badusb,
-'U2F':u2f,'GPIO':gpio,'Apps':apps,'Files':files,'Clock':clock,'Sub-GHz Remote':remote,'Settings':settings,'Debug':debug,'Streaming':streaming}
+'U2F':u2f,'GPIO':gpio,'Apps':apps,'Files':files,'Clock':clock,'Sub-GHz Remote':remote,'Settings':settings,'Debug':debug,'Streaming':streaming,'Embo':embo}

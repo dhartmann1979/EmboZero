@@ -6,7 +6,7 @@
 
 ![Embo Zero im N8schicht-Design](../brand/n8/banner.png)
 
-> **Ausgabe 2.7 · Dezember 2026.** Embo Zero ist die Firmware für den LilyGo T-Embed CC1101: Sub-GHz, NFC, RFID,
+> **Ausgabe 2.8.3 · Dezember 2026.** Embo Zero ist die Firmware für den LilyGo T-Embed CC1101: Sub-GHz, NFC, RFID,
 > Infrarot, Bluetooth, WLAN und GPIO in einer HD-Oberfläche mit 320×170 Pixeln, mit Embo dem Waschbären und
 > seit 2.6 im Design der N8schicht-Familie. Dieses Handbuch zeigt jeden Bildschirm und erklärt, was du dort tust.
 > Für den schnellen Einstieg reicht die [Anleitung](ANLEITUNG.md). Die Begleit-App hat ein eigenes
@@ -45,8 +45,9 @@ und reagiert darauf, was du mit dem Gerät machst: Er liest NFC-Karten, lötet, 
 - **Drehrad drücken** öffnet das Hauptmenü.
 - **Drehrad nach links drehen (▲)** öffnet das **Schnellmenü**, **nach rechts drehen (▼)** das Archiv.
 - **◀** (Drehrad gedrückt halten und gegen den Uhrzeigersinn drehen) öffnet deine Apps.
-- **▶** (gedrückt halten und im Uhrzeigersinn drehen) öffnet **Embos Pflege-Bildschirm**. Embo stirbt nicht, er
-  wird höchstens müde oder beleidigt.
+- **Embos Pflege-Bildschirm** öffnest du am einfachsten über den Eintrag **Embo** im Hauptmenü (seit 2.8.3).
+  Auf dem Startbildschirm geht es auch mit **▶** (gedrückt halten und im Uhrzeigersinn drehen). Embo stirbt
+  nicht, er wird höchstens müde oder beleidigt.
 - Die Animationen liegen auf der SD-Karte unter `/ext/embo`. Ohne Karte zeigt Embo eine eingebaute Auswahl.
 
 <br clear="right">
@@ -66,6 +67,11 @@ Bei **USB Storage** zeigt ein farbiger Ring den Zustand: grün = am PC eingebund
 Laufwerk noch, rot = Fehler. Erst am PC auswerfen, dann *Disconnect*.
 
 ### Embos Pflege (seit 2.7 in HD)
+
+![Embo im Hauptmenü](bilder/24_hauptmenue_embo.png)
+
+Seit 2.8.3 hat Embo einen eigenen Eintrag im Hauptmenü, mit Waschbär-Symbol. Drehrad drücken öffnet die Pflege,
+**Zurück** bringt dich ins Menü. Futter, Laune und Energie sind dieselben wie auf dem Startbildschirm.
 
 ![Embo-Pflege](bilder/16_embo_pflege.png)
 
@@ -105,6 +111,7 @@ Das Hauptmenü gibt es in zwei Formen (*Settings → Interface → Menu style*):
 - **Tiles**: Kacheln aus Glas, jede in der Farbe ihrer App. Die Punkte unten zeigen, welche Seite du siehst.
 
 ![Hauptmenü als Kacheln](bilder/02_hauptmenue_kacheln.png)
+![Kacheln mit Embo](bilder/24b_kacheln_embo.png)
 
 Die Einträge im Überblick:
 
@@ -118,6 +125,7 @@ Die Einträge im Überblick:
 | **iButton** | Dallas-Schlüssel |
 | **Bad USB** | Tastatur-Skripte über USB |
 | **U2F** | Sicherheitsschlüssel für Anmeldungen |
+| **Embo** | Embos Pflege: füttern, streicheln, spielen, schlafen legen (neu in 2.8.3) |
 | **Apps** | alle Apps der SD-Karte, nach Bereichen sortiert |
 | **Archive** | gespeicherte Signale, Karten und Fernbedienungen |
 | **Settings** | alle Einstellungen |
@@ -199,6 +207,17 @@ die Signalstärke als Balken. Halte die Fernbedienung nah an den T-Embed und dr�
 
 **SDR-App:** *Apps → Sub-GHz → SDR* zeigt Spektrum und Wasserfall aller Funkmodule und dekodiert POCSAG, DMR,
 dPMR und vieles mehr, siehe [SDR.md](../SDR.md).
+
+### Fernbedienungen in HD (neu in 2.8.3)
+
+![Fernbedienung](bilder/25_fernbedienung.png)
+
+Gelernte Fernbedienungen (*Infrared → Saved Remotes*) zeigen ihre Tasten jetzt quer als Glas-Knöpfe, sechs pro
+Seite. Drehen geht Taste für Taste von links nach rechts, gedrückt halten und drehen blättert eine Seite weiter.
+Die Punkte unten zeigen die Seite, oben rechts steht die Nummer der Taste. Die Knöpfe **+** (neue Taste lernen) und
+**Edit** stehen am Ende und haben einen farbigen Rand:
+
+![Fernbedienung, Seite 2](bilder/25b_fernbedienung_seite2.png)
 
 ### FRN: Funken übers Internet (neu in 2.8)
 

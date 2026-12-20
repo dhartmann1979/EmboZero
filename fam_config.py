@@ -38,6 +38,7 @@ APPS = [
     "storage_settings",
     "clock_settings",
     "desktop",
+    "embo",
     "archive",
     "about",
     "bt_settings",

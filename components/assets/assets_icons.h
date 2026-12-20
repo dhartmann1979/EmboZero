@@ -176,6 +176,7 @@ extern const Icon I_err_05;
 extern const Icon A_125khz_14;
 extern const Icon A_BadUsb_14;
 extern const Icon A_Clock_14;
+extern const Icon A_Embo_14;
 extern const Icon A_Debug_14;
 extern const Icon A_FileManager_14;
 extern const Icon A_GPIO_14;

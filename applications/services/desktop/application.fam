@@ -18,3 +18,17 @@ App(
     order=200,
     sdk_headers=["desktop_settings.h", "desktop.h"],
 )
+
+# "Embo" in the main menu: the pet's care screen as an app. The code is
+# embo_app.c in this folder (built with the desktop), so no sources here.
+App(
+    appid="embo",
+    name="Embo",
+    apptype=FlipperAppType.APP,
+    entry_point="embo_app",
+    requires=["desktop", "gui"],
+    sources=[],
+    icon="A_Embo_14",
+    stack_size=4 * 1024,
+    order=95,
+)
