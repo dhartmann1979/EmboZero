@@ -4,6 +4,7 @@
 #include <furi_hal_power.h>
 #include <hdc.h>
 #include <hdc_statusbar.h>
+#include "modules/hd_toast.h"
 
 #define TAG "GuiSrv"
 
@@ -333,6 +334,8 @@ static void gui_redraw(Gui* gui) {
         /* A view may have changed the bar title while drawing (the Archive
          * shows tab and folder there): refresh the strip in the same frame. */
         if(hd_bar) gui_hd_statusbar(gui);
+        /* cards posted by services (charging, transfers) over every screen */
+        hd_toast_frame();
 
         canvas_commit(gui->canvas);
     } while(false);

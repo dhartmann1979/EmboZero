@@ -25,6 +25,8 @@
 #include <gui/view.h>
 #include <gui/view_dispatcher.h>
 #include <gui/elements.h>
+#include <nui_screen.h>
+#include <nui_app.h>
 #include <input/input.h>
 #include <notification/notification.h>
 #include <notification/notification_messages.h>
@@ -102,6 +104,32 @@ static const NotificationSequence seq_backlight_enforce_auto = {
 static void ota_view_draw(Canvas* canvas, void* _model) {
     OtaModel* m = _model;
     canvas_clear(canvas);
+
+    NuiTheme theme;
+    NuiSurface* surface = nui_screen_begin(&theme);
+    if(surface) {
+        char status[48];
+        if(m->phase == OtaPhaseError) {
+            snprintf(status, sizeof(status), "Update failed");
+        } else if(m->phase == OtaPhaseDone) {
+            snprintf(status, sizeof(status), "Done, restarting …");
+        } else if(m->version[0]) {
+            snprintf(status, sizeof(status), "Installing %s", m->version);
+        } else {
+            snprintf(status, sizeof(status), "Preparing …");
+        }
+        const NuiProgress p = {
+            .title = "Firmware update",
+            .status = status,
+            .detail = m->phase == OtaPhaseError ? m->err : NULL,
+            .note = m->phase == OtaPhaseError ? "Press Back to exit" : "Do not power off",
+            .percent = m->percent > 100 ? 100 : m->percent,
+            .error = m->phase == OtaPhaseError,
+        };
+        nui_progress_draw(surface, &theme, &p);
+        nui_screen_end();
+        return;
+    }
 
     canvas_set_font(canvas, FontPrimary);
     canvas_draw_str_aligned(canvas, 64, 10, AlignCenter, AlignBottom, "FIRMWARE UPDATE");
@@ -188,6 +216,11 @@ static void ota_tick_event(void* context) {
     }
     app->shown_phase = phase;
     app->shown_percent = percent;
+    if(phase == OtaPhaseError || phase == OtaPhaseDone) {
+        notification_led_progress_end();
+    } else {
+        notification_led_progress(NotificationLedProgressFill, percent, 0);
+    }
     ota_model_sync(app);
 }
 

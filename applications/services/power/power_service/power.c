@@ -1,5 +1,7 @@
 #include "desktop/desktop_settings.h"
 #include "power_i.h"
+#include <hd_toast.h>
+#include <stdio.h>
 
 #include <furi.h>
 #include <furi_hal.h>
@@ -291,6 +293,63 @@ static bool power_update_info(Power* power) {
     return need_refresh;
 }
 
+/* Charging card (HD) and the LED ring filling up to the charge level for a
+ * few seconds after the cable goes in (and once when the battery is full). */
+#define POWER_CHARGE_ANIM_S 6
+#define POWER_CHARGE_GREEN  0x46D26E
+
+static void power_charge_anim_frame(Power* power, bool post) {
+    const uint8_t pct = power->info.charge > 100 ? 100 : power->info.charge;
+    const bool full = power->state == PowerStateCharged;
+    char text[48];
+    if(full) {
+        snprintf(text, sizeof(text), "100 %% · unplug when you like");
+    } else {
+        int32_t minutes = -1;
+        const float ma = power->info.current_gauge * 1000.0f;
+        if(power->info.gauge_is_ok && ma > 50.0f && power->info.capacity_full > power->info.capacity_remaining) {
+            minutes = (int32_t)((power->info.capacity_full - power->info.capacity_remaining) * 60.0f / ma);
+        }
+        if(minutes >= 0 && minutes < 24 * 60) {
+            snprintf(text, sizeof(text), "%u %% · full in %ld:%02ld h", pct, (long)(minutes / 60), (long)(minutes % 60));
+        } else {
+            snprintf(text, sizeof(text), "%u %%", pct);
+        }
+    }
+    const HdToast t = {
+        .glyph = full ? NuiVGlyphCheck : NuiVGlyphBolt,
+        .title = full ? "Fully charged" : "Charging",
+        .text = text,
+        .meter = pct,
+        .accent = POWER_CHARGE_GREEN,
+        .big = true,
+    };
+    if(post) {
+        hd_toast_post(&t, POWER_CHARGE_ANIM_S * 1000);
+    } else {
+        hd_toast_update(&t);
+    }
+    notification_led_progress(NotificationLedProgressCharge, pct, POWER_CHARGE_GREEN);
+}
+
+static void power_charge_anim_start(Power* power) {
+    /* not right after boot: the cable was already in */
+    if(furi_get_tick() < furi_ms_to_ticks(10000)) return;
+    power->charge_anim_ticks = POWER_CHARGE_ANIM_S;
+    power_charge_anim_frame(power, true);
+}
+
+static void power_charge_anim_tick(Power* power) {
+    if(!power->charge_anim_ticks) return;
+    if(--power->charge_anim_ticks == 0 || power->state == PowerStateNotCharging) {
+        power->charge_anim_ticks = 0;
+        notification_led_progress_end();
+        hd_toast_dismiss();
+        return;
+    }
+    power_charge_anim_frame(power, false);
+}
+
 static void power_check_charging_state(Power* power) {
     NotificationApp* notification = furi_record_open(RECORD_NOTIFICATION);
 
@@ -301,6 +360,7 @@ static void power_check_charging_state(Power* power) {
                 power->state = PowerStateCharged;
                 power->event.type = PowerEventTypeFullyCharged;
                 furi_pubsub_publish(power->event_pubsub, &power->event);
+                power_charge_anim_start(power);
             }
 
         } else if(power->state != PowerStateCharging) {
@@ -308,6 +368,7 @@ static void power_check_charging_state(Power* power) {
             power->state = PowerStateCharging;
             power->event.type = PowerEventTypeStartCharging;
             furi_pubsub_publish(power->event_pubsub, &power->event);
+            power_charge_anim_start(power);
         }
 
     } else if(power->state != PowerStateNotCharging) {
@@ -712,6 +773,7 @@ static void power_tick_callback(void* context) {
     // Check low battery level
     power_check_low_battery(power);
     // Check and notify about charging state
+    power_charge_anim_tick(power);
     power_check_charging_state(power);
     // Check and notify about battery level change
     power_check_battery_level_change(power);

@@ -2,6 +2,9 @@
 #include "wlan_view_events.h"
 #include <gui/canvas.h>
 #include <gui/elements.h>
+#include <nui_screen.h>
+#include <nui_app.h>
+#include <notification/notification.h>
 #include <gui/view_dispatcher.h>
 #include <input/input.h>
 #include <string.h>
@@ -10,6 +13,33 @@
 static void wlan_fw_update_view_draw_callback(Canvas* canvas, void* _model) {
     WlanFwUpdateViewModel* m = _model;
     canvas_clear(canvas);
+
+    NuiTheme theme;
+    NuiSurface* surface = nui_screen_begin(&theme);
+    if(surface) {
+        char detail[48] = "";
+        if(m->bytes_total > 0) {
+            snprintf(
+                detail, sizeof(detail), "%lu / %lu KB",
+                (unsigned long)(m->bytes_done / 1024u),
+                (unsigned long)(m->bytes_total / 1024u));
+        }
+        if(m->speed_kbps > 0) {
+            const size_t n = strlen(detail);
+            snprintf(detail + n, sizeof(detail) - n, "%s%lu kB/s", n ? " · " : "", (unsigned long)m->speed_kbps);
+        }
+        const NuiProgress p = {
+            .title = "Firmware update",
+            .status = m->status,
+            .detail = detail,
+            .note = "Do not power off",
+            .left = "Cancel",
+            .percent = m->percent > 100 ? 100 : m->percent,
+        };
+        nui_progress_draw(surface, &theme, &p);
+        nui_screen_end();
+        return;
+    }
 
     // Kopfzeile: Speed links, Titel zentriert.
     canvas_set_font(canvas, FontSecondary);
@@ -88,4 +118,5 @@ void wlan_fw_update_view_update(
     m->bytes_total = bytes_total;
     m->speed_kbps = speed_kbps;
     view_commit_model(view, true);
+    notification_led_progress(NotificationLedProgressFill, percent > 100 ? 100 : percent, 0);
 }

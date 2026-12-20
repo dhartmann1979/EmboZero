@@ -45,6 +45,7 @@ struct Power {
     FuriPubSub* input_wake_events_pubsub;
     FuriPubSubSubscription* input_wake_events_subscription;
     bool charge_is_supressed;
+    uint8_t charge_anim_ticks; /* seconds left of the charging card + LED fill */
 };
 
 typedef enum {

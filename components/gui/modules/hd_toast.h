@@ -30,6 +30,19 @@ typedef struct {
  *  Returns false when the HD canvas is off: draw the classic version then. */
 bool hd_toast_draw(const HdToast* toast);
 
+/** Show a card over every screen for duration_ms (any thread). Strings are
+ *  copied. A new post replaces the current card. */
+void hd_toast_post(const HdToast* toast, uint32_t duration_ms);
+
+/** Update the meter/text of the posted card without restarting its time. */
+void hd_toast_update(const HdToast* toast);
+
+/** Remove the posted card. */
+void hd_toast_dismiss(void);
+
+/** GUI thread, once per frame: draws the posted card if one is due. */
+void hd_toast_frame(void);
+
 #ifdef __cplusplus
 }
 #endif

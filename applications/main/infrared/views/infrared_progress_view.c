@@ -4,6 +4,8 @@
 #include <gui/canvas.h>
 #include <gui/view.h>
 #include <gui/elements.h>
+#include <hd_toast.h>
+#include <notification/notification.h>
 #include <gui/modules/button_panel.h>
 #include <input/input.h>
 
@@ -26,6 +28,25 @@ typedef struct {
 
 static void infrared_progress_view_draw_callback(Canvas* canvas, void* _model) {
     InfraredProgressViewModel* model = (InfraredProgressViewModel*)_model;
+
+    /* HD: card over the remote with a meter; the LED ring shows it too */
+    {
+        const uint8_t pct =
+            model->progress_total ? (uint8_t)(100 * model->progress / model->progress_total) : 0;
+        char text[40];
+        snprintf(
+            text, sizeof(text), "%zu / %zu  ·  %s", model->progress, model->progress_total,
+            model->is_paused ? "OK resume" : "OK pause");
+        const HdToast t = {
+            .glyph = NuiVGlyphCount,
+            .title = model->is_paused ? "Paused" : "Sending …",
+            .text = text,
+            .meter = pct,
+            .accent = 0xE8604C,
+        };
+        if(!model->is_paused) notification_led_progress(NotificationLedProgressFill, pct, 0xE8604C);
+        if(hd_toast_draw(&t)) return;
+    }
 
     uint8_t x = 0;
     uint8_t y = 25;
@@ -159,6 +180,7 @@ InfraredProgressView* infrared_progress_view_alloc(void) {
 }
 
 void infrared_progress_view_free(InfraredProgressView* progress) {
+    notification_led_progress_end();
     view_free(progress->view);
     free(progress);
 }

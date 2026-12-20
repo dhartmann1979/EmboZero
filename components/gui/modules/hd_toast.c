@@ -8,6 +8,8 @@
 #include <esp_heap_caps.h>
 #include <math.h>
 #include <string.h>
+#include <furi.h>
+#include "../gui_i.h"
 
 #define TOAST_MAX_W 300
 #define TOAST_MAX_H 128
@@ -22,8 +24,8 @@ typedef struct {
 
 /* two pictures: a new card goes into the other one, so the display sees the
  * change (it compares sprite pointers to find out what to send) */
-static ToastBuf bufs[2];
-static int cur = -1;
+static ToastBuf slots[2][2]; /* [0] view cards, [1] posted card */
+static int slot_cur[2] = {-1, -1};
 
 static uint32_t fnv(uint32_t h, const void* data, size_t n) {
     const uint8_t* p = data;
@@ -98,7 +100,9 @@ static void render(ToastBuf* b, const HdToast* t, const NuiTheme* th) {
     if(meter) nui_meter(&s, th, x, y + 6, tw, 8, (uint8_t)(t->meter * 255 / 100), acc);
 }
 
-bool hd_toast_draw(const HdToast* t) {
+static bool toast_draw_slot(int slot, const HdToast* t) {
+    ToastBuf* bufs = slots[slot];
+    int cur = slot_cur[slot];
     if(!hdc_frame_valid() || !furi_hal_display_hd_available()) return false;
     NuiTheme th;
     const uint16_t field = furi_hal_display_get_fg_color(), ink = furi_hal_display_get_bg_color();
@@ -159,6 +163,7 @@ bool hd_toast_draw(const HdToast* t) {
         card_alpha(b->alpha, w, h, TOAST_R, 255);
         b->key = key;
         cur = next;
+        slot_cur[slot] = cur;
     }
     const ToastBuf* b = &bufs[cur];
     const int top = furi_hal_display_topbar_height();
@@ -166,4 +171,83 @@ bool hd_toast_draw(const HdToast* t) {
     const int px = (pw - b->w) / 2;
     const int py = top + (ph - top - b->h) / 2;
     return hdc_place_sprite_px(b->rgb, b->alpha, b->w, b->h, px, py);
+}
+
+bool hd_toast_draw(const HdToast* t) {
+    return toast_draw_slot(0, t);
+}
+
+/* ---- posted card (shown over every screen until it expires) ---- */
+
+typedef struct {
+    HdToast toast;
+    char title[48];
+    char text[96];
+    uint32_t until; /* tick */
+    bool active;
+} PostedToast;
+
+static PostedToast posted;
+static FuriTimer* posted_timer = NULL;
+
+static void toast_refresh(void) {
+    if(!furi_record_exists(RECORD_GUI)) return;
+    Gui* gui = furi_record_open(RECORD_GUI);
+    gui_update(gui);
+    furi_record_close(RECORD_GUI);
+}
+
+static void toast_timer_cb(void* ctx) {
+    UNUSED(ctx);
+    if(posted.active && (int32_t)(furi_get_tick() - posted.until) >= 0) {
+        FURI_CRITICAL_ENTER();
+        posted.active = false;
+        FURI_CRITICAL_EXIT();
+        furi_timer_stop(posted_timer);
+    }
+    toast_refresh();
+}
+
+static void toast_copy(const HdToast* t) {
+    posted.toast = *t;
+    strlcpy(posted.title, t->title ? t->title : "", sizeof(posted.title));
+    strlcpy(posted.text, t->text ? t->text : "", sizeof(posted.text));
+    posted.toast.title = posted.title;
+    posted.toast.text = posted.text;
+}
+
+void hd_toast_post(const HdToast* t, uint32_t duration_ms) {
+    if(!posted_timer) posted_timer = furi_timer_alloc(toast_timer_cb, FuriTimerTypePeriodic, NULL);
+    FURI_CRITICAL_ENTER();
+    toast_copy(t);
+    posted.until = furi_get_tick() + furi_ms_to_ticks(duration_ms);
+    posted.active = true;
+    FURI_CRITICAL_EXIT();
+    furi_timer_start(posted_timer, furi_ms_to_ticks(250));
+    toast_refresh();
+}
+
+void hd_toast_update(const HdToast* t) {
+    if(!posted.active) return;
+    FURI_CRITICAL_ENTER();
+    toast_copy(t);
+    FURI_CRITICAL_EXIT();
+}
+
+void hd_toast_dismiss(void) {
+    if(!posted.active) return;
+    posted.active = false;
+    if(posted_timer) furi_timer_stop(posted_timer);
+    toast_refresh();
+}
+
+void hd_toast_frame(void) {
+    if(!posted.active) return;
+    PostedToast copy;
+    FURI_CRITICAL_ENTER();
+    copy = posted;
+    FURI_CRITICAL_EXIT();
+    copy.toast.title = copy.title;
+    copy.toast.text = copy.text;
+    toast_draw_slot(1, &copy.toast);
 }

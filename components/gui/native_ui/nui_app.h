@@ -49,6 +49,23 @@ void nui_disc(NuiSurface* s, int cx, int cy, float r, uint16_t c);
 /** Horizontal level meter (0..255) with rounded track. */
 void nui_meter(NuiSurface* s, const NuiTheme* t, int x, int y, int w, int h, uint8_t level, uint16_t c);
 
+/** Native progress screen (updates, transfers): ring with the percent on the
+ *  left, title/status/detail on the right, optional pills at the bottom.
+ *  percent > 100: unknown, the ring shows a running segment (phase 0..255). */
+typedef struct {
+    const char* title;
+    const char* status;
+    const char* detail; /* small, dim (sizes, speed, file) */
+    const char* note; /* small line above the pills ("Do not power off") */
+    const char* left; /* pill labels, NULL = none */
+    const char* right;
+    uint8_t percent;
+    uint8_t phase;
+    bool error;
+} NuiProgress;
+
+void nui_progress_draw(NuiSurface* s, const NuiTheme* t, const NuiProgress* p);
+
 /** Small rounded chip with text; returns its width. */
 int nui_chip(NuiSurface* s, const NuiFont* f, int x, int y, const char* label, uint16_t bg, uint16_t fg);
 

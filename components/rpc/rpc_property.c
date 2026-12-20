@@ -86,6 +86,14 @@ static void rpc_system_property_get_process(const PB_Main* request, void* contex
         rpc_stats_get(rpc_system_property_get_callback, '.', &property_context);
     } else if(!furi_string_cmp(topkey, PROPERTY_CATEGORY_THEME)) {
         rpc_theme_get(rpc_system_property_get_callback, '.', &property_context);
+    } else if(!furi_string_cmp(topkey, "embo")) {
+        /* commands carried in the key (old Studios never send them):
+         * embo.progress.<0-100> | embo.progress.busy | embo.progress.end */
+        rpc_embo_command(furi_string_get_cstr(subkey));
+        response->content.property_get_response.key = strdup(request->content.property_get_request.key);
+        response->content.property_get_response.value = strdup("ok");
+        rpc_send_and_release(session, response);
+        rpc_send_and_release_empty(session, request->command_id, PB_CommandStatus_OK);
     } else {
         rpc_send_and_release_empty(
             session, request->command_id, PB_CommandStatus_ERROR_INVALID_PARAMETERS);

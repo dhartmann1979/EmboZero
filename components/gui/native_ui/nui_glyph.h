@@ -29,6 +29,10 @@ typedef enum {
 /** Anti-aliased line with round caps, width w (px), colour c at alpha a. */
 void nui_line(NuiSurface* s, float x0, float y0, float x1, float y1, float w, uint16_t c, uint8_t a);
 
+/** Anti-aliased arc around (cx, cy): radius r, width w, from angle a0 to a1
+ *  in degrees (0 = right, 90 = up, counter-clockwise), round caps. */
+void nui_arc(NuiSurface* s, float cx, float cy, float r, float a0, float a1, float w, uint16_t c);
+
 /** Draw glyph g into the square box (x, y, size, size). */
 void nui_vglyph(NuiSurface* s, NuiVGlyph g, int x, int y, int size, uint16_t c);
 

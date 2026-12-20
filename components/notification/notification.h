@@ -117,6 +117,19 @@ void notification_internal_message_block(
  */
 void notification_set_usb_led_auto_off(NotificationApp* app, bool enabled);
 
+/** LED ring as a progress gauge (transfers, updates, charging). Any thread.
+ *  The ring shows it instead of the LED effect until notification_led_progress_end()
+ *  or until no update came for a few seconds. */
+typedef enum {
+    NotificationLedProgressFill, /* percent of the ring lit */
+    NotificationLedProgressBusy, /* unknown length: a comet runs around */
+    NotificationLedProgressCharge, /* charge level, the top LED breathes */
+} NotificationLedProgressMode;
+
+/** percent 0..100; rgb 0xRRGGBB, 0 = the LED colour (or Embo blue when off). */
+void notification_led_progress(NotificationLedProgressMode mode, uint8_t percent, uint32_t rgb);
+void notification_led_progress_end(void);
+
 #ifdef __cplusplus
 }
 #endif

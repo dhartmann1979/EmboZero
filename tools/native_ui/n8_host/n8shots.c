@@ -171,6 +171,17 @@ int main(int argc, char** argv) {
     frame("Clock & Alarm", 0, 0);
     n8_render_datetime();
     save("10_datum_uhrzeit");
+    /* 21-23 progress screens (nui_progress_draw) */
+    {
+        NuiProgress pr = {.title = "Firmware update", .status = "Installing 2.9.0", .detail = "1840 / 5260 KB · 412 kB/s",
+                          .note = "Do not power off", .left = "Cancel", .percent = 35};
+        frame("Update", 0, 0); nui_progress_draw(&surf, &th, &pr); save("21_progress_update");
+        NuiProgress sd = {.title = "SD update", .status = "Sync files", .detail = "212 / 480 · Embo_Hello.tca",
+                          .left = "Cancel", .percent = 44};
+        frame("Update", 0, 0); nui_progress_draw(&surf, &th, &sd); save("22_progress_sd");
+        NuiProgress ir = {.title = "Sending", .status = "TV · Power", .note = "Hold OK to repeat", .left = "Stop", .percent = 200, .phase = 40};
+        frame("Infrared", 0xE8604C, hex(0xE8604C)); nui_progress_draw(&surf, &th, &ir); save("23_progress_busy");
+    }
     /* 17-20 toasts over an Embo picture (hd_toast.c) */
     {
         n8_toast_field = field; n8_toast_ink = ink;

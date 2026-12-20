@@ -12,6 +12,8 @@
 
 #include <furi.h>
 #include <furi_hal_display.h>
+#include <furi_hal_light.h>
+#include <notification/notification.h>
 #include <momentum_settings.h>
 #include <notification/notification_app.h>
 
@@ -235,6 +237,30 @@ void rpc_stats_get(PropertyValueCallback out, char sep, void* context) {
     furi_mutex_release(stats_mutex);
 }
 
+static volatile uint32_t embo_job_tick = 0;
+
+bool rpc_embo_job_active(void) {
+    return embo_job_tick && furi_get_tick() - embo_job_tick < furi_ms_to_ticks(4000);
+}
+
+void rpc_embo_command(const char* cmd) {
+    if(!strncmp(cmd, "progress.", 9)) {
+        const char* v = cmd + 9;
+        if(!strcmp(v, "end")) {
+            embo_job_tick = 0;
+            notification_led_progress_end();
+            return;
+        }
+        embo_job_tick = furi_get_tick() | 1;
+        if(0) {
+        } else if(!strcmp(v, "busy")) {
+            notification_led_progress(NotificationLedProgressBusy, 0, 0);
+        } else {
+            notification_led_progress(NotificationLedProgressFill, (uint8_t)atoi(v), 0);
+        }
+    }
+}
+
 void rpc_theme_get(PropertyValueCallback out, char sep, void* context) {
     furi_check(out);
     FuriString* key = furi_string_alloc();
@@ -252,6 +278,13 @@ void rpc_theme_get(PropertyValueCallback out, char sep, void* context) {
     if(s->ui_custom_color_set)
         property_value_out(
             &ctx, "%06lX", 2, "color", "custom", (unsigned long)(s->ui_custom_color & 0xFFFFFF));
+    /* LED ring (Studio mirrors it on its knob ring) */
+    property_value_out(&ctx, "%06lX", 2, "led", "color", (unsigned long)(s->led_color & 0xFFFFFF));
+    property_value_out(&ctx, "%u", 2, "led", "brightness", (unsigned)(s->led_brightness * 100.0f + 0.5f));
+    property_value_out(&ctx, "%u", 2, "led", "effect", (unsigned)s->led_effect);
+    property_value_out(&ctx, "%lu", 2, "led", "speed", (unsigned long)s->led_speed_tick_ms);
+    property_value_out(&ctx, "%lu", 2, "led", "timeout", (unsigned long)s->led_off_delay_ms);
+    property_value_out(&ctx, "%u", 2, "led", "count", (unsigned)furi_hal_light_pixel_count());
     const bool hd = furi_hal_display_get_h_res() > 128;
     property_value_out(&ctx, NULL, 2, "display", "hd", hd ? "1" : "0");
     property_value_out(&ctx, "%u", 2, "display", "scale", (unsigned)n->ui_scale_mode);

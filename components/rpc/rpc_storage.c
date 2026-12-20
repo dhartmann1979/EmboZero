@@ -3,6 +3,8 @@
 #include <core/record.h>
 #include "rpc.h"
 #include "rpc_i.h"
+#include "rpc_stats.h"
+#include <notification/notification.h>
 #include <storage/filesystem_api_defines.h>
 #include <storage/storage.h>
 #include <toolbox/md5_calc.h>
@@ -347,6 +349,21 @@ static void rpc_system_storage_list_process(const PB_Main* request, void* contex
     storage_file_free(file);
 }
 
+/* LED ring while files move over USB/BLE: real progress when the size is
+ * known (reads; writes whose first block carries file.size), otherwise a
+ * running comet. A job progress set by the Studio (embo.progress) wins:
+ * it only refreshes the gauge then. */
+static uint32_t xfer_total = 0, xfer_done = 0;
+
+static void rpc_storage_led(uint32_t done, uint32_t total) {
+    if(total >= 16384) {
+        notification_led_progress(
+            NotificationLedProgressFill, (uint8_t)((uint64_t)done * 100 / total), 0);
+    } else {
+        notification_led_progress(NotificationLedProgressBusy, 0, 0);
+    }
+}
+
 static void rpc_system_storage_read_process(const PB_Main* request, void* context) {
     furi_assert(request);
     furi_assert(context);
@@ -368,6 +385,7 @@ static void rpc_system_storage_read_process(const PB_Main* request, void* contex
 
     if(fs_operation_success) {
         size_t size_left = storage_file_size(file);
+        const size_t size_all = size_left;
         do {
             response->command_id = request->command_id;
             response->which_content = PB_Main_storage_read_response_tag;
@@ -383,6 +401,7 @@ static void rpc_system_storage_read_process(const PB_Main* request, void* contex
 
                 *read_size_msg = storage_file_read(file, buffer, read_size);
                 size_left -= *read_size_msg;
+                if(!rpc_embo_job_active()) rpc_storage_led(size_all - size_left, size_all);
                 fs_operation_success = (*read_size_msg == read_size);
 
                 response->has_next = fs_operation_success && (size_left > 0);
@@ -454,6 +473,10 @@ static void rpc_system_storage_write_process(const PB_Main* request, void* conte
         const char* path = request->content.storage_write_request.path;
         fs_operation_success =
             storage_file_open(rpc_storage->file, path, FSAM_WRITE, FSOM_CREATE_ALWAYS);
+        xfer_done = 0;
+        xfer_total = request->content.storage_write_request.has_file ?
+                         request->content.storage_write_request.file.size :
+                         0;
     }
 
     File* file = rpc_storage->file;
@@ -467,6 +490,8 @@ static void rpc_system_storage_write_process(const PB_Main* request, void* conte
             size_t buffer_size = request->content.storage_write_request.file.data->size;
             size_t written_size = storage_file_write(file, buffer, buffer_size);
             fs_operation_success = (written_size == buffer_size);
+            xfer_done += written_size;
+            if(!rpc_embo_job_active()) rpc_storage_led(xfer_done, xfer_total);
         }
 
         send_response = !request->has_next;

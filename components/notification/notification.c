@@ -600,9 +600,98 @@ static void render_wipe(NotificationApp* app) {
     furi_hal_light_refresh();
 }
 
+/* ---- progress gauge on the ring (transfers, updates, charging) ---- */
+
+#define LED_PROGRESS_TIMEOUT_MS 4000
+static NotificationApp* led_progress_app = NULL;
+static volatile bool led_progress_on = false;
+static volatile uint8_t led_progress_mode = 0;
+static volatile uint8_t led_progress_pct = 0;
+static volatile uint32_t led_progress_rgb = 0;
+static volatile uint32_t led_progress_seen = 0;
+static FuriTimer* led_progress_timer = NULL;
+
+static void render_progress(NotificationApp* app) {
+    const uint16_t n = furi_hal_light_pixel_count();
+    if(n == 0) return;
+    uint32_t c = led_progress_rgb;
+    if(!c) c = app->settings.led_color ? app->settings.led_color : 0x5AC8FA;
+    /* at least a readable brightness, even with a very dim LED setting */
+    float k = clamp01(app->settings.led_brightness);
+    if(k < 0.55f) k = 0.55f;
+    k = k * k * k;
+    const float R = ((c >> 16) & 0xFF) * k, G = ((c >> 8) & 0xFF) * k, B = (c & 0xFF) * k;
+    const uint32_t ph = led_effect_phase;
+    for(uint16_t i = 0; i < n; i++) {
+        float a = 0;
+        if(led_progress_mode == NotificationLedProgressBusy) {
+            /* comet: bright head, fading tail */
+            const int head = (int)((ph / 3) % n);
+            const int d = (head - (int)i + n) % n;
+            a = d == 0 ? 1.0f : d == 1 ? 0.35f : d == 2 ? 0.12f : 0.03f;
+        } else {
+            const float fill = led_progress_pct * n / 100.0f;
+            if(i + 1 <= fill) {
+                a = 1.0f;
+            } else if(i < fill) {
+                a = 0.15f + 0.85f * (fill - i); /* the LED being filled */
+            } else {
+                a = 0.04f; /* dim track */
+            }
+            if(led_progress_mode == NotificationLedProgressCharge && (uint16_t)fill == i) {
+                /* the next LED breathes while it charges */
+                const uint32_t p = ph % 60;
+                const float br = (p < 30 ? p : 59 - p) / 30.0f;
+                a = 0.10f + 0.80f * br;
+            }
+        }
+        furi_hal_light_set_pixel(i, (uint8_t)(R * a), (uint8_t)(G * a), (uint8_t)(B * a));
+    }
+    furi_hal_light_refresh();
+}
+
+static void notification_led_progress_timer_cb(void* context) {
+    UNUSED(context);
+    if(!led_progress_on) return;
+    if(furi_get_tick() - led_progress_seen > furi_ms_to_ticks(LED_PROGRESS_TIMEOUT_MS)) {
+        notification_led_progress_end();
+    }
+}
+
+void notification_led_progress(NotificationLedProgressMode mode, uint8_t percent, uint32_t rgb) {
+    NotificationApp* app = led_progress_app;
+    if(!app || furi_hal_light_pixel_count() == 0) return;
+    if(percent > 100) percent = 100;
+    led_progress_mode = (uint8_t)mode;
+    led_progress_pct = percent;
+    led_progress_rgb = rgb;
+    led_progress_seen = furi_get_tick();
+    if(!led_progress_on) {
+        led_progress_on = true;
+        if(!led_progress_timer)
+            led_progress_timer = furi_timer_alloc(notification_led_progress_timer_cb, FuriTimerTypePeriodic, NULL);
+        if(led_progress_timer) furi_timer_start(led_progress_timer, furi_ms_to_ticks(500));
+        notification_apply_led_color(app);
+    }
+}
+
+void notification_led_progress_end(void) {
+    NotificationApp* app = led_progress_app;
+    if(!app || !led_progress_on) return;
+    led_progress_on = false;
+    if(led_progress_timer) furi_timer_stop(led_progress_timer);
+    notification_apply_led_color(app);
+}
+
 static void notification_led_effect_tick(void* context) {
     furi_assert(context);
     NotificationApp* app = context;
+    if(led_progress_on) {
+        if(furi_hal_light_is_ws2812_suspended()) return;
+        led_effect_phase++;
+        render_progress(app);
+        return;
+    }
     /* Ring kept dark: frames would be dropped anyway. The effect task is
      * stopped while the notification service handles a suspend transition. */
     if(furi_hal_light_is_ws2812_suspended()) return;
@@ -712,6 +801,14 @@ static void notification_apply_led_color_locked(NotificationApp* app) {
      * now. The suspend callback re-applies the colour once it may light. */
     if(furi_hal_light_is_ws2812_suspended()) return;
     __atomic_store_n(&app->led_idle_off, false, __ATOMIC_RELEASE);
+
+    if(led_progress_on) {
+        /* the gauge owns the ring: ~30 frames/s, no idle-off meanwhile */
+        led_effect_phase = 0;
+        notification_led_effect_tick(app);
+        notification_led_effect_start(app, furi_ms_to_ticks(LED_EFFECT_TICK_MS));
+        return;
+    }
 
     LedEffect eff = (LedEffect)app->settings.led_effect;
     uint8_t r, g, b;
@@ -1017,6 +1114,7 @@ static void notification_led_suspend_callback(void* context, bool suspended) {
 
 static void notification_led_off_apply_pending(NotificationApp* app) {
     if(!__atomic_exchange_n(&app->led_off_pending, false, __ATOMIC_ACQ_REL)) return;
+    if(led_progress_on) return; /* never switch a running gauge off */
     if(!notification_led_off_deadline_elapsed(app)) return;
 
     furi_check(furi_mutex_acquire(app->led_apply_mutex, FuriWaitForever) == FuriStatusOk);
@@ -1099,6 +1197,7 @@ static NotificationApp* notification_app_alloc(void) {
     app->led_effect_mutex = furi_mutex_alloc(FuriMutexTypeNormal);
     app->led_apply_mutex = furi_mutex_alloc(FuriMutexTypeNormal);
     app->led_effect_thread = NULL;
+    led_progress_app = app;
     if(furi_hal_light_pixel_count() > 0) {
         app->led_effect_thread =
             furi_thread_alloc_ex("LedEffect", LED_EFFECT_THREAD_STACK, notification_led_effect_thread, app);

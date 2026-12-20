@@ -2,6 +2,9 @@
 #include "wlan_view_events.h"
 #include <gui/canvas.h>
 #include <gui/elements.h>
+#include <nui_screen.h>
+#include <nui_app.h>
+#include <notification/notification.h>
 #include <gui/view_dispatcher.h>
 #include <input/input.h>
 #include <string.h>
@@ -15,6 +18,29 @@ static const char* sd_update_basename(const char* path) {
 static void wlan_sd_update_view_draw_callback(Canvas* canvas, void* _model) {
     WlanSdUpdateViewModel* m = _model;
     canvas_clear(canvas);
+
+    NuiTheme theme;
+    NuiSurface* surface = nui_screen_begin(&theme);
+    if(surface) {
+        char detail[112];
+        snprintf(
+            detail, sizeof(detail), "%lu / %lu · %.40s", (unsigned long)m->done, (unsigned long)m->total,
+            m->file[0] ? sd_update_basename(m->file) : "version.txt");
+        if(m->speed_kbps > 0) {
+            const size_t n = strlen(detail);
+            snprintf(detail + n, sizeof(detail) - n, " · %lu kB/s", (unsigned long)m->speed_kbps);
+        }
+        const NuiProgress p = {
+            .title = "SD update",
+            .status = m->status,
+            .detail = detail,
+            .left = "Cancel",
+            .percent = m->percent > 100 ? 100 : m->percent,
+        };
+        nui_progress_draw(surface, &theme, &p);
+        nui_screen_end();
+        return;
+    }
 
     // Kopfzeile: Speed links, Titel zentriert.
     canvas_set_font(canvas, FontSecondary);
@@ -93,4 +119,5 @@ void wlan_sd_update_view_update(
     m->total = total;
     m->speed_kbps = speed_kbps;
     view_commit_model(view, true);
+    notification_led_progress(NotificationLedProgressFill, percent > 100 ? 100 : percent, 0);
 }

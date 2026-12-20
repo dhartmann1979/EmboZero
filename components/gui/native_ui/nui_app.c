@@ -3,6 +3,8 @@
  * Native HD app-screen building blocks (see nui_app.h).
  */
 #include "nui_app.h"
+#include "nui_glyph.h"
+#include <stdio.h>
 #include "nui_list.h"
 #include <math.h>
 
@@ -160,3 +162,50 @@ void nui_bitmap_2x(NuiSurface* s, int x, int y, const uint8_t* data, int w, int 
     }
 }
 
+
+void nui_progress_draw(NuiSurface* s, const NuiTheme* t, const NuiProgress* p) {
+    nui_draw_background(s, t);
+    const bool pills = (p->left && *p->left) || (p->right && *p->right);
+    const int bottom = pills ? s->h - NUI_FOOTER_H - 4 : s->h - 4;
+    const int r = 44, cx = 14 + r + 4, cy = 6 + (bottom - 6) / 2;
+    const uint16_t acc = p->error ? nui_rgb(0xE8, 0x60, 0x4C) : t->accent;
+    /* track, then the filled part from 12 o'clock clockwise */
+    nui_ring(s, cx, cy, r, 9, nui_mix(t->bg, t->text, 30));
+    if(p->percent <= 100) {
+        if(p->percent > 0) {
+            const float span = p->percent * 3.6f;
+            nui_arc(s, cx, cy, r, 90 - span, 90, 9, acc);
+        }
+        char num[8];
+        snprintf(num, sizeof(num), "%u", (unsigned)p->percent);
+        const int nw = nui_text_width(&nui_font_big, num), pw = nui_text_width(&nui_font_small, "%");
+        const int x = cx - (nw + pw + 2) / 2;
+        nui_text(s, &nui_font_big, x, cy - nui_font_big.ascent / 2 - 6, num, t->text, 0);
+        nui_text(s, &nui_font_small, x + nw + 2, cy - 2, "%", t->text_dim, 0);
+    } else {
+        const float a = p->phase * 360.0f / 256.0f;
+        nui_arc(s, cx, cy, r, 90 - a - 80, 90 - a, 9, acc);
+        nui_disc(s, cx, cy, 6, nui_mix(t->bg, acc, 160));
+    }
+
+    const int x0 = cx + r + 20, w = s->w - x0 - 12;
+    int y = cy - 34;
+    if(p->title) {
+        nui_text_wrap(s, &nui_font_title, x0, y, w, p->title, t->text, 1, false, true);
+        y += nui_font_title.line_height + 2;
+    }
+    if(p->status && *p->status) {
+        nui_text_wrap(s, &nui_font_body, x0, y, w, p->status, p->error ? acc : t->text_dim, 2, false, true);
+        y += nui_font_body.line_height * (nui_text_wrap(s, &nui_font_body, 0, 0, w, p->status, 0, 2, false, false)) + 4;
+    }
+    if(p->detail && *p->detail) {
+        nui_text_wrap(s, &nui_font_small, x0, y, w, p->detail, t->text_dim, 2, false, true);
+    }
+    if(pills) {
+        nui_footer(s, t, p->left, p->note, p->right);
+    } else if(p->note && *p->note) {
+        const int nw = nui_text_width(&nui_font_small, p->note);
+        nui_text(s, &nui_font_small, (s->w - nw) / 2, s->h - nui_font_small.line_height - 2, p->note,
+                 nui_mix(t->bg, t->text, 150), 0);
+    }
+}

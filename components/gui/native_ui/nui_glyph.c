@@ -63,6 +63,14 @@ static void arc(NuiSurface* s, float cx, float cy, float r, float a0, float a1, 
     }
 }
 
+void nui_arc(NuiSurface* s, float cx, float cy, float r, float a0, float a1, float w, uint16_t c) {
+    while(a0 < 0) a0 += 360;
+    while(a1 < 0) a1 += 360;
+    while(a0 >= 360) a0 -= 360;
+    while(a1 >= 360) a1 -= 360;
+    arc(s, cx, cy, r, a0, a1, w, c);
+}
+
 static void ellipse_ring(NuiSurface* s, float cx, float cy, float rx, float ry, float w, uint16_t c) {
     const float hw = w / 2, m = fminf(rx, ry);
     const int RX = (int)(rx + hw + 2), RY = (int)(ry + hw + 2);
