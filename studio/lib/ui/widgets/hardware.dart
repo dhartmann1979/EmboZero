@@ -7,14 +7,14 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../theme/n8_theme.dart';
 
-/// Ring aus einzelnen LEDs (wie der WS2812-Ring um das Drehrad). [value] 0…1, null = läuft (dreht sich).
+/// Ring aus den 8 LEDs (wie der WS2812-Ring um das Drehrad). [value] 0…1, null = läuft (dreht sich).
 class LedRing extends StatefulWidget {
   final double? value;
   final double size;
   final String label, sub;
   final int leds;
   final Color? color;
-  const LedRing({super.key, this.value, this.size = 120, this.label = '', this.sub = '', this.leds = 24, this.color});
+  const LedRing({super.key, this.value, this.size = 120, this.label = '', this.sub = '', this.leds = 8, this.color});
   @override
   State<LedRing> createState() => _LedRingState();
 }
@@ -96,7 +96,7 @@ class _RingPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final c = size.center(Offset.zero);
-    final dot = size.width / 30 + 1.5;
+    final dot = size.width / (n <= 8 ? 20 : 30) + 1.5;
     final r = size.width / 2 - dot - 2;
     final glow = Paint()..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4);
     for (var i = 0; i < n; i++) {
@@ -108,7 +108,7 @@ class _RingPainter extends CustomPainter {
         final d = ((i / n) - phase) % 1.0;
         level = d < .35 ? 1 - d / .35 : 0;
       } else {
-        level = i / n < v.clamp(0, 1) ? 1 : 0;
+        level = (v.clamp(0.0, 1.0) * n - i).clamp(0.0, 1.0).toDouble(); // letzte LED gedimmt = Zwischenwert
       }
       if (level > 0) {
         canvas.drawCircle(p, dot * 1.6, glow..color = on.withValues(alpha: .45 * level));
@@ -213,15 +213,13 @@ class _TEmbedBodyState extends State<TEmbedBody> {
                 child: AnimatedScale(
                   scale: _pressed ? .95 : 1,
                   duration: const Duration(milliseconds: 90),
-                  child: Container(
+                  child: CustomPaint(
+                    // Der echte T-Embed hat 8 RGB-LEDs (WS2812) im Ring ums Drehrad – genau die zeigen wir.
+                    painter: _KnobLedsPainter(_angle, l.accent, l.accent2),
+                    child: Container(
                     width: knob,
                     height: knob,
-                    padding: const EdgeInsets.all(5),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: SweepGradient(colors: [l.accent, l.accent2, l.accent, l.preset.glow2, l.accent]),
-                      boxShadow: [BoxShadow(color: l.accent.withValues(alpha: .55), blurRadius: 26)],
-                    ),
+                    padding: EdgeInsets.all(knob * .13),
                     child: Transform.rotate(
                       angle: _angle,
                       child: Container(
@@ -277,6 +275,7 @@ class _TEmbedBodyState extends State<TEmbedBody> {
                       ),
                     ),
                   ),
+                  ),
                 ),
               ),
             ),
@@ -285,4 +284,47 @@ class _TEmbedBodyState extends State<TEmbedBody> {
       ),
     );
   }
+}
+
+/// Ring mit den 8 RGB-LEDs um das Drehrad. Die LED in Drehrichtung leuchtet am hellsten.
+class _KnobLedsPainter extends CustomPainter {
+  final double angle;
+  final Color a, b;
+  _KnobLedsPainter(this.angle, this.a, this.b);
+
+  static const leds = 8;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = size.center(Offset.zero);
+    final r = size.shortestSide / 2;
+    // dunkler Lichtleiter-Ring
+    canvas.drawCircle(c, r * .94, Paint()..color = const Color(0xFF0C0B0A));
+    canvas.drawCircle(
+      c,
+      r * .94,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..color = const Color(0xFF2A2622),
+    );
+    final lr = r * .08;
+    final pos = ((angle / (2 * math.pi)) * leds) % leds;
+    for (var i = 0; i < leds; i++) {
+      final t = -math.pi / 2 + i * 2 * math.pi / leds;
+      final p = c + Offset(math.cos(t), math.sin(t)) * (r * .8);
+      var d = (i - pos).abs();
+      d = math.min(d, leds - d);
+      final k = (1 - d / 2.5).clamp(0.0, 1.0);
+      final col = Color.lerp(a, b, i / (leds - 1))!;
+      final lit = Color.lerp(col.withValues(alpha: .35), Colors.white, k * .35)!.withValues(alpha: .45 + .55 * k);
+      canvas.drawCircle(p, lr * 2.6, Paint()
+        ..color = col.withValues(alpha: .10 + .30 * k)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, lr * 1.6));
+      canvas.drawCircle(p, lr, Paint()..color = lit);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_KnobLedsPainter o) => o.angle != angle || o.a != a || o.b != b;
 }

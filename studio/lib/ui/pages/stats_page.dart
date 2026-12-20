@@ -1,6 +1,8 @@
 // Statistik: Hardware-Werte des T-Embed live mit Verlauf (CPU je Kern, Speicher, Temperatur, Akku, WLAN)
 // und die rechenintensivsten Tasks. Braucht Embo Zero ab 2.8.0.
 
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/controller.dart';
@@ -34,11 +36,28 @@ class _StatsPageState extends State<StatsPage> {
   AppController get c => widget.c;
   HwStats get s => c.stats;
 
+  /// Zeilen aus /ext/embo/crash.log (neueste zuerst), null = noch nicht gelesen.
+  List<String>? _crashes;
+
   @override
   void initState() {
     super.initState();
     s.addListener(_changed);
     s.start(() => c.job == null ? c.device : null);
+    _loadCrashes();
+  }
+
+  Future<void> _loadCrashes() async {
+    final d = c.device;
+    if (d == null) return;
+    List<String> lines;
+    try {
+      final data = await d.read('/ext/embo/crash.log');
+      lines = utf8.decode(data, allowMalformed: true).split('\n').where((x) => x.trim().isNotEmpty).toList().reversed.toList();
+    } catch (_) {
+      lines = const []; // keine Datei = kein Absturz aufgezeichnet (oder Firmware vor 2.8.3)
+    }
+    if (mounted) setState(() => _crashes = lines);
   }
 
   @override
@@ -212,6 +231,35 @@ class _StatsPageState extends State<StatsPage> {
             ),
     );
 
+    final crashes = _crashes;
+    final crashPanel = Panel(
+      'Abstürze',
+      icon: Icons.report_gmailerrorred_outlined,
+      count: crashes == null ? null : '${crashes.length}',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Letzter Neustart: ${d.resetReason.isEmpty ? 'unbekannt' : d.resetReason}'
+              '${d.lastCrash.isEmpty ? '' : ' · ${d.lastCrash}'}',
+              style: TextStyle(color: d.lastCrash.isEmpty ? l.textDim : l.text, fontSize: 12.5)),
+          const SizedBox(height: 8),
+          if (crashes == null)
+            const Hint('Lese /ext/embo/crash.log …')
+          else if (crashes.isEmpty)
+            const Hint('Keine Abstürze aufgezeichnet.', tone: N8Tone.ok)
+          else
+            for (final x in crashes.take(12))
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: SelectableText(x, style: TextStyle(color: l.text, fontFamily: n8Mono, fontSize: 12)),
+              ),
+          const SizedBox(height: 6),
+          const Hint('Das Gerät schreibt nach jedem Absturz (Panic, Watchdog, Unterspannung) eine Zeile auf die SD-Karte. '
+              'Bei einem Fehlerbericht bitte mitschicken.'),
+        ],
+      ),
+    );
+
     Widget grid(List<Widget> items, int cols) => Column(
       children: [
         for (var i = 0; i < items.length; i += cols) ...[
@@ -235,6 +283,7 @@ class _StatsPageState extends State<StatsPage> {
       if (s.error.isNotEmpty) Hint('Letzte Abfrage: ${s.error}', tone: N8Tone.warn),
       grid(charts, narrow ? 1 : 2),
       taskPanel,
+      crashPanel,
       Buttons([
         N8Button(s.paused ? 'Weiter' : 'Anhalten',
             icon: s.paused ? Icons.play_arrow : Icons.pause, small: true, onPressed: () => setState(() => s.paused = !s.paused)),

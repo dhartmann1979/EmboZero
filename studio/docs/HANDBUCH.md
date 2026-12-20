@@ -81,6 +81,9 @@ Hardware-Werte des T-Embed live, einmal pro Sekunde, mit Verlauf der letzten fü
   über einen Graphen fahren (Android: wischen) zeigt Zeitpunkt und Werte.
 - **Rechenzeit je Task:** die zehn Tasks mit der meisten Rechenzeit in der letzten Sekunde, Kern (blau 0, orange 1)
   und der kleinste freie Stack seit dem Start – so fallen hängende oder knappe Tasks sofort auf.
+- **Abstürze** (ab 2.8.3): letzter Neustartgrund und die Liste aus `/ext/embo/crash.log`. Das Gerät schreibt
+  nach jedem Absturz (Panic, Watchdog, Unterspannung) beim nächsten Start eine Zeile dorthin – bei einem Fehlerbericht
+  bitte mitschicken.
 - *Anhalten* friert die Anzeige ein, *Verlauf leeren* beginnt neu. Während Übertragungen pausiert die Messung.
 
 ## Anpassen: Theme, WLAN, FRN

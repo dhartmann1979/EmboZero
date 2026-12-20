@@ -110,7 +110,7 @@ class _ConnectSheetState extends State<_ConnectSheet> {
     );
     Widget busy(String t) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(children: [const LedRing(size: 26, leds: 12), const SizedBox(width: 10), Text(t, style: TextStyle(color: l.textDim, fontSize: 13))]),
+      child: Row(children: [const LedRing(size: 26), const SizedBox(width: 10), Text(t, style: TextStyle(color: l.textDim, fontSize: 13))]),
     );
     Widget none(String t) => Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),

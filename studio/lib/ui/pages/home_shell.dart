@@ -502,7 +502,7 @@ class _JobBar extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
         child: Row(
           children: [
-            LedRing(size: 44, leds: 16, value: job.progress),
+            LedRing(size: 44, value: job.progress),
             const SizedBox(width: 12),
             Expanded(
               child: Column(

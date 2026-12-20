@@ -200,6 +200,8 @@ class AppController extends ChangeNotifier {
 
   void say(String t, {bool error = false}) {
     log.add(LogLine(t, error: error));
+    // Meldungen auch ins Protokoll: sonst fehlten z. B. die Absturzberichte des Geräts in port_studio.log.
+    _writeLog(error ? 'FEHLER: $t' : t);
     message.value = t;
     notifyListeners();
   }

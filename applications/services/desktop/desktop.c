@@ -26,6 +26,7 @@
 #include "helpers/wifi_rpc_server.h"
 #include <furi_hal_usb_tinyusb_composite.h>
 #include "helpers/qflipper_usj_cmd.h"
+#include "helpers/crash_log.h"
 #include <fw_ota/fw_ota.h>
 
 #include "furi_hal_power.h"
@@ -951,6 +952,9 @@ int32_t desktop_srv(void* p) {
 
     /* Embo Zero Studio per WLAN (Kopplung + mDNS), siehe helpers/wifi_rpc_server.h */
     wifi_rpc_server_start();
+
+    /* Absturz vor diesem Start → Zeile in /ext/embo/crash.log (Studio → Statistik). */
+    crash_log_write_async();
 
     view_dispatcher_run(desktop->view_dispatcher);
 
