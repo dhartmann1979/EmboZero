@@ -22,7 +22,7 @@
 #define BOARD_ID          "t-embed"
 /* WLAN-Update (Firmware + SD) aus den Releases des Forks: Branch "update",
  * den .github/workflows/release.yml bei jedem Release neu befuellt. */
-#define BOARD_FW_OTA_URL  "https://raw.githubusercontent.com/dhartmann1979/FlipperZeroESP32Port/update/" BOARD_ID
+#define BOARD_FW_OTA_URL  "https://raw.githubusercontent.com/dhartmann1979/EmboZero/update/" BOARD_ID
 /* The ported apps (FAPs) are supported on this board; see furi_hal_board_supports_ported_apps(). */
 #define BOARD_PORTED_APPS_SUPPORTED 1
 #define BOARD_TARGET      "esp32s3"

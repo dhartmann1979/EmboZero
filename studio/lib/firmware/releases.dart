@@ -16,7 +16,7 @@ import 'package:path_provider/path_provider.dart';
 import '../version.dart';
 import 'image.dart';
 
-const defaultRepo = 'dhartmann1979/FlipperZeroESP32Port';
+const defaultRepo = 'dhartmann1979/EmboZero';
 const upstreamRepo = 'Sor3nt/Flipper-Zero-ESP32-Port';
 
 const fFirmware = 'furi_esp32.bin', fBootloader = 'bootloader.bin', fPartitions = 'partition-table.bin';

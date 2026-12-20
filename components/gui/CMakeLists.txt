@@ -31,6 +31,7 @@ idf_component_register(
         "modules/date_time_input.c"
         "modules/dialog_ex.c"
         "modules/dialog_hd.c"
+        "modules/hd_toast.c"
         "modules/empty_screen.c"
         "modules/file_browser.c"
         "modules/file_browser_worker.c"

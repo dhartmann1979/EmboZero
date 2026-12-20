@@ -25,7 +25,7 @@ from .. import __version__
 
 log = logging.getLogger(__name__)
 
-DEFAULT_REPO = "dhartmann1979/FlipperZeroESP32Port"
+DEFAULT_REPO = "dhartmann1979/EmboZero"
 UPSTREAM_REPO = "Sor3nt/Flipper-Zero-ESP32-Port"
 UPSTREAM_SERVER = "https://sor3nt.github.io/release/t-embed/latest"
 

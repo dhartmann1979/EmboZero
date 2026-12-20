@@ -158,6 +158,62 @@ void nui_vglyph(NuiSurface* s, NuiVGlyph g, int x, int y, int size, uint16_t c) 
         dot(s, P(0.32f, 0.58f), z * 0.07f, c);
         dot(s, P(0.62f, 0.64f), z * 0.10f, c);
         break;
+    case NuiVGlyphLock:
+    case NuiVGlyphUnlock: {
+        /* shackle (open: lifted and shifted right), then the body */
+        const float cx = x + 0.5f * z, sy = y + 0.40f * z, r = z * 0.20f;
+        if(g == NuiVGlyphLock) {
+            arc(s, cx, sy, r, 0, 180, w, c);
+            nui_line(s, cx - r, sy, cx - r, y + 0.50f * z, w, c, 255);
+            nui_line(s, cx + r, sy, cx + r, y + 0.50f * z, w, c, 255);
+        } else {
+            const float ox = z * 0.30f, oy = -z * 0.08f;
+            arc(s, cx + ox, sy + oy, r, 0, 180, w, c);
+            nui_line(s, cx + ox + r, sy + oy, cx + ox + r, y + 0.50f * z, w, c, 255);
+        }
+        nui_fill_round_rect(
+            s, (int)(x + 0.18f * z), (int)(y + 0.46f * z), (int)(0.64f * z), (int)(0.44f * z), (int)(0.08f * z) + 1, c);
+        break;
+    }
+    case NuiVGlyphBack: {
+        /* U-turn arrow pointing left, like the Back key */
+        const float cy = y + 0.46f * z, r = z * 0.22f;
+        const float cx = x + 0.56f * z;
+        arc(s, cx, cy, r, 270, 90, w, c);
+        nui_line(s, cx, cy - r, x + 0.24f * z, cy - r, w, c, 255);
+        nui_line(s, cx, cy + r, x + 0.30f * z, cy + r, w, c, 255);
+        nui_line(s, x + 0.22f * z, cy - r, x + 0.36f * z, cy - r - 0.13f * z, w, c, 255);
+        nui_line(s, x + 0.22f * z, cy - r, x + 0.36f * z, cy - r + 0.13f * z, w, c, 255);
+        break;
+    }
+    case NuiVGlyphBolt: {
+        const float xy[] = {0.58f, 0.06f, 0.22f, 0.56f, 0.48f, 0.56f, 0.40f, 0.94f, 0.80f, 0.40f, 0.53f, 0.40f};
+        for(int i = 0; i < 6; i++) {
+            const int j = (i + 1) % 6;
+            nui_line(s, P(xy[2 * i], xy[2 * i + 1]), P(xy[2 * j], xy[2 * j + 1]), w * 0.9f, c, 255);
+        }
+        /* fill: scanline through the polygon */
+        for(int py = (int)(y + 0.06f * z); py <= (int)(y + 0.94f * z); py++) {
+            float xs[6];
+            int n = 0;
+            const float fy = py + 0.5f;
+            for(int i = 0; i < 6 && n < 6; i++) {
+                const int j = (i + 1) % 6;
+                const float ax = x + xy[2 * i] * z, ay = y + xy[2 * i + 1] * z;
+                const float bx = x + xy[2 * j] * z, by = y + xy[2 * j + 1] * z;
+                if((ay <= fy && by > fy) || (by <= fy && ay > fy)) xs[n++] = ax + (fy - ay) * (bx - ax) / (by - ay);
+            }
+            for(int i = 0; i + 1 < n; i += 2) {
+                const float a = fminf(xs[i], xs[i + 1]), b = fmaxf(xs[i], xs[i + 1]);
+                nui_fill_rect(s, (int)ceilf(a), py, (int)(b - ceilf(a)) + 1, 1, c);
+            }
+        }
+        break;
+    }
+    case NuiVGlyphCheck:
+        nui_line(s, P(0.20f, 0.52f), P(0.42f, 0.74f), w * 1.2f, c, 255);
+        nui_line(s, P(0.42f, 0.74f), P(0.82f, 0.28f), w * 1.2f, c, 255);
+        break;
     default:
         break;
     }

@@ -1,6 +1,7 @@
 #include <furi.h>
 
 #include <gui/elements.h>
+#include <hd_toast.h>
 #include <gui/icon.h>
 #include <gui/view.h>
 #include <furi_hal.h>
@@ -259,10 +260,19 @@ static void desktop_view_locked_draw(Canvas* canvas, void* model) {
         view_state == DesktopViewLockedStateCoverOpening)) {
         desktop_view_locked_draw_momentum(canvas, m);
     } else if(view_state == DesktopViewLockedStateDoorsClosing) {
+        /* HD: a lock card over Embo instead of the closing doors */
+        const HdToast t = {.glyph = NuiVGlyphLock, .title = "Locked", .meter = HD_TOAST_NO_METER};
+        if(hd_toast_draw(&t)) return;
         desktop_view_locked_doors_draw(canvas, m);
         canvas_set_font(canvas, FontPrimary);
         elements_multiline_text_framed(canvas, 42, 30 + STATUS_BAR_Y_SHIFT, "Locked");
     } else if(view_state == DesktopViewLockedStateLockedHintShown) {
+        const HdToast t = {
+            .glyph = NuiVGlyphBack,
+            .title = m->pin_locked ? "Locked with PIN" : "Locked",
+            .text = m->pin_locked ? "Press any key to unlock" : "Press Back 3x to unlock",
+            .meter = HD_TOAST_NO_METER};
+        if(hd_toast_draw(&t)) return;
         canvas_set_font(canvas, FontSecondary);
         elements_bold_rounded_frame(canvas, 14, 2 + STATUS_BAR_Y_SHIFT, 99, 48);
         elements_multiline_text(canvas, 65, 20 + STATUS_BAR_Y_SHIFT, "To unlock\npress:");
@@ -272,6 +282,8 @@ static void desktop_view_locked_draw(Canvas* canvas, void* model) {
         canvas_draw_icon(canvas, 16, 7 + STATUS_BAR_Y_SHIFT, &I_WarningDolphin_45x42);
         canvas_draw_dot(canvas, 17, 61);
     } else if(view_state == DesktopViewLockedStateUnlockedHintShown) {
+        const HdToast t = {.glyph = NuiVGlyphUnlock, .title = "Unlocked", .meter = HD_TOAST_NO_METER};
+        if(hd_toast_draw(&t)) return;
         canvas_set_font(canvas, FontPrimary);
         elements_multiline_text_framed(canvas, 42, 30 + STATUS_BAR_Y_SHIFT, "Unlocked");
     }

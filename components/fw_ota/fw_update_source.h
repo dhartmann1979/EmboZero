@@ -15,7 +15,7 @@
  *   <BOARD_FW_OTA_URL>/latest/<pfad>                 SD-Dateien inkl. Apps
  *
  * Das Board legt die Quelle mit BOARD_FW_OTA_URL in board_*.h fest. Der
- * T-Embed CC1101 zeigt auf den Fork dhartmann1979/FlipperZeroESP32Port – sonst
+ * T-Embed CC1101 zeigt auf den Fork dhartmann1979/EmboZero – sonst
  * wuerde das WLAN-Update die Fork-Firmware durch die Upstream-Firmware ersetzen.
  * Boards, fuer die der Fork nichts veroeffentlicht, bleiben beim Upstream-Server.
  *

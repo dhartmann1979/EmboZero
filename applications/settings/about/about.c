@@ -70,7 +70,7 @@ static DialogMessageButton unleashed_info_screen3(DialogsApp* dialogs, DialogMes
     const char* screen_text = "Mascot: Embo the raccoon\n"
                               "Updates, manual and docs:\n"
                               "github.com/dhartmann1979/\n"
-                              "FlipperZeroESP32Port";
+                              "EmboZero";
 
     dialog_message_set_text(message, screen_text, 0, 0, AlignLeft, AlignTop);
     result = dialog_message_show(dialogs, message);

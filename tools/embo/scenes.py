@@ -589,7 +589,7 @@ def s_url(i,N=12):
     c.text(178,44,"Handbuch & Updates:",hexc('2a1a10'),9)
     c.text(178,60,"github.com/",hexc('c25a0c'),10)
     c.text(178,74,"dhartmann1979/",hexc('c25a0c'),10)
-    c.text(178,88,"FlipperZeroESP32Port",hexc('c25a0c'),8.4)
+    c.text(178,88,"EmboZero",hexc('c25a0c'),8.4)
     return c.out()
 
 def s_nodb(i,N=12):

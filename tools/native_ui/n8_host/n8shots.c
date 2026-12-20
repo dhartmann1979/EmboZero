@@ -17,6 +17,19 @@
 static uint16_t fb[PW * PH];
 static const char* outdir = ".";
 static uint16_t field, ink;
+uint16_t n8_toast_field, n8_toast_ink;
+#include "../../../components/gui/modules/hd_toast.h"
+void n8_toast_composite(uint16_t* fb);
+static void load_hds(const char* name, uint8_t* buf, int* w, int* h) {
+    char fn[256];
+    snprintf(fn, sizeof fn, "../../../sdcard/embo/ui/%s.hds", name);
+    FILE* f = fopen(fn, "rb");
+    unsigned char hd[8];
+    fread(hd, 1, 8, f);
+    *w = hd[4] | (hd[5] << 8); *h = hd[6] | (hd[7] << 8);
+    fread(buf, 1, (size_t)*w * *h * 3, f);
+    fclose(f);
+}
 
 static void save(const char* name) {
     char fn[512];
@@ -158,6 +171,28 @@ int main(int argc, char** argv) {
     frame("Clock & Alarm", 0, 0);
     n8_render_datetime();
     save("10_datum_uhrzeit");
+    /* 17-20 toasts over an Embo picture (hd_toast.c) */
+    {
+        n8_toast_field = field; n8_toast_ink = ink;
+        static uint8_t eb[200 * 200 * 3];
+        int ew, eh;
+        load_hds("EmboPetHappy_56x56", eb, &ew, &eh);
+        static const HdToast ts[] = {
+            {.glyph = NuiVGlyphLock, .title = "Locked", .meter = HD_TOAST_NO_METER},
+            {.glyph = NuiVGlyphBack, .title = "Locked", .text = "Press Back 3x to unlock", .meter = HD_TOAST_NO_METER},
+            {.glyph = NuiVGlyphUnlock, .title = "Unlocked", .meter = HD_TOAST_NO_METER},
+            {.glyph = NuiVGlyphBolt, .title = "Charging", .text = "78 % · full in 0:42 h", .meter = 78, .accent = 0x46D26E, .big = true},
+        };
+        static const char* tn[] = {"17_toast_locked", "18_toast_hint", "19_toast_unlocked", "20_toast_charging"};
+        for(int k = 0; k < 4; k++) {
+            frame("Embo Zero", 0, 0);
+            nui_draw_background(&surf, &th);
+            nui_sprite(&surf, (PW - ew) / 2, 10, (const uint16_t*)eb, eb + (size_t)ew * eh * 2, ew, eh);
+            hd_toast_draw(&ts[k]);
+            n8_toast_composite(fb); { void n8_toast_dump(const char*); char dn[64]; snprintf(dn,64,"/tmp/n8/card%d.ppm",k); n8_toast_dump(dn); }
+            save(tn[k]);
+        }
+    }
     /* 11-14 popups / dialogs with Embo pictures (dialog_hd.c layout) */
     {
         static const struct { const char* f; const char* t; uint32_t acc; NuiDialog d; } pd[] = {

@@ -61,6 +61,18 @@ bool hdc_place_sprite(const uint16_t* rgb, const uint8_t* alpha, int w, int h, i
     return true;
 }
 
+bool hdc_place_sprite_px(const uint16_t* rgb, const uint8_t* alpha, int w, int h, int px, int py) {
+    if(placed_n >= HDC_SPRITES_MAX) return false;
+    HdcSprite* s = &placed[placed_n++];
+    s->rgb = rgb;
+    s->alpha = alpha;
+    s->x = (int16_t)px;
+    s->y = (int16_t)py;
+    s->w = (uint16_t)w;
+    s->h = (uint16_t)h;
+    return true;
+}
+
 const HdcSprite* hdc_placed_sprites(size_t* n) {
     *n = frame_valid ? placed_n : 0;
     return placed;

@@ -206,7 +206,7 @@ Delfin-Animationen werden dabei gelöscht, eigene Animationen bleiben erhalten.
 ![Einstellungen](screenshots/einstellungen.png)
 
 - **Firmware-Quelle:**
-  - *Embo Zero* – `dhartmann1979/FlipperZeroESP32Port` (Standard, mit SD-Inhalt und Apps)
+  - *Embo Zero* – `dhartmann1979/EmboZero` (Standard, mit SD-Inhalt und Apps)
   - *Ursprung* – `Sor3nt/Flipper-Zero-ESP32-Port`, der ESP32-Port, auf dem Embo Zero aufbaut (ohne Embo)
   - *Eigene Quelle* – `besitzer/repo`, eine URL mit `version.txt` und den Dateien, oder ein lokaler Ordner
 - *Vorabversionen anzeigen*, *App-Katalog automatisch laden*
@@ -244,7 +244,7 @@ Rettung nach einem fehlgeschlagenen Update.
 ## Automatische Updates
 
 Alles kommt aus den GitHub-Releases von Embo Zero
-([Releases](https://github.com/dhartmann1979/FlipperZeroESP32Port/releases)).
+([Releases](https://github.com/dhartmann1979/EmboZero/releases)).
 
 | Was | Wie | Wann |
 |---|---|---|
@@ -260,7 +260,7 @@ neue Paket wie beim ersten Mal installieren. *Später* blendet diese Version aus
 
 **WLAN-Update auf dem Gerät:** Die Firmware lädt aus dem Update-Kanal von Embo Zero, den der Release-Workflow bei jedem
 Release füllt (Branch `update`, abgerufen über
-`https://raw.githubusercontent.com/dhartmann1979/FlipperZeroESP32Port/update/t-embed/latest/`):
+`https://raw.githubusercontent.com/dhartmann1979/EmboZero/update/t-embed/latest/`):
 `version.txt`, `furi_esp32.bin`, `furi_esp32.bin.sha256`, `files.txt` und den entpackten SD-Inhalt.
 
 - Ist das WLAN verbunden, sieht die Firmware einmal pro Start nach. Gibt es eine andere Version, blinkt die LED

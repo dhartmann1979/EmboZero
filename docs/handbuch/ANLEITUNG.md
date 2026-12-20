@@ -16,7 +16,7 @@ PC mit Windows, macOS oder Linux oder ein Android-Handy.
 
 <img src="../brand/n8/embostudio.png" alt="Embo Zero Studio" width="96" align="right">
 
-Auf [GitHub → Releases](https://github.com/dhartmann1979/FlipperZeroESP32Port/releases) das neueste Release öffnen
+Auf [GitHub → Releases](https://github.com/dhartmann1979/EmboZero/releases) das neueste Release öffnen
 und die Datei für dein System laden: `Embo-Zero-Studio-windows-x86_64.zip`, `-macos.zip`, `-linux-x86_64.tar.gz`
 oder `-android.apk`. Unter Linux richtet `sudo ./install.sh` auch die USB-Rechte ein.
 Das Studio aktualisiert sich ab dann selbst.

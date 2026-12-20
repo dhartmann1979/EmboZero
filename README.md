@@ -5,7 +5,7 @@
 >
 > A firmware build distributed under the name **"L15Dev" / "Bitwire"** has been reported to contain **malware (a virus) and a backdoor**. **Do not download, flash, or run it under any circumstances.**
 >
-> Only use the official builds from the [releases of this repository](https://github.com/dhartmann1979/FlipperZeroESP32Port/releases) (or Embo Zero Studio, which loads them). If you already flashed an "L15Dev" image, re-flash a clean official build and treat any credentials/data on the device (WiFi passwords, captures) as compromised.
+> Only use the official builds from the [releases of this repository](https://github.com/dhartmann1979/EmboZero/releases) (or Embo Zero Studio, which loads them). If you already flashed an "L15Dev" image, re-flash a clean official build and treat any credentials/data on the device (WiFi passwords, captures) as compromised.
 
 > WARNING: I do not take responsibility if you damage your board or property. This guide is for educational purposes only — proceed at your own risk.
 
@@ -57,12 +57,12 @@ Design: since 2.6 Embo Zero uses the **N8schicht** design (N8 Night profile, gla
 ## How to Flash
 
 The easiest way is **Embo Zero Studio** (Windows, macOS, Linux, Android) from the
-[latest release](https://github.com/dhartmann1979/FlipperZeroESP32Port/releases/latest): connect the T-Embed over USB and use
+[latest release](https://github.com/dhartmann1979/EmboZero/releases/latest): connect the T-Embed over USB and use
 *Flasher → Komplett flashen* (bootloader + partition table + firmware); the SD card is filled automatically on connect (or *SD-Karte → Aus Release → Prüfen → Dateien übertragen*). Step by step (German):
 [Schnellstart](studio/docs/ANLEITUNG.md).
 
 Without the app: every release also contains `firmware-<board>-<version>.zip` with the images and esptool flash scripts.
-Copy the contents of [sdcard.zip](https://github.com/dhartmann1979/FlipperZeroESP32Port/releases/latest/download/sdcard.zip)
+Copy the contents of [sdcard.zip](https://github.com/dhartmann1979/EmboZero/releases/latest/download/sdcard.zip)
 onto a FAT32 SD card and insert it — most apps need files there to function.
 
 ## Firmware Update
@@ -192,7 +192,7 @@ RMT-based TX + RX.
 
 
 #### Passy *(FAP)*
-Biometric passport (MRTD) reader — reads and displays data groups from ePassports over NFC. Shipped as a prebuilt FAP in [sdcard.zip](https://github.com/dhartmann1979/FlipperZeroESP32Port/releases/latest/download/sdcard.zip).
+Biometric passport (MRTD) reader — reads and displays data groups from ePassports over NFC. Shipped as a prebuilt FAP in [sdcard.zip](https://github.com/dhartmann1979/EmboZero/releases/latest/download/sdcard.zip).
 
 #### TagTinker *(FAP)*
 Infrared ESL (Electronic Shelf Label) research toolkit. Transmits custom images/text to graphics tags via IR. RLE streaming, Android companion app for image editing, monochrome + accent-color support.
@@ -290,7 +290,7 @@ The [`sdcard/`](sdcard/) directory mirrors the root of an SD card and keeps file
 | [`sdcard/asset_packs/`](sdcard/asset_packs/) | `/asset_packs/` | 35 desktop animation packs from the supplied SD card; select them in Settings → Interface → Graphics → Asset Pack. |
 | [`sdcard/u2f/assets/`](sdcard/u2f/assets/) | `/u2f/assets/` | Matching `cert.der` and `cert_key.u2f` files required by U2F. On first use, firmware imports and encrypts the certificate key; see the [U2F guide](applications/main/u2f/README.md). |
 
-A complete starter kit is in [sdcard.zip](https://github.com/dhartmann1979/FlipperZeroESP32Port/releases/latest/download/sdcard.zip) — extract it onto a FAT32 SD.
+A complete starter kit is in [sdcard.zip](https://github.com/dhartmann1979/EmboZero/releases/latest/download/sdcard.zip) — extract it onto a FAT32 SD.
 
 The repository-side SD card files, including the FAP binaries required on the card, are documented in [`sdcard/README.md`](sdcard/README.md).
 

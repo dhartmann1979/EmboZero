@@ -11,7 +11,7 @@ Nach dem Flashen begrüßt dich auf dem T-Embed **Embo**, der Waschbär, der hie
 
 ## 1. App laden
 
-Auf [GitHub → Releases](https://github.com/dhartmann1979/FlipperZeroESP32Port/releases) das neueste Release öffnen und
+Auf [GitHub → Releases](https://github.com/dhartmann1979/EmboZero/releases) das neueste Release öffnen und
 die Datei für das eigene System laden:
 
 | System | Datei | Start |

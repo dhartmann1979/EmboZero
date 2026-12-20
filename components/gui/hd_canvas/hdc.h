@@ -152,6 +152,8 @@ typedef struct {
 #define HDC_SPRITES_MAX 8
 /* Place a picture whose top-left corner sits at mono (x, y). */
 bool hdc_place_sprite(const uint16_t* rgb, const uint8_t* alpha, int w, int h, int x, int y);
+/* Same, top-left corner in panel pixels. */
+bool hdc_place_sprite_px(const uint16_t* rgb, const uint8_t* alpha, int w, int h, int px, int py);
 const HdcSprite* hdc_placed_sprites(size_t* n);
 /* Install the firmware's Embo picture set (hdc_sprites.c). */
 void hdc_sprites_init(void);

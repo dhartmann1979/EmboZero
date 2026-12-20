@@ -18,6 +18,11 @@ typedef enum {
     NuiVGlyphGlobe, /* web file server */
     NuiVGlyphMesh,
     NuiVGlyphPalette,
+    NuiVGlyphLock,
+    NuiVGlyphUnlock,
+    NuiVGlyphBack, /* the Back key: curved arrow */
+    NuiVGlyphBolt, /* charging */
+    NuiVGlyphCheck,
     NuiVGlyphCount,
 } NuiVGlyph;
 

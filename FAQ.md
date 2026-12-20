@@ -18,7 +18,7 @@
 > The firmware needs the contents of `sdcard.zip` on the SD card. You can get them there in several ways.
 
 **SD card reader on your PC**
-> Download `sdcard.zip` from the releases page (https://github.com/dhartmann1979/FlipperZeroESP32Port/releases) and extract it to the **root** of the SD card.
+> Download `sdcard.zip` from the releases page (https://github.com/dhartmann1979/EmboZero/releases) and extract it to the **root** of the SD card.
 
 **On the device**
 > Go to *Settings → Update Firmware*. This updates the firmware to the latest version **and** copies all required files to the SD card. The device needs a WiFi connection for this.
@@ -65,6 +65,6 @@ There are three ways:
 
 
 ## Resources
-* Embo Zero (firmware, Embo Zero Studio, guides): https://github.com/dhartmann1979/FlipperZeroESP32Port
-* Releases / `sdcard.zip` / BIN files / app: https://github.com/dhartmann1979/FlipperZeroESP32Port/releases
+* Embo Zero (firmware, Embo Zero Studio, guides): https://github.com/dhartmann1979/EmboZero
+* Releases / `sdcard.zip` / BIN files / app: https://github.com/dhartmann1979/EmboZero/releases
 * Origin: Flipper-Zero-ESP32-Port by Sor3nt, https://github.com/Sor3nt/Flipper-Zero-ESP32-Port

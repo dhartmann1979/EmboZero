@@ -16,7 +16,7 @@
   </description>
   <launchable type="desktop-id">de.dien8schicht.port_studio.desktop</launchable>
   <icon type="stock">de.dien8schicht.port_studio</icon>
-  <url type="homepage">https://github.com/dhartmann1979/FlipperZeroESP32Port</url>
+  <url type="homepage">https://github.com/dhartmann1979/EmboZero</url>
   <categories><category>Development</category><category>Electronics</category></categories>
   <content_rating type="oars-1.1"/>
   <releases>
