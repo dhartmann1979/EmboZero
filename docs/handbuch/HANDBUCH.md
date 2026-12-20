@@ -154,7 +154,7 @@ rechts (▸) die Aktion, in der Mitte (●) die OK-Aktion. Die **farbige Verlauf
 Wahl, die gläserne die Alternative. ◀ und ▶ (Drehrad gedrückt halten und drehen) lösen die Knöpfe links und rechts
 aus, kurz drücken die Mitte, die Seitentaste bricht ab.
 
-### Meldungen, Hinweise und Fortschritt (neu in 2.9)
+### Meldungen, Hinweise und Fortschritt (neu in 3.0)
 
 ![Meldung](bilder/26_popup_gespeichert.png)
 

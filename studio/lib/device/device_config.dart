@@ -54,7 +54,7 @@ class DeviceTheme {
   int? custom; // RGB der eigenen Feldfarbe
   int scale;
   bool nativeMenus, hdStatusBar, hd;
-  /// LED-Ring ums Drehrad (Firmware ab 2.9.0 meldet und nimmt ihn an; null = unbekannt).
+  /// LED-Ring ums Drehrad (Firmware ab 3.0.0 meldet und nimmt ihn an; null = unbekannt).
   int? ledColor;
   int ledBrightness, ledEffect, ledCount;
   DeviceTheme({
@@ -122,7 +122,7 @@ extension ThemeOnDevice on Device {
   Future<void> applyTheme(DeviceTheme t) => appStart('Theme', t.args);
 
   /// Fortschritt einer längeren Übertragung auf dem LED-Ring (0–100, null = läuft, -1 = fertig).
-  /// Ab Embo Zero 2.9.0; ältere Firmware kennt „embo.*“ nicht, Fehler werden ignoriert.
+  /// Ab Embo Zero 3.0.0; ältere Firmware kennt „embo.*“ nicht, Fehler werden ignoriert.
   Future<void> ledProgress(int? percent) async {
     final v = percent == null ? 'busy' : (percent < 0 ? 'end' : '${percent.clamp(0, 100)}');
     try {

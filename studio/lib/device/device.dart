@@ -195,7 +195,7 @@ class Device {
         final end = off + writeChunk > total ? total : off + writeChunk;
         final chunk = data.sublist(off, end);
         yield (m) {
-          // size im ersten Block: Embo Zero ab 2.9.0 zeigt damit den Fortschritt auf dem LED-Ring
+          // size im ersten Block: Embo Zero ab 3.0.0 zeigt damit den Fortschritt auf dem LED-Ring
           m.storageWriteRequest =
               st.WriteRequest(path: path, file: off == 0 ? st.File(data: chunk, size: total) : st.File(data: chunk));
           progress?.call(end, total);

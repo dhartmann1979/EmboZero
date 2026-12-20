@@ -457,7 +457,7 @@ class AppController extends ChangeNotifier {
         power = await d.powerInfo();
       } catch (_) {}
       try {
-        // LED-Ring ums Drehrad: das Studio zeigt ihn in der Gerätefarbe (Firmware ab 2.9.0)
+        // LED-Ring ums Drehrad: das Studio zeigt ihn in der Gerätefarbe (Firmware ab 3.0.0)
         final t = await d.readTheme();
         deviceLed = t.hasLed ? t.ledShown : null;
         deviceLedKnown = t.hasLed;
