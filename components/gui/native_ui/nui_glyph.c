@@ -179,3 +179,64 @@ void nui_sprite(NuiSurface* s, int x, int y, const uint16_t* rgb, const uint8_t*
         }
     }
 }
+
+static inline void rgb_unpack(uint16_t c, int* r, int* g, int* b) {
+    const uint16_t v = (uint16_t)((c << 8) | (c >> 8));
+    *r = (v >> 11) & 31;
+    *g = (v >> 5) & 63;
+    *b = v & 31;
+}
+
+void nui_sprite_scaled(
+    NuiSurface* s,
+    int x,
+    int y,
+    const uint16_t* rgb,
+    const uint8_t* alpha,
+    int w,
+    int h,
+    int dw,
+    int dh) {
+    if(!rgb || !alpha || w <= 0 || h <= 0 || dw <= 0 || dh <= 0) return;
+    if(dw == w && dh == h) {
+        nui_sprite(s, x, y, rgb, alpha, w, h);
+        return;
+    }
+    /* box filter over the source pixels each target pixel covers
+     * (alpha-weighted colour, so soft edges do not darken) */
+    for(int ty = 0; ty < dh; ty++) {
+        const int py = y + ty;
+        if(py < 0 || py >= s->h) continue;
+        const int sy0 = ty * h / dh;
+        int sy1 = (ty + 1) * h / dh;
+        if(sy1 <= sy0) sy1 = sy0 + 1;
+        uint16_t* row = &s->px[py * s->stride];
+        for(int tx = 0; tx < dw; tx++) {
+            const int px = x + tx;
+            if(px < 0 || px >= s->w) continue;
+            const int sx0 = tx * w / dw;
+            int sx1 = (tx + 1) * w / dw;
+            if(sx1 <= sx0) sx1 = sx0 + 1;
+            uint32_t ar = 0, ag = 0, ab = 0, aa = 0, n = 0;
+            for(int sy = sy0; sy < sy1; sy++) {
+                for(int sx = sx0; sx < sx1; sx++) {
+                    const int i = sy * w + sx;
+                    const uint8_t a = alpha[i];
+                    n++;
+                    if(!a) continue;
+                    int r, g, b;
+                    rgb_unpack(rgb[i], &r, &g, &b);
+                    ar += (uint32_t)r * a;
+                    ag += (uint32_t)g * a;
+                    ab += (uint32_t)b * a;
+                    aa += a;
+                }
+            }
+            if(!aa) continue;
+            const uint16_t v = (uint16_t)(((ar / aa) << 11) | ((ag / aa) << 5) | (ab / aa));
+            const uint16_t c = (uint16_t)((v << 8) | (v >> 8));
+            const uint8_t a = (uint8_t)(aa / n);
+            row[px] = a >= 250 ? c : nui_mix(row[px], c, a);
+        }
+    }
+}

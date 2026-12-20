@@ -30,6 +30,18 @@ void nui_vglyph(NuiSurface* s, NuiVGlyph g, int x, int y, int size, uint16_t c);
 /** Colour sprite with alpha (RGB565 byte-swapped + 8-bit alpha), clipped. */
 void nui_sprite(NuiSurface* s, int x, int y, const uint16_t* rgb, const uint8_t* alpha, int w, int h);
 
+/** Colour sprite scaled to dw x dh (box filter, for shrinking), clipped. */
+void nui_sprite_scaled(
+    NuiSurface* s,
+    int x,
+    int y,
+    const uint16_t* rgb,
+    const uint8_t* alpha,
+    int w,
+    int h,
+    int dw,
+    int dh);
+
 #ifdef __cplusplus
 }
 #endif

@@ -158,6 +158,34 @@ int main(int argc, char** argv) {
     frame("Clock & Alarm", 0, 0);
     n8_render_datetime();
     save("10_datum_uhrzeit");
+    /* 11-14 popups / dialogs with Embo pictures (dialog_hd.c layout) */
+    {
+        static const struct { const char* f; const char* t; uint32_t acc; NuiDialog d; } pd[] = {
+            {"DolphinSaved_92x58", "Sub-GHz", 0xF28C28, {.header = "Gespeichert!", .text = "Garage_Door.sub liegt jetzt im Archiv."}},
+            {"NFC_manual_60x50", "NFC", 0x34B8A8, {.header = "Lesen", .text = "Karte an die Rückseite halten"}},
+            {"WarningDolphinFlip_45x42", "NFC", 0x34B8A8, {.header = "Zurück zum Menü?", .text = "Ungespeicherte Daten gehen verloren.", .left = "Bleiben", .right = "Verlassen"}},
+            {"RFIDDolphinSend_97x61", "Sub-GHz", 0xF28C28, {.header = "Sende …", .text = "433,92 MHz · AM650"}},
+            {"DolphinSuccess_91x55", "Embo Zero", 0, {.header = "Fertig!", .text = "Update installiert."}},
+            {"DolphinMafia_119x62", "Infrared", 0xE8604C, {.header = "Gelernt!", .text = "Signal „Power“ ist bereit.", .left = "Neu", .right = "Speichern"}},
+        };
+        for(size_t k = 0; k < sizeof(pd) / sizeof(pd[0]); k++) {
+            char fn[256];
+            snprintf(fn, sizeof fn, "../../../sdcard/embo/ui/%s.hds", pd[k].f);
+            FILE* f = fopen(fn, "rb");
+            static uint8_t buf[400 * 200 * 3];
+            unsigned char h[8];
+            fread(h, 1, 8, f);
+            const int w = h[4] | (h[5] << 8), hh = h[6] | (h[7] << 8);
+            fread(buf, 1, (size_t)w * hh * 3, f);
+            fclose(f);
+            frame(pd[k].t, pd[k].acc, pd[k].acc ? hex(pd[k].acc) : 0);
+            NuiDialog d = pd[k].d;
+            d.pic_rgb = (const uint16_t*)buf; d.pic_alpha = buf + (size_t)w * hh * 2; d.pic_w = w; d.pic_h = hh;
+            nui_dialog_draw(&surf, &th, &d);
+            snprintf(fn, sizeof fn, "%02d_popup_%s", (int)(11 + k), pd[k].f);
+            save(fn);
+        }
+    }
     return 0;
 }
 /* nui_screen for the PC: the surface below the status bar */

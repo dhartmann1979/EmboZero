@@ -5,24 +5,27 @@
 extern "C" {
 #endif
 
-/** Native HD dialog (dialog_ex, popup): wrapped header and text, pill buttons.
- *  A picture stays on the mono canvas; avoid_x0..avoid_x1 (surface pixels) is
- *  the column it takes, the text uses the wider side next to it. */
+/** Native HD dialog (dialog_ex, popup): wrapped header and text, pill buttons
+ *  and an optional picture in a slot on the left (text on the right). */
 typedef struct {
     const char* header;
     const char* text;
     const char* left;
     const char* center;
     const char* right;
-    int avoid_x0, avoid_x1; /* both 0: no picture */
     bool center_text; /* centre the lines (dialogs without a picture) */
+    /* colour picture (Embo sprite), shrunk to fit its slot */
+    const uint16_t* pic_rgb;
+    const uint8_t* pic_alpha;
+    int pic_w, pic_h;
+    /* or a picture the caller draws itself (mono icon on the HD canvas):
+     * its size in surface pixels; nui_dialog_draw() returns where it goes */
+    int pic_ext_w, pic_ext_h;
+    int pic_out_x, pic_out_y; /* out: top-left of the external picture, -1 if left out */
 } NuiDialog;
 
-/** True if the picture leaves a text column of at least 110 px (else keep the classic layout). */
-bool nui_dialog_fits(const NuiDialog* d, int surface_w);
-
-void nui_dialog_draw(NuiSurface* s, const NuiTheme* t, const NuiDialog* d);
-
+/** Draws the dialog; fills d->pic_out_* for an external picture. */
+void nui_dialog_draw(NuiSurface* s, const NuiTheme* t, NuiDialog* d);
 /** Pill button with a ‹ / › / ● marker; returns its width. side: -1 left, 0 centre, 1 right. */
 int nui_pill(NuiSurface* s, const NuiTheme* t, int x, int y, const char* label, int side, bool primary);
 

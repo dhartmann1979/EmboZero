@@ -51,6 +51,7 @@ void hdc_set_enabled(bool enabled);
 bool hdc_is_enabled(void);
 
 /** Placement of the 128x64 screen on the panel: panel = offset + mono * scale. */
+void hdc_get_geometry(float* ox, float* oy, float* sx, float* sy);
 void hdc_set_geometry(float ox, float oy, float sx, float sy);
 
 /** Start a new frame (called when the canvas is cleared). */

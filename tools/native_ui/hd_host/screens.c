@@ -62,6 +62,18 @@ int main(int argc, char** argv) {
         }
         return 0;
     }
+    if(argc > 1 && !strcmp(argv[1], "upscale")) {
+        /* mono icons as apps draw them: shows how the HD upscaler handles pixel art */
+        canvas_reset(c);
+        canvas_draw_icon(c, 0, 0, &I_SDQuestion_35x43);
+        canvas_draw_icon(c, 36, 0, &I_iButtonKey_49x44);
+        canvas_draw_icon(c, 86, 0, &I_Keychain_39x36);
+        canvas_draw_icon(c, 0, 45, &I_Warning_30x23);
+        canvas_set_font(c, FontSecondary);
+        canvas_draw_str(c, 40, 56, "Pixel text");
+        go("s_upscale");
+        return 0;
+    }
     glue_sprites_on();
     hdc_app_theme_begin("subghz", "/ext/apps/Sub-GHz/subghz.fap");
     pre("s_dialog"); canvas_reset(c); scr_dialog(c); go("s_dialog");

@@ -74,6 +74,13 @@ bool hdc_is_enabled(void) {
     return hdc_enabled;
 }
 
+void hdc_get_geometry(float* ox, float* oy, float* sx, float* sy) {
+    *ox = g_ox;
+    *oy = g_oy;
+    *sx = g_sx;
+    *sy = g_sy;
+}
+
 void hdc_set_geometry(float ox, float oy, float sx, float sy) {
     g_ox = ox;
     g_oy = oy;
@@ -560,6 +567,29 @@ static inline int tile_bit(const uint8_t* tiles, int x, int y) {
     return (tiles[(y >> 3) * 128 + x] >> (y & 7)) & 1;
 }
 
+typedef struct {
+    const uint8_t* tiles;
+    int x0, y0, x1, y1; /* region, end-exclusive (mono pixels) */
+} MonoRegion;
+
+static inline int region_bit(const MonoRegion* r, int x, int y) {
+    if(x < r->x0 || y < r->y0 || x >= r->x1 || y >= r->y1) return 0;
+    return tile_bit(r->tiles, x, y);
+}
+
+/* Pixel (X, Y) of the region doubled with EPX/Scale2x. */
+static int epx_bit(const MonoRegion* r, int X, int Y) {
+    const int x = X >> 1, y = Y >> 1;
+    const int p = region_bit(r, x, y);
+    const int a = region_bit(r, x, y - 1), b = region_bit(r, x + 1, y);
+    const int c = region_bit(r, x - 1, y), d = region_bit(r, x, y + 1);
+    const int right = X & 1, low = Y & 1;
+    if(!low && !right) return (c == a && c != d && a != b) ? a : p;
+    if(!low && right) return (a == b && a != c && b != d) ? b : p;
+    if(low && !right) return (d == c && d != b && c != a) ? c : p;
+    return (b == d && b != a && d != c) ? d : p;
+}
+
 void hdc_mono_region(
     HdcMode m,
     const uint8_t* tiles,
@@ -585,27 +615,29 @@ void hdc_mono_region(
         hdc_box(m == HdcClear ? HdcSet : HdcClear, x, y, w, h);
         in_mono_region = false;
     }
+    /* Pixel art is first doubled with EPX/Scale2x (rounds diagonal steps but
+     * keeps straight edges and 1-px lines), then sampled bilinearly at
+     * half the scale with a sharpened ramp: anti-aliased curves instead of
+     * staircases, crisp straight edges. */
     const int X0 = snap_x(x) - 1, X1 = snap_x(x + w) + 1;
     const int Y0 = snap_y(y) - 1, Y1 = snap_y(y + h) + 1;
+    const MonoRegion r = {tiles, x, y, x + w, y + h};
+    const float sx2 = g_sx * 0.5f, sy2 = g_sy * 0.5f;
     for(int py = Y0; py < Y1; py++) {
-        const float v = (py + 0.5f - g_oy) / g_sy - 0.5f;
+        const float v = (py + 0.5f - g_oy) / sy2 - 0.5f;
         const int vy = (int)floorf(v);
         const float fy = v - vy;
         for(int px = X0; px < X1; px++) {
-            const float u = (px + 0.5f - g_ox) / g_sx - 0.5f;
+            const float u = (px + 0.5f - g_ox) / sx2 - 0.5f;
             const int ux = (int)floorf(u);
             const float fx = u - ux;
-            /* only sample inside the region */
-            const int ia = (ux >= x && ux < x + w), ib = (ux + 1 >= x && ux + 1 < x + w);
-            const int ja = (vy >= y && vy < y + h), jb = (vy + 1 >= y && vy + 1 < y + h);
-            const float p00 = (ia && ja) ? tile_bit(tiles, ux, vy) : 0;
-            const float p10 = (ib && ja) ? tile_bit(tiles, ux + 1, vy) : 0;
-            const float p01 = (ia && jb) ? tile_bit(tiles, ux, vy + 1) : 0;
-            const float p11 = (ib && jb) ? tile_bit(tiles, ux + 1, vy + 1) : 0;
+            const float p00 = epx_bit(&r, ux, vy);
+            const float p10 = epx_bit(&r, ux + 1, vy);
+            const float p01 = epx_bit(&r, ux, vy + 1);
+            const float p11 = epx_bit(&r, ux + 1, vy + 1);
             if(p00 + p10 + p01 + p11 == 0) continue;
             const float val = (p00 * (1 - fx) + p10 * fx) * (1 - fy) + (p01 * (1 - fx) + p11 * fx) * fy;
-            /* Sharpen the bilinear ramp so edges stay crisp but diagonals get smooth. */
-            float a = clampf((val - 0.5f) * 2.6f + 0.5f, 0, 1);
+            float a = clampf((val - 0.5f) * 1.8f + 0.5f, 0, 1);
             if(a > 0) put(m, px, py, (int)(a * 255.0f + 0.5f));
         }
     }

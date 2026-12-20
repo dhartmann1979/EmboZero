@@ -30,6 +30,9 @@ void nui_screen_background_frame(void);
 /** Forget the last native frame (someone else drew into the backdrop). */
 void nui_screen_invalidate(void);
 
+/** Rows the HD status bar takes above the surface of the last nui_screen_begin(). */
+int nui_screen_top(void);
+
 #ifdef __cplusplus
 }
 #endif

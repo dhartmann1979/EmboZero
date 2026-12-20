@@ -1,8 +1,7 @@
 #include "dialog_ex.h"
 #include "../elements.h"
 #include <furi.h>
-#include <nui_screen.h>
-#include <nui_dialog.h>
+#include "dialog_hd.h"
 
 struct DialogEx {
     View* view;
@@ -38,8 +37,7 @@ typedef struct {
 static void dialog_ex_view_draw_callback(Canvas* canvas, void* _model) {
     DialogExModel* model = _model;
 
-    /* HD: text and buttons natively in the real fonts, the picture stays on
-     * the mono canvas (Embo sprite or smoothed icon). */
+    /* HD: text, pill buttons and the picture (Embo sprite or smoothed icon) natively */
     NuiDialog d = {
         .header = furi_string_get_cstr(model->header.text),
         .text = furi_string_get_cstr(model->text.text),
@@ -47,21 +45,7 @@ static void dialog_ex_view_draw_callback(Canvas* canvas, void* _model) {
         .center = furi_string_get_cstr(model->center_text),
         .right = furi_string_get_cstr(model->right_text),
     };
-    if(model->icon.icon != NULL) {
-        d.avoid_x0 = 4 + (int)(model->icon.x * 2.4375f);
-        d.avoid_x1 = 4 + (int)((model->icon.x + icon_get_width(model->icon.icon)) * 2.4375f + 0.5f);
-    }
-    NuiTheme theme;
-    NuiSurface* surface = nui_dialog_fits(&d, 320) ? nui_screen_begin(&theme) : NULL;
-    if(surface) {
-        if(model->icon.icon != NULL) {
-            canvas_set_color(canvas, ColorBlack);
-            canvas_draw_icon(canvas, model->icon.x, model->icon.y, model->icon.icon);
-        }
-        nui_dialog_draw(surface, &theme, &d);
-        nui_screen_end();
-        return;
-    }
+    if(dialog_hd_draw(canvas, &d, model->icon.icon)) return;
 
     // Prepare canvas
     canvas_set_color(canvas, ColorBlack);

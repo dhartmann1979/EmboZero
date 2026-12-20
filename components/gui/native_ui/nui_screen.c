@@ -94,6 +94,10 @@ void nui_screen_end(void) {
     furi_hal_display_backdrop_request();
 }
 
+int nui_screen_top(void) {
+    return nui_top;
+}
+
 void nui_screen_invalidate(void) {
     nui_prev_valid = false;
 }
