@@ -78,6 +78,7 @@ static bool button_panel_view_input_callback(InputEvent* event, void* context);
 ButtonPanel* button_panel_alloc(void) {
     ButtonPanel* button_panel = malloc(sizeof(ButtonPanel));
     button_panel->view = view_alloc();
+    button_panel->freeze_input = false; /* malloc: was read uninitialised (UBSan) */
     view_set_orientation(button_panel->view, ViewOrientationVertical);
     view_set_context(button_panel->view, button_panel);
     view_allocate_model(button_panel->view, ViewModelTypeLocking, sizeof(ButtonPanelModel));
