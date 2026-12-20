@@ -1,0 +1,5 @@
+#pragma once
+typedef struct Gui Gui; typedef struct View View; typedef struct ViewDispatcher ViewDispatcher; typedef struct Submenu Submenu; typedef struct DialogEx DialogEx; typedef struct TextInput TextInput; typedef struct VariableItemList VariableItemList; typedef struct Widget Widget; typedef struct Canvas Canvas;
+typedef enum{InputKeyUp,InputKeyDown,InputKeyLeft,InputKeyRight,InputKeyOk,InputKeyBack}InputKey; typedef enum{InputTypeShort,InputTypeLong,InputTypeRepeat}InputType;
+typedef enum{AlignLeft,AlignRight,AlignTop,AlignBottom,AlignCenter}Align; typedef enum{FontSecondary}Font; typedef enum{ColorWhite,ColorBlack}Color;
+static inline void canvas_set_font(Canvas*c,Font f){} static inline void canvas_draw_str(Canvas*c,int x,int y,const char*s){} static inline void canvas_draw_str_aligned(Canvas*c,int x,int y,Align a,Align b,const char*s){} static inline void canvas_draw_box(Canvas*c,int x,int y,int w,int h){} static inline void canvas_set_color(Canvas*c,Color k){} static inline void canvas_clear(Canvas*c){}

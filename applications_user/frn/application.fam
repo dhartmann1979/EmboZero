@@ -1,0 +1,13 @@
+App(
+    appid="frn",
+    name="FRN",
+    apptype=FlipperAppType.EXTERNAL,
+    entry_point="frn_app",
+    stack_size=8 * 1024,
+    fap_icon="icon.png",
+    fap_category="WiFi",
+    fap_version="1.0",
+    fap_description="Free Radio Network (FRN) im Stil des N8-Client MiniPoC: OK halten = Senden, Drehrad = Lautstaerke, 2x OK = Menue. Konfiguration per Embo Zero Studio oder N8-Client (CPS ueber WLAN).",
+    fap_author="dhartmann1979",
+    fap_weburl="https://github.com/dhartmann1979/flipperzeroesp32port",
+)

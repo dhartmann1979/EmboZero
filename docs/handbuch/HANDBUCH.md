@@ -197,6 +197,23 @@ die Signalstärke als Balken. Halte die Fernbedienung nah an den T-Embed und dr�
 **SDR-App:** *Apps → Sub-GHz → SDR* zeigt Spektrum und Wasserfall aller Funkmodule und dekodiert POCSAG, DMR,
 dPMR und vieles mehr, siehe [SDR.md](../SDR.md).
 
+### FRN: Funken übers Internet (neu in 2.8)
+
+![FRN Empfang](bilder/20_frn_empfang.png)
+
+*Apps → WiFi → FRN* macht den T-Embed zum Free-Radio-Network-Funkgerät im Look des N8 Client MiniPoC.
+**Drehrad gedrückt halten = Senden**, **drehen = Lautstärke**, **zweimal drücken = Menü** mit allen Einstellungen,
+**Seitentaste** = nächste Seite (Gehört, Im Raum, Nachrichten, Info), lang = beenden.
+
+![FRN Senden](bilder/21_frn_senden.png)
+
+Das FRN-Konto trägst du im Menü, im Embo Zero Studio oder mit dem **N8 Client im CPS-Modus** über WLAN ein. Der
+T-Embed fragt dann „Gerät programmieren?“ und zeigt eine PIN, die du im N8 Client eingibst.
+
+![FRN PIN](bilder/22_frn_cps_pin.png)
+
+Alles Weitere: [FRN.md](../FRN.md).
+
 ## 10. Theme: Farben und Darstellung
 
 ![Theme-Menü](bilder/12_theme_liste.png)

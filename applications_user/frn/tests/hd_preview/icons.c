@@ -1,0 +1,16 @@
+struct Icon{int x;};
+const struct Icon A_Sub1ghz_14;
+const struct Icon A_125khz_14;
+const struct Icon A_NFC_14;
+const struct Icon A_Infrared_14;
+const struct Icon A_iButton_14;
+const struct Icon A_BadUsb_14;
+const struct Icon A_U2F_14;
+const struct Icon A_GPIO_14;
+const struct Icon A_Plugins_14;
+const struct Icon A_FileManager_14;
+const struct Icon A_Clock_14;
+const struct Icon A_SubGHzRemote_14;
+const struct Icon A_Settings_14;
+const struct Icon A_Debug_14;
+const struct Icon A_Streaming_14;
