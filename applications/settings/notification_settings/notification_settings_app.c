@@ -16,27 +16,14 @@
 #include <gui/view_dispatcher.h>
 #include <lib/toolbox/value_index.h>
 #include <stdio.h>
-#include "notification_settings_color_picker.h"
 
 /* View IDs in this app's dispatcher. */
 #define NOTIFICATION_SETTINGS_VIEW_LIST   0
-#define NOTIFICATION_SETTINGS_VIEW_PICKER 1
-
-/* Custom event: "UI Background → Custom" was selected, open the picker. */
-#define NOTIFICATION_SETTINGS_EVENT_OPEN_PICKER 1
 
 typedef struct {
     NotificationApp* notification;
     ViewDispatcher* view_dispatcher;
     VariableItemList* variable_item_list;
-    NotificationColorPicker* color_picker;
-    /* The "UI Background" item — kept so we can grow its value cycle with the
-     * "Custom" trigger and the resulting "#RRGGBB" entry. */
-    VariableItem* ui_bg_item;
-    /* "Color Profile" and "UI Foreground" — re-synced whenever one of the
-     * three color items changes the shared ui_color_index/ui_fg_color_index. */
-    VariableItem* ui_profile_item;
-    VariableItem* ui_fg_item;
     /* Direct refs so the night_shift lock callback doesn't depend on a
      * hardcoded index — the menu shape changes per board (LED items gated
      * on BOARD_HAS_RGB_LED) and per future feature additions. */
@@ -186,7 +173,6 @@ static void night_shift_changed(VariableItem* item) {
             furi_timer_stop(app->notification->night_shift_demo_timer);
     }
 
-    notification_message_save_settings(app->notification);
 }
 
 static void night_shift_start_changed(VariableItem* item) {
@@ -196,7 +182,6 @@ static void night_shift_start_changed(VariableItem* item) {
     variable_item_set_current_value_text(item, night_shift_start_text[index]);
     app->notification->settings.night_shift_start = night_shift_start_value[index];
 
-    notification_message_save_settings(app->notification);
 }
 
 static void night_shift_end_changed(VariableItem* item) {
@@ -206,7 +191,6 @@ static void night_shift_end_changed(VariableItem* item) {
     variable_item_set_current_value_text(item, night_shift_end_text[index]);
     app->notification->settings.night_shift_end = night_shift_end_value[index];
 
-    notification_message_save_settings(app->notification);
 }
 
 // --- NIGHT SHIFT END ---
@@ -249,7 +233,6 @@ static void led_color_changed(VariableItem* item) {
     variable_item_set_current_value_text(item, led_color_text[index]);
     app->notification->settings.led_color = led_color_value[index];
     notification_apply_led_color(app->notification);     /* live preview */
-    notification_message_save_settings(app->notification); /* persist */
 }
 
 /* LED brightness has its own table with much finer low-end resolution because
@@ -273,7 +256,6 @@ static void led_brightness_changed(VariableItem* item) {
     variable_item_set_current_value_text(item, led_brightness_text[index]);
     app->notification->settings.led_brightness = led_brightness_value[index];
     notification_apply_led_color(app->notification);     /* live preview */
-    notification_message_save_settings(app->notification); /* persist */
 }
 
 static void led_timeout_changed(VariableItem* item) {
@@ -283,7 +265,6 @@ static void led_timeout_changed(VariableItem* item) {
     variable_item_set_current_value_text(item, delay_text[index]);
     app->notification->settings.led_off_delay_ms = delay_value[index];
     notification_apply_led_color(app->notification);     /* re-arms timer with new value */
-    notification_message_save_settings(app->notification); /* persist */
 }
 
 #define LED_EFFECT_COUNT 9
@@ -305,7 +286,6 @@ static void led_effect_changed(VariableItem* item) {
     variable_item_set_current_value_text(item, led_effect_text[index]);
     app->notification->settings.led_effect = index;
     notification_apply_led_color(app->notification);     /* live preview */
-    notification_message_save_settings(app->notification); /* persist */
 }
 
 #define LED_SPEED_COUNT 5
@@ -322,260 +302,8 @@ static void led_speed_changed(VariableItem* item) {
     variable_item_set_current_value_text(item, led_speed_text[index]);
     app->notification->settings.led_speed_tick_ms = led_speed_value[index];
     notification_apply_led_color(app->notification);     /* restart effect at new speed */
-    notification_message_save_settings(app->notification); /* persist */
 }
 // --- LED COLOR END ---
-
-// --- UI COLOR (LCD bichromatic palette) ---
-/* The UI color presets — order matches ui_color_value[] in notification.c.
- * Last entry "Spectrum" is a sentinel; selecting it kicks off the periodic
- * hue-cycle timer in the notification service. Used by both
- * "UI Background" (fg_color = field around UI elements, default Orange) and
- * "UI Foreground" (bg_color = drawn UI elements, default Black). */
-#define UI_COLOR_COUNT 11
-const char* const ui_color_text[UI_COLOR_COUNT] = {
-    "Black", "Orange", "Red", "Green", "Blue", "Cyan",
-    "Magenta", "Yellow", "White", "Purple", "Spectrum",
-};
-
-/* The UI Background value cycle is dynamic:
- *   [0 .. UI_COLOR_COUNT-1]   fixed presets (Black .. Spectrum)
- *   [UI_COLOR_COUNT]          "#RRGGBB"  — only once a custom color is defined
- *   [last]                    "Custom"   — opens the color picker
- * Rebuild the item's value count + currently-shown value from persisted state. */
-static void ui_bg_item_sync(NotificationAppSettings* app) {
-    NotificationSettings* s = &app->notification->settings;
-    uint8_t count = s->ui_custom_color_set ? (UI_COLOR_COUNT + 2) : (UI_COLOR_COUNT + 1);
-    variable_item_set_values_count(app->ui_bg_item, count);
-
-    if(s->ui_color_index == UI_COLOR_CUSTOM_INDEX && s->ui_custom_color_set) {
-        char buf[10];
-        snprintf(buf, sizeof(buf), "#%06X", (unsigned)(s->ui_custom_color & 0xFFFFFF));
-        variable_item_set_current_value_index(app->ui_bg_item, UI_COLOR_COUNT); /* hex slot */
-        variable_item_set_current_value_text(app->ui_bg_item, buf);
-    } else if(s->ui_color_index < UI_COLOR_COUNT) {
-        variable_item_set_current_value_index(app->ui_bg_item, s->ui_color_index);
-        variable_item_set_current_value_text(app->ui_bg_item, ui_color_text[s->ui_color_index]);
-    } else {
-        /* A color profile owns the colors; stepping left/right from here
-         * switches back to the fixed presets around Orange. */
-        variable_item_set_current_value_index(app->ui_bg_item, 1);
-        variable_item_set_current_value_text(app->ui_bg_item, "Profile");
-    }
-}
-
-static void ui_fg_item_sync(NotificationAppSettings* app) {
-    if(!app->ui_fg_item) return;
-    NotificationSettings* s = &app->notification->settings;
-    if(s->ui_fg_color_index < UI_COLOR_COUNT) {
-        variable_item_set_current_value_index(app->ui_fg_item, s->ui_fg_color_index);
-        variable_item_set_current_value_text(app->ui_fg_item, ui_color_text[s->ui_fg_color_index]);
-    } else {
-        variable_item_set_current_value_index(app->ui_fg_item, 0);
-        variable_item_set_current_value_text(app->ui_fg_item, "Profile");
-    }
-}
-
-/* Color profiles — the same looks as the ESP32 Port Studio desktop app, plus a
- * few that suit a two-color LCD. Entry 0 "Classic" is the stock Flipper
- * black-on-orange (palette Orange/Black); entry n >= 1 is profile n-1 in
- * ui_profile_value[] (notification.c). */
-#define UI_PROFILE_ITEM_COUNT (UI_COLOR_PROFILE_COUNT + 1)
-const char* const ui_profile_text[UI_PROFILE_ITEM_COUNT] = {
-    "Classic",
-    "T-Embed",
-    "N8 Night",
-    "Ocean",
-    "Aurora",
-    "Ember",
-    "Violet",
-    "Graphite",
-    "Daylight",
-    "Terminal",
-    "Retro LCD",
-    "Contrast",
-};
-
-/* Which profile entry the persisted indices correspond to, or -1 for a
- * hand-picked ("Custom") combination. */
-static int ui_profile_current(const NotificationSettings* s) {
-    if(s->ui_color_index == 1 && s->ui_fg_color_index == 0) return 0;
-    if(s->ui_color_index >= UI_COLOR_PROFILE_BASE &&
-       s->ui_color_index < UI_COLOR_PROFILE_BASE + 2 * UI_COLOR_PROFILE_COUNT &&
-       ((s->ui_color_index - UI_COLOR_PROFILE_BASE) & 1) == 0 &&
-       s->ui_fg_color_index == s->ui_color_index + 1) {
-        return 1 + (s->ui_color_index - UI_COLOR_PROFILE_BASE) / 2;
-    }
-    return -1;
-}
-
-static void ui_profile_item_sync(NotificationAppSettings* app) {
-    if(!app->ui_profile_item) return;
-    int idx = ui_profile_current(&app->notification->settings);
-    variable_item_set_current_value_index(app->ui_profile_item, idx < 0 ? 0 : (uint8_t)idx);
-    variable_item_set_current_value_text(
-        app->ui_profile_item, idx < 0 ? "Custom" : ui_profile_text[idx]);
-}
-
-static void ui_profile_changed(VariableItem* item) {
-    NotificationAppSettings* app = variable_item_get_context(item);
-    NotificationSettings* s = &app->notification->settings;
-    uint8_t index = variable_item_get_current_value_index(item);
-    if(index >= UI_PROFILE_ITEM_COUNT) return;
-
-    if(index == 0) {
-        s->ui_color_index = 1; /* Orange */
-        s->ui_fg_color_index = 0; /* Black */
-    } else {
-        s->ui_color_index = UI_COLOR_PROFILE_BASE + 2 * (index - 1);
-        s->ui_fg_color_index = s->ui_color_index + 1;
-    }
-    variable_item_set_current_value_text(item, ui_profile_text[index]);
-    ui_bg_item_sync(app);
-    ui_fg_item_sync(app);
-    notification_apply_ui_color(app->notification); /* live preview */
-    notification_message_save_settings(app->notification); /* persist */
-}
-
-/* Picking one UI color by hand ends a profile: the other color keeps the
- * profile's look as close as the fixed palette allows (Black). */
-static void ui_leave_profile_fg(NotificationAppSettings* app) {
-    NotificationSettings* s = &app->notification->settings;
-    if(s->ui_fg_color_index >= UI_COLOR_COUNT) {
-        s->ui_fg_color_index = 0;
-        ui_fg_item_sync(app);
-    }
-}
-
-static void ui_leave_profile_bg(NotificationAppSettings* app) {
-    NotificationSettings* s = &app->notification->settings;
-    if(s->ui_color_index >= UI_COLOR_PROFILE_BASE) {
-        s->ui_color_index = 1;
-        ui_bg_item_sync(app);
-    }
-}
-
-static void ui_bg_color_changed(VariableItem* item) {
-    NotificationAppSettings* app = variable_item_get_context(item);
-    NotificationSettings* s = &app->notification->settings;
-    uint8_t index = variable_item_get_current_value_index(item);
-
-    if(index < UI_COLOR_COUNT) {
-        /* A fixed preset (Black .. Spectrum). */
-        variable_item_set_current_value_text(item, ui_color_text[index]);
-        s->ui_color_index = index;
-        ui_leave_profile_fg(app);
-        ui_profile_item_sync(app);
-        notification_apply_ui_color(app->notification);     /* live preview */
-        notification_message_save_settings(app->notification); /* persist */
-        return;
-    }
-
-    if(s->ui_custom_color_set && index == UI_COLOR_COUNT) {
-        /* The persisted "#RRGGBB" custom color entry. */
-        char buf[10];
-        snprintf(buf, sizeof(buf), "#%06X", (unsigned)(s->ui_custom_color & 0xFFFFFF));
-        variable_item_set_current_value_text(item, buf);
-        s->ui_color_index = UI_COLOR_CUSTOM_INDEX;
-        ui_leave_profile_fg(app);
-        ui_profile_item_sync(app);
-        notification_apply_ui_color(app->notification);
-        notification_message_save_settings(app->notification);
-        return;
-    }
-
-    /* Trailing "Custom" entry → open the picker. Deferred via a custom event so
-     * we don't switch views from inside the variable_item_list model lock. */
-    variable_item_set_current_value_text(item, "Custom");
-    view_dispatcher_send_custom_event(
-        app->view_dispatcher, NOTIFICATION_SETTINGS_EVENT_OPEN_PICKER);
-}
-
-/* Picker result: Save stores + selects the new custom color; Back reverts the
- * live preview and restores the previous selection. Either way return to the list. */
-static void ui_bg_color_picker_result(void* context, uint32_t rgb, bool confirmed) {
-    NotificationAppSettings* app = context;
-    NotificationSettings* s = &app->notification->settings;
-
-    if(confirmed) {
-        s->ui_custom_color = rgb & 0xFFFFFF;
-        s->ui_custom_color_set = true;
-        s->ui_color_index = UI_COLOR_CUSTOM_INDEX;
-        ui_leave_profile_fg(app);
-        ui_profile_item_sync(app);
-        ui_bg_item_sync(app); /* grow the cycle + select the new "#RRGGBB" entry */
-        notification_apply_ui_color(app->notification);
-        notification_message_save_settings(app->notification);
-    } else {
-        /* Cancelled — restore selection text and revert the previewed color. */
-        ui_bg_item_sync(app);
-        notification_apply_ui_color(app->notification);
-    }
-    view_dispatcher_switch_to_view(app->view_dispatcher, NOTIFICATION_SETTINGS_VIEW_LIST);
-}
-
-static bool notification_settings_custom_event(void* context, uint32_t event) {
-    NotificationAppSettings* app = context;
-    if(event == NOTIFICATION_SETTINGS_EVENT_OPEN_PICKER) {
-        NotificationSettings* s = &app->notification->settings;
-        /* Stop the Spectrum hue-cycle timer (if the last selection was Spectrum)
-         * so it doesn't overwrite the picker's live preview every tick. */
-        if(app->notification->ui_spectrum_timer &&
-           furi_timer_is_running(app->notification->ui_spectrum_timer)) {
-            furi_timer_stop(app->notification->ui_spectrum_timer);
-        }
-        uint32_t init =
-            s->ui_custom_color_set ? (s->ui_custom_color & 0xFFFFFF) : UI_CUSTOM_DEFAULT_RGB;
-        notification_color_picker_set_color(app->color_picker, init);
-        view_dispatcher_switch_to_view(app->view_dispatcher, NOTIFICATION_SETTINGS_VIEW_PICKER);
-        return true;
-    }
-    return false;
-}
-
-static void ui_fg_color_changed(VariableItem* item) {
-    NotificationAppSettings* app = variable_item_get_context(item);
-    uint8_t index = variable_item_get_current_value_index(item);
-    variable_item_set_current_value_text(item, ui_color_text[index]);
-    app->notification->settings.ui_fg_color_index = index;
-    ui_leave_profile_bg(app);
-    ui_profile_item_sync(app);
-    notification_apply_ui_color(app->notification);     /* live preview */
-    notification_message_save_settings(app->notification); /* persist */
-}
-#define UI_SCALE_COUNT 4
-/* Menu order; the value is the FuriHalDisplayScaleMode. */
-const char* const ui_scale_text[UI_SCALE_COUNT] = {"HD", "Smooth", "Sharp 2x", "Classic"};
-static const uint8_t ui_scale_value[UI_SCALE_COUNT] = {
-    FuriHalDisplayScaleHd,
-    FuriHalDisplayScaleSmooth,
-    FuriHalDisplayScaleSharp,
-    FuriHalDisplayScaleClassic,
-};
-
-static void ui_scale_changed(VariableItem* item) {
-    NotificationAppSettings* app = variable_item_get_context(item);
-    uint8_t index = variable_item_get_current_value_index(item);
-    variable_item_set_current_value_text(item, ui_scale_text[index]);
-    notification_set_ui_scale_mode(app->notification, ui_scale_value[index]); /* applies + persists */
-}
-const char* const ui_menu_style_text[2] = {"Classic", "Native"};
-
-static void ui_menu_style_changed(VariableItem* item) {
-    NotificationAppSettings* app = variable_item_get_context(item);
-    uint8_t index = variable_item_get_current_value_index(item);
-    variable_item_set_current_value_text(item, ui_menu_style_text[index]);
-    notification_set_ui_native_menus(app->notification, index == 1);
-}
-const char* const ui_status_bar_text[2] = {"Classic", "HD (fixed)"};
-
-static void ui_status_bar_changed(VariableItem* item) {
-    uint8_t index = variable_item_get_current_value_index(item);
-    variable_item_set_current_value_text(item, ui_status_bar_text[index]);
-    momentum_settings_set_hd_statusbar(index == 1);
-    momentum_settings_save();
-}
-// --- UI COLOR END ---
 
 static uint32_t notification_app_settings_exit(void* context) {
     UNUSED(context);
@@ -586,10 +314,6 @@ static NotificationAppSettings* alloc_settings(void) {
     NotificationAppSettings* app = malloc(sizeof(NotificationAppSettings));
     app->night_shift_start_item = NULL;
     app->night_shift_end_item = NULL;
-    app->color_picker = NULL;
-    app->ui_bg_item = NULL;
-    app->ui_profile_item = NULL;
-    app->ui_fg_item = NULL;
     app->notification = furi_record_open(RECORD_NOTIFICATION);
 
     app->variable_item_list = variable_item_list_alloc();
@@ -607,56 +331,8 @@ static NotificationAppSettings* alloc_settings(void) {
     variable_item_set_current_value_index(item, value_index);
     variable_item_set_current_value_text(item, backlight_text[value_index]);
 
-    /* Color profile — sets UI Background + UI Foreground together. */
-    item = variable_item_list_add(
-        app->variable_item_list, "Color Profile", UI_PROFILE_ITEM_COUNT, ui_profile_changed, app);
-    app->ui_profile_item = item;
-    ui_profile_item_sync(app);
-
-    /* UI Background tint — fills the field around drawn UI elements
-     * (default Orange). Presets end with "Spectrum" (HSV cycle), then a
-     * "Custom" entry that opens the color picker, plus a persisted "#RRGGBB"
-     * entry once a custom color has been chosen. ui_bg_item_sync() sets the
-     * actual value count + current selection from saved state. */
-    item = variable_item_list_add(
-        app->variable_item_list, "UI Background", UI_COLOR_COUNT + 2, ui_bg_color_changed, app);
-    app->ui_bg_item = item;
-    ui_bg_item_sync(app);
-
-    /* UI Foreground tint — fills the drawn UI elements themselves: text,
-     * icons, borders (default Black). When both UI colors are Spectrum, the
-     * foreground hue is offset 180° from the background for legibility. */
-    item = variable_item_list_add(
-        app->variable_item_list, "UI Foreground", UI_COLOR_COUNT, ui_fg_color_changed, app);
-    app->ui_fg_item = item;
-    ui_fg_item_sync(app);
-
-    /* Screen scaling of the 128x64 UI on larger colour panels. */
-    if(furi_hal_display_get_h_res() > 128) {
-        item = variable_item_list_add(
-            app->variable_item_list, "Screen Scaling", UI_SCALE_COUNT, ui_scale_changed, app);
-        value_index = 0;
-        for(uint8_t i = 0; i < UI_SCALE_COUNT; i++) {
-            if(ui_scale_value[i] == app->notification->ui_scale_mode) value_index = i;
-        }
-        variable_item_set_current_value_index(item, value_index);
-        variable_item_set_current_value_text(item, ui_scale_text[value_index]);
-
-        /* 16-bit menus with real fonts and colour icons vs. the classic look. */
-        item = variable_item_list_add(
-            app->variable_item_list, "Menu Look", 2, ui_menu_style_changed, app);
-        value_index = app->notification->ui_native_menus ? 1 : 0;
-        variable_item_set_current_value_index(item, value_index);
-        variable_item_set_current_value_text(item, ui_menu_style_text[value_index]);
-
-        /* Status bar: native HD strip that stays on top of every screen, or
-         * the classic 128x64 status bar (hidden by full-screen apps). */
-        item = variable_item_list_add(
-            app->variable_item_list, "Status Bar", 2, ui_status_bar_changed, app);
-        value_index = momentum_settings_get_hd_statusbar() ? 1 : 0;
-        variable_item_set_current_value_index(item, value_index);
-        variable_item_set_current_value_text(item, ui_status_bar_text[value_index]);
-    }
+    /* Colours, profiles, scaling, menu look and status bar live in
+     * Settings > Theme (theme_settings). */
 
     /* WS2812 ring controls — only added when the board actually has a ring
      * (furi_hal_light_pixel_count() > 0). Boards without a ring (Waveshare
@@ -768,29 +444,17 @@ static NotificationAppSettings* alloc_settings(void) {
         variable_item_set_current_value_text(item, volume_text[value_index]);
     }
 
-    app->color_picker = notification_color_picker_alloc();
-    notification_color_picker_set_callback(app->color_picker, ui_bg_color_picker_result, app);
-
     Gui* gui = furi_record_open(RECORD_GUI);
     app->view_dispatcher = view_dispatcher_alloc();
     view_dispatcher_attach_to_gui(app->view_dispatcher, gui, ViewDispatcherTypeFullscreen);
-    view_dispatcher_set_event_callback_context(app->view_dispatcher, app);
-    view_dispatcher_set_custom_event_callback(
-        app->view_dispatcher, notification_settings_custom_event);
     view_dispatcher_add_view(app->view_dispatcher, NOTIFICATION_SETTINGS_VIEW_LIST, view);
-    view_dispatcher_add_view(
-        app->view_dispatcher,
-        NOTIFICATION_SETTINGS_VIEW_PICKER,
-        notification_color_picker_get_view(app->color_picker));
     view_dispatcher_switch_to_view(app->view_dispatcher, NOTIFICATION_SETTINGS_VIEW_LIST);
     return app;
 }
 
 static void free_settings(NotificationAppSettings* app) {
     view_dispatcher_remove_view(app->view_dispatcher, NOTIFICATION_SETTINGS_VIEW_LIST);
-    view_dispatcher_remove_view(app->view_dispatcher, NOTIFICATION_SETTINGS_VIEW_PICKER);
     variable_item_list_free(app->variable_item_list);
-    notification_color_picker_free(app->color_picker);
     view_dispatcher_free(app->view_dispatcher);
 
     furi_record_close(RECORD_GUI);
@@ -798,6 +462,8 @@ static void free_settings(NotificationAppSettings* app) {
     free(app);
 }
 
+/* Settings are written once when the app closes (below), not on every step
+ * of the wheel: each write is a file save on the SD card. */
 int32_t notification_settings_app(void* p) {
     UNUSED(p);
     NotificationAppSettings* app = alloc_settings();

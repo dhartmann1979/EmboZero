@@ -31,6 +31,7 @@ APPS = [
     "namechanger_srv",
     "spoofing_settings",
     "notification_settings",
+    "theme_settings",
     "interface_settings",
     "desktop_settings",
     "system_settings",

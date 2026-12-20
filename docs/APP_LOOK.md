@@ -13,7 +13,7 @@ gedeckte Akzentfarbe passend zu Embo und dem Logo. Schlicht, etwas farbiger, nic
 - **Akzentleiste:** 3 Pixel am linken Rand in der App-Farbe (im Rand außerhalb des 128×64-Bildes).
 - **Native Listen** (Submenü, Einstellungslisten) nehmen die Akzentfarbe für die Auswahl.
 - Hintergrund und Profil-Verlauf bleiben wie eingestellt. Desktop und Hauptmenü behalten die Profilfarbe.
-- Aus: Einstellungen → Sound & Display → Menu Look (dann klassisch wie bisher).
+- Aus: Einstellungen → Theme → Menu Look (dann klassisch wie bisher).
 
 ## Farben
 

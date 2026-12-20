@@ -109,25 +109,43 @@ static HdsEntry* hds_find(const void* icon) {
     return NULL;
 }
 
-static bool hds_hook(const void* icon, int x, int y) {
-    {
-        HdsEntry* e = hds_find(icon);
-        if(!e) return false;
-        if(!e->data) {
-            if(e->failed_tick &&
-               furi_get_tick() - e->failed_tick < furi_ms_to_ticks(HDS_RETRY_MS))
-                return false;
-            if(!hds_load(e)) {
-                e->failed_tick = furi_get_tick() | 1;
-                return false;
-            }
-            e->failed_tick = 0;
+/* Loaded entry for icon, or NULL (no picture / load failed recently). */
+static HdsEntry* hds_ready(const void* icon) {
+    HdsEntry* e = hds_find(icon);
+    if(!e) return NULL;
+    if(!e->data) {
+        if(e->failed_tick && furi_get_tick() - e->failed_tick < furi_ms_to_ticks(HDS_RETRY_MS))
+            return NULL;
+        if(!hds_load(e)) {
+            e->failed_tick = furi_get_tick() | 1;
+            return NULL;
         }
-        const size_t px = (size_t)e->w * e->h;
-        return hdc_place_sprite(
-            (const uint16_t*)e->data, e->data + px * 2, e->w, e->h, x, y);
+        e->failed_tick = 0;
     }
-    return false;
+    return e;
+}
+
+static bool hds_hook(const void* icon, int x, int y) {
+    HdsEntry* e = hds_ready(icon);
+    if(!e) return false;
+    const size_t px = (size_t)e->w * e->h;
+    return hdc_place_sprite((const uint16_t*)e->data, e->data + px * 2, e->w, e->h, x, y);
+}
+
+bool hdc_sprites_get(
+    const void* icon,
+    const uint16_t** rgb,
+    const uint8_t** alpha,
+    uint16_t* w,
+    uint16_t* h) {
+    HdsEntry* e = hds_ready(icon);
+    if(!e) return false;
+    const size_t px = (size_t)e->w * e->h;
+    *rgb = (const uint16_t*)e->data;
+    *alpha = e->data + px * 2;
+    *w = e->w;
+    *h = e->h;
+    return true;
 }
 
 void hdc_sprites_init(void) {

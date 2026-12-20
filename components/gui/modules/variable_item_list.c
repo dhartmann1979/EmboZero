@@ -78,6 +78,7 @@ static void variable_item_list_draw_callback(Canvas* canvas, void* _model) {
                                          NULL :
                                          furi_string_get_cstr(item->current_value_text));
                 rows[r].locked = item->locked;
+                rows[r].action = item->values_count <= 1;
             }
         }
         const NuiList list = {

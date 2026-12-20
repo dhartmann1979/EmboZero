@@ -48,7 +48,8 @@ Ohne Studio: `sdcard.zip` aus dem Release in die Wurzel der FAT32-Karte entpacke
 | einen Wert ‹ › ändern | Drehrad **gedrückt halten und drehen** |
 | zurück | **Seitentaste** oder Drehrad **lang drücken** |
 | Kacheln statt Liste | *Settings → Interface → Menu style → Tiles* |
-| ein anderes Farbprofil | *Settings → Sound & Display → Color Profile* |
+| ein anderes Farbprofil | *Settings → Theme → Color Profile*: drehen zeigt jedes Profil live, drücken übernimmt |
+| Bluetooth, WLAN, USB-Laufwerk schnell schalten | am Startbildschirm Drehrad **nach links** drehen (Schnellmenü) |
 
 Probier zum Start *Sub-GHz → Frequency Analyzer* und drück eine Funk-Fernbedienung in der Nähe: Die Frequenz
 erscheint groß auf dem Display.

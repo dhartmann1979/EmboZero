@@ -3,6 +3,9 @@
 #include <input/input.h>
 
 #include "desktop_view_usb_storage.h"
+#include <nui_screen.h>
+#include <nui_app.h>
+#include <nui_glyph.h>
 
 void desktop_usb_storage_set_callback(
     DesktopUsbStorageView* usb_storage,
@@ -29,10 +32,71 @@ void desktop_usb_storage_set_state(
         true);
 }
 
+/* HD: USB glyph in a glow ring, status title, hint lines, footer button. */
+static bool usb_storage_draw_hd(const DesktopUsbStorageViewModel* m) {
+    NuiTheme t;
+    NuiSurface* s = nui_screen_begin(&t);
+    if(!s) return false;
+    nui_draw_background(s, &t);
+    nui_draw_header(s, &t, "USB Storage", NULL);
+    const char* title = "Mounting on PC ...";
+    const char* l1 = NULL;
+    const char* l2 = NULL;
+    const char* button = NULL;
+    uint16_t ring = t.accent;
+    switch(m->state) {
+    case DesktopUsbStorageStateInit:
+        break;
+    case DesktopUsbStorageStateActive:
+        title = "SD visible as USB drive";
+        l1 = "Eject it on the PC first,";
+        l2 = "then press Disconnect.";
+        button = "Disconnect";
+        ring = nui_rgb(0x34, 0xD3, 0x99);
+        break;
+    case DesktopUsbStorageStateError:
+        title = m->error_msg ? m->error_msg : "Error";
+        button = "Back";
+        ring = nui_rgb(0xF8, 0x71, 0x71);
+        break;
+    case DesktopUsbStorageStateEjectFirst:
+        title = "PC still uses the drive";
+        l1 = "Eject it on the PC first.";
+        l2 = "Hold Back to force exit.";
+        button = "Retry";
+        ring = nui_rgb(0xFB, 0xBF, 0x24);
+        break;
+    case DesktopUsbStorageStateEjected:
+        title = "PC ejected the drive";
+        l1 = "Safe to disconnect.";
+        button = "Disconnect";
+        ring = nui_rgb(0x34, 0xD3, 0x99);
+        break;
+    }
+    const int foot = button ? NUI_FOOTER_H : 0;
+    const int cy = NUI_LIST_HEADER_H + (s->h - NUI_LIST_HEADER_H - foot) / 2;
+    nui_glass(s, &t, 12, NUI_LIST_HEADER_H + 2, s->w - 24, s->h - NUI_LIST_HEADER_H - foot - 8, 16);
+    nui_disc(s, 58, cy, 30.0f, nui_mix(t.bg, ring, 50));
+    nui_ring(s, 58, cy, 30.0f, 2.0f, ring);
+    nui_vglyph(s, NuiVGlyphUsb, 58 - 20, cy - 20, 40, ring);
+    const int tx = 104, tw = s->w - tx - 20;
+    const int lines = 1 + (l1 ? 1 : 0) + (l2 ? 1 : 0);
+    int y = cy - (nui_font_body.line_height + (lines - 1) * nui_font_small.line_height) / 2;
+    nui_text(s, &nui_font_body, tx, y, title, t.text, tw);
+    y += nui_font_body.line_height + 2;
+    if(l1) nui_text(s, &nui_font_small, tx, y, l1, t.text_dim, tw);
+    y += nui_font_small.line_height;
+    if(l2) nui_text(s, &nui_font_small, tx, y, l2, t.text_dim, tw);
+    if(button) nui_footer(s, &t, button, NULL, NULL);
+    nui_screen_end();
+    return true;
+}
+
 static void desktop_usb_storage_draw_callback(Canvas* canvas, void* model) {
     DesktopUsbStorageViewModel* m = model;
 
     canvas_clear(canvas);
+    if(usb_storage_draw_hd(m)) return;
     canvas_set_font(canvas, FontPrimary);
     canvas_draw_str_aligned(canvas, 64, 2, AlignCenter, AlignTop, "USB-Storage");
     canvas_draw_line(canvas, 16, 13, 112, 13);

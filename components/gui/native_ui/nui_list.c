@@ -92,7 +92,10 @@ void nui_list_draw(NuiSurface* s, const NuiTheme* t, const NuiList* list) {
             value_w = nui_text_width(&nui_font_body, it->value) + (arrows ? 26 : 0);
             if(value_w > (right - tx) / 2) value_w = (right - tx) / 2;
             int vx = right - 10 - value_w;
-            if(arrows) {
+            if(arrows && it->action) {
+                nui_text(s, &nui_font_body, vx + 12, ry + 8 - 2 * d, it->value, t->accent2, value_w - 26);
+                nui_text(s, &nui_font_body, right - 18, ry + 8 - 2 * d, "\xE2\x80\xBA", t->accent2, 0); /* › */
+            } else if(arrows) {
                 nui_text(s, &nui_font_body, vx, ry + 8 - 2 * d, "\xE2\x80\xB9", t->accent2, 0); /* ‹ */
                 nui_text(s, &nui_font_body, vx + 12, ry + 8 - 2 * d, it->value, t->accent2, value_w - 26);
                 nui_text(s, &nui_font_body, right - 18, ry + 8 - 2 * d, "\xE2\x80\xBA", t->accent2, 0); /* › */

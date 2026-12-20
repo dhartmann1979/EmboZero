@@ -152,6 +152,10 @@ void notification_apply_led_color(NotificationApp* app);
 /** Push settings.ui_color_index to the LCD foreground tint. For the Spectrum
  * index, starts/stops a periodic timer that cycles the hue. */
 void notification_apply_ui_color(NotificationApp* app);
+/** Colours of a stored palette/profile index (field = ui_color_index value,
+ *  ink = ui_fg_color_index value), byte-swapped RGB565 as the display uses
+ *  them. False for the Spectrum/Custom sentinels and unknown indices. */
+bool notification_ui_color_of(uint8_t index, uint16_t* color);
 /* Screen scaling (FuriHalDisplayScaleMode): applies and persists. */
 void notification_set_ui_scale_mode(NotificationApp* app, uint8_t mode);
 /* 16-bit native menus on/off: applies and persists. */

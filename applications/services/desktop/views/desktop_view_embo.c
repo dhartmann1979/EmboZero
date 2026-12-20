@@ -6,6 +6,10 @@
 #include <gui/canvas.h>
 #include <gui/elements.h>
 #include <hdc.h>
+#include <nui_screen.h>
+#include <nui_app.h>
+#include <nui_glyph.h>
+#include <stdio.h>
 
 #define MSG_TICKS 3 /* seconds a reaction stays */
 
@@ -65,9 +69,84 @@ static void draw_bar(Canvas* canvas, int y, const char* label, float v) {
     if(w > 0) canvas_draw_box(canvas, 100, y + 4, w, 2);
 }
 
+static const char* const embo_labels[ItemCount] = {"Füttern", "Streicheln", "Spielen", "Schlafen"};
+
+static uint8_t level255(float v) {
+    if(v <= 0) return 0;
+    if(v >= 100) return 255;
+    return (uint8_t)(v * 2.55f + 0.5f);
+}
+
+/* HD pet screen: Embo's colour picture in a glass card, needs as meters,
+ * the four actions as a 2 x 2 grid of pills. */
+static bool embo_view_draw_hd(const EmboViewModel* m) {
+    NuiTheme t;
+    NuiSurface* s = nui_screen_begin(&t);
+    if(!s) return false;
+    nui_draw_background(s, &t);
+
+    const int card = s->h - 12;
+    nui_glass(s, &t, 8, 6, card, card, 16);
+    const Icon* icon = m->reaction ? m->reaction : look_icon(embo_pet_look(&m->pet));
+    const uint16_t* rgb;
+    const uint8_t* alpha;
+    uint16_t w, h;
+    if(hdc_sprites_get(icon, &rgb, &alpha, &w, &h)) {
+        nui_sprite(s, 8 + (card - w) / 2, 6 + (card - h) / 2, rgb, alpha, w, h);
+    } else {
+        nui_text(s, &nui_font_title, 30, 6 + card / 2 - 10, "Embo", t.text_dim, 0);
+    }
+
+    const int rx = card + 20, rw = s->w - rx - 10;
+    if(m->msg) {
+        nui_glass(s, &t, rx, 8, rw, 62, 14);
+        nui_blend_round_rect(s, rx, 8, rw, 62, 14, t.accent, 40);
+        /* bubble tail towards Embo */
+        for(int i = 0; i < 9; i++) nui_fill_rect(s, rx - 9 + i, 34 - i / 2, 1, i + 1, nui_mix(t.bg, t.accent, 60));
+        const int tw = nui_text_width(&nui_font_title, m->msg);
+        nui_text(s, &nui_font_title, rx + (tw < rw - 16 ? (rw - tw) / 2 : 8), 26, m->msg, t.text, rw - 16);
+    } else {
+        static const char* const names[3] = {"Futter", "Laune", "Energie"};
+        const float vals[3] = {m->pet.satiety, m->pet.mood, m->pet.energy};
+        static const uint32_t cols[3] = {0xFB923C, 0xFF5A7A, 0x34D399};
+        for(int i = 0; i < 3; i++) {
+            const int y = 8 + i * 22;
+            nui_text(s, &nui_font_small, rx, y, names[i], t.text_dim, 60);
+            char pct[8];
+            snprintf(pct, sizeof(pct), "%d%%", (int)(vals[i] + 0.5f));
+            const int pw = nui_text_width(&nui_font_small, pct);
+            nui_text(s, &nui_font_small, rx + rw - pw, y, pct, t.text, 0);
+            nui_meter(
+                s, &t, rx, y + 15, rw, 5, level255(vals[i]),
+                nui_rgb(cols[i] >> 16, cols[i] >> 8, cols[i]));
+        }
+    }
+
+    const int gy = 78, gap = 6;
+    const int bw = (rw - gap) / 2, bh = (s->h - 6 - gy - gap) / 2;
+    for(int i = 0; i < ItemCount; i++) {
+        const char* label = embo_labels[i];
+        if(i == ItemSleep && m->pet.sleeping) label = "Aufwecken";
+        const int x = rx + (i % 2) * (bw + gap), y = gy + (i / 2) * (bh + gap);
+        const bool sel = i == m->sel;
+        if(sel) {
+            nui_fill_round_rect_hgrad(s, x, y, bw, bh, bh / 2, t.accent2, t.accent);
+        } else {
+            nui_glass(s, &t, x, y, bw, bh, bh / 2);
+        }
+        const int lw = nui_text_width(&nui_font_body, label);
+        nui_text(
+            s, &nui_font_body, x + (lw < bw - 10 ? (bw - lw) / 2 : 5),
+            y + (bh - nui_font_body.line_height) / 2, label, sel ? t.on_accent : t.text, bw - 10);
+    }
+    nui_screen_end();
+    return true;
+}
+
 static void embo_view_draw(Canvas* canvas, void* model_) {
     EmboViewModel* m = model_;
     canvas_clear(canvas);
+    if(embo_view_draw_hd(m)) return;
     canvas_set_color(canvas, ColorBlack);
     canvas_draw_icon(canvas, 0, 6, m->reaction ? m->reaction : look_icon(embo_pet_look(&m->pet)));
 
@@ -81,10 +160,9 @@ static void embo_view_draw(Canvas* canvas, void* model_) {
         draw_bar(canvas, 16, "Energie", m->pet.energy);
     }
 
-    static const char* const labels[ItemCount] = {"Füttern", "Streicheln", "Spielen", "Schlafen"};
     for(int i = 0; i < ItemCount; i++) {
         const int y = 27 + i * 9;
-        const char* label = labels[i];
+        const char* label = embo_labels[i];
         if(i == ItemSleep && m->pet.sleeping) label = "Aufwecken";
         if(i == m->sel) {
             canvas_draw_rbox(canvas, 60, y, 68, 9, 2);
@@ -140,12 +218,13 @@ static bool embo_view_input(InputEvent* event, void* context) {
         if(v->callback) v->callback(DesktopEmboEventExit, v->context);
         return true;
     }
-    if(event->key == InputKeyUp || event->key == InputKeyDown) {
+    if(event->key == InputKeyUp || event->key == InputKeyDown || event->key == InputKeyLeft ||
+       event->key == InputKeyRight) {
         with_view_model(
             v->view,
             EmboViewModel * m,
             {
-                if(event->key == InputKeyUp)
+                if(event->key == InputKeyUp || event->key == InputKeyLeft)
                     m->sel = (m->sel + ItemCount - 1) % ItemCount;
                 else
                     m->sel = (m->sel + 1) % ItemCount;

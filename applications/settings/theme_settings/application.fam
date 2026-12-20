@@ -1,0 +1,9 @@
+App(
+    appid="theme_settings",
+    name="Theme",
+    apptype=FlipperAppType.SETTINGS,
+    entry_point="theme_settings_app",
+    requires=["notification", "gui"],
+    stack_size=6 * 1024,
+    order=65,
+)

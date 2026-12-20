@@ -83,7 +83,7 @@ Since **v2.0.0** the T-Embed can update itself — no PC toolchain or re-flashin
 
 ## Display & Look
 
-Colour profiles (incl. the Embo Zero Studio looks), screen scaling (Smooth / Sharp 2x / Classic) and the new main-menu icons live under *Settings → Sound & Display*. Details and screenshots: [docs/DISPLAY.md](docs/DISPLAY.md).
+Colour profiles (incl. the Embo Zero Studio looks), screen scaling (Smooth / Sharp 2x / Classic) and the new main-menu icons live under *Settings → Theme* (own menu entry since 2.7, with a live profile gallery and an HD colour picker). Details and screenshots: [docs/DISPLAY.md](docs/DISPLAY.md).
 
 ## Apps
 

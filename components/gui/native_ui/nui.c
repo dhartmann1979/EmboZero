@@ -187,12 +187,18 @@ void nui_theme_from_colors(NuiTheme* t, uint16_t field, uint16_t ink) {
     t->bg = light ? field : nui_mix(field, ink, 22);
     t->bg2 = light ? nui_mix(field, violet, 26) : nui_mix(field, violet, 46);
     t->panel = nui_mix(field, light ? black : white, light ? 16 : 18);
-    t->accent = ink;
     const uint16_t i = sw(ink);
     const int ilum = ((i >> 11) * 2 * 299 + ((i >> 5) & 0x3F) * 587 + (i & 0x1F) * 2 * 114) / 1000;
-    t->on_accent = ilum > 34 ? nui_mix(black, field, 60) : white;
+    /* A light ink on a light field (custom colours) would vanish: darken it
+     * so accent and text keep their contrast; dark inks are kept as they are
+     * (Daylight, Retro LCD). Same for a dark ink on a dark field. */
+    const bool ink_light = ilum > 34;
+    if(light && ink_light) ink = nui_mix(ink, black, 150);
+    if(!light && !ink_light && ilum < 14) ink = nui_mix(ink, white, 150);
+    t->accent = ink;
+    t->on_accent = ilum > 34 && !light ? nui_mix(black, field, 60) : white;
     t->accent2 = light ? nui_mix(ink, violet, 120) : nui_mix(ink, white, 100);
-    t->text = light ? nui_mix(ink, black, 40) : nui_mix(white, ink, 22);
+    t->text = light ? nui_mix(ink, black, ink_light ? 170 : 40) : nui_mix(white, ink, 22);
     t->text_dim = nui_mix(t->text, field, 105);
     t->glass = white;
     t->glass_a = light ? 150 : 16;

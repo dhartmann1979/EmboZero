@@ -246,7 +246,7 @@ Auf dem T-Embed zeichnet die App das Spektrum direkt in 320×170 Pixeln und in d
 (Sub-GHz-Orange): Kurve mit Farbverlauf, Spitzenwerte in Petrol, dB-Raster, Frequenzachse und ein
 Farb-Wasserfall (Nachtblau → Petrol → Rost → Orange → Warmweiß). Der CC1101 misst dafür 256 statt 128 Punkte;
 die anderen Quellen liefern weiter 128 Werte, die App verteilt sie weich auf 256 Spalten. Mit ausgeschaltetem
-Menü-Look (Einstellungen → Sound & Display) oder auf Mono-Displays bleibt die 128×64-Ansicht.
+Menü-Look (Einstellungen → Theme) oder auf Mono-Displays bleibt die 128×64-Ansicht.
 
 ![Split: Kurve über Farb-Wasserfall](rf_spectrum/hd/spec_split.png) ![Peak](rf_spectrum/hd/spec_peak.png)
 

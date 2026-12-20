@@ -11,6 +11,7 @@ typedef struct {
     const Icon* icon; /* optional mono icon; its colour sprite is drawn if one exists */
     bool locked;
     bool separator; /* thin divider row, never selected */
+    bool action; /* value opens a screen on OK: only › after it, no ‹ */
 } NuiListItem;
 
 typedef struct {

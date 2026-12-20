@@ -156,6 +156,14 @@ const HdcSprite* hdc_placed_sprites(size_t* n);
 void hdc_sprites_init(void);
 /* Show /ext/embo/ui/<name>.hds instead of this mono icon on the HD canvas. */
 void hdc_sprites_register(const void* icon, const char* name);
+/* Colour picture of a registered icon for native screens (loads it from SD on
+ * first use; call from the GUI thread). False if there is none. */
+bool hdc_sprites_get(
+    const void* icon,
+    const uint16_t** rgb,
+    const uint8_t** alpha,
+    uint16_t* w,
+    uint16_t* h);
 
 #ifdef __cplusplus
 }

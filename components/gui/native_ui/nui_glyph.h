@@ -1,0 +1,35 @@
+/**
+ * @file nui_glyph.h
+ * Small vector glyphs for native HD screens (quick menu, theme screens):
+ * anti-aliased lines and arcs, drawn at any size without bitmaps.
+ */
+#pragma once
+#include "nui.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef enum {
+    NuiVGlyphBluetooth,
+    NuiVGlyphWifi,
+    NuiVGlyphLink, /* qFlipper bridge */
+    NuiVGlyphUsb, /* USB mass storage */
+    NuiVGlyphGlobe, /* web file server */
+    NuiVGlyphMesh,
+    NuiVGlyphPalette,
+    NuiVGlyphCount,
+} NuiVGlyph;
+
+/** Anti-aliased line with round caps, width w (px), colour c at alpha a. */
+void nui_line(NuiSurface* s, float x0, float y0, float x1, float y1, float w, uint16_t c, uint8_t a);
+
+/** Draw glyph g into the square box (x, y, size, size). */
+void nui_vglyph(NuiSurface* s, NuiVGlyph g, int x, int y, int size, uint16_t c);
+
+/** Colour sprite with alpha (RGB565 byte-swapped + 8-bit alpha), clipped. */
+void nui_sprite(NuiSurface* s, int x, int y, const uint16_t* rgb, const uint8_t* alpha, int w, int h);
+
+#ifdef __cplusplus
+}
+#endif

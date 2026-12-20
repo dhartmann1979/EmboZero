@@ -843,6 +843,11 @@ static bool ui_color_lookup(uint8_t idx, uint16_t* out) {
     return false;
 }
 
+bool notification_ui_color_of(uint8_t index, uint16_t* color) {
+    if(!color) return false;
+    return ui_color_lookup(index, color);
+}
+
 /* Inline RGB888→RGB565+byte-swap for the spectrum tick (avoids macro re-eval). */
 static inline uint16_t ui_color_pack_swap(uint8_t r, uint8_t g, uint8_t b) {
     uint16_t v = ((uint16_t)(r & 0xF8) << 8) | ((uint16_t)(g & 0xFC) << 3) | (b >> 3);

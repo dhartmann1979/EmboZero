@@ -4,6 +4,9 @@
 
 #include "../desktop_i.h"
 #include "desktop_view_lock_menu.h"
+#include <nui_screen.h>
+#include <nui_glyph.h>
+#include <nui_app.h>
 
 #define LOCK_MENU_MAX_ITEMS 7
 
@@ -17,6 +20,10 @@
 typedef struct {
     const char* label;
     DesktopEvent event;
+    /* HD quick menu: tile title, glyph and switch state (-1: action) */
+    const char* title;
+    NuiVGlyph glyph;
+    int8_t state;
 } LockMenuItem;
 
 static LockMenuItem s_items[LOCK_MENU_MAX_ITEMS];
@@ -39,26 +46,41 @@ static void lock_menu_build_items(bool usb_available, bool qflipper_on, bool bt_
     s_item_count = 0;
 
     s_items[s_item_count++] = (LockMenuItem){
-        bt_on ? "Disable Bluetooth" : "Enable Bluetooth", DesktopLockMenuEventBluetoothToggle};
+        bt_on ? "Disable Bluetooth" : "Enable Bluetooth",
+        DesktopLockMenuEventBluetoothToggle,
+        "Bluetooth",
+        NuiVGlyphBluetooth,
+        bt_on ? 1 : 0};
 
     /* WiFi global (Radio bleibt an über App-Grenzen; schaltet BLE aus). */
     s_items[s_item_count++] = (LockMenuItem){
-        wifi_on ? "Disable WiFi" : "Enable WiFi", DesktopLockMenuEventWifiToggle};
+        wifi_on ? "Disable WiFi" : "Enable WiFi",
+        DesktopLockMenuEventWifiToggle,
+        "WiFi",
+        NuiVGlyphWifi,
+        wifi_on ? 1 : 0};
 
     if(usb_available) {
         s_items[s_item_count++] = (LockMenuItem){
             qflipper_on ? "Disable qFlipper" : "Enable qFlipper",
-            DesktopLockMenuEventQflipperToggle};
-        s_items[s_item_count++] = (LockMenuItem){"USB-Storage", DesktopLockMenuEventUsbStorage};
+            DesktopLockMenuEventQflipperToggle,
+            "qFlipper",
+            NuiVGlyphLink,
+            qflipper_on ? 1 : 0};
+        s_items[s_item_count++] = (LockMenuItem){
+            "USB-Storage", DesktopLockMenuEventUsbStorage, "USB Storage", NuiVGlyphUsb, -1};
     }
 
     /* Web-Filesystem: SoftAP + HTTP file server for the SD; board-independent
      * (WiFi is on every target). */
-    s_items[s_item_count++] = (LockMenuItem){"Web-Filesystem", DesktopLockMenuEventWebFs};
+    s_items[s_item_count++] = (LockMenuItem){
+        "Web-Filesystem", DesktopLockMenuEventWebFs, "Web Files", NuiVGlyphGlobe, -1};
 
     /* Mesh: der T-Embed ist immer Master — kein Mode-Toggle, "Mesh Clients"
      * (Discovery/Pair) ist immer verfügbar. */
-    s_items[s_item_count++] = (LockMenuItem){"Mesh Clients", DesktopLockMenuEventMeshClients};
+    s_items[s_item_count++] = (LockMenuItem){
+        "Mesh Clients", DesktopLockMenuEventMeshClients, "Mesh", NuiVGlyphMesh, -1};
+    furi_assert(s_item_count <= LOCK_MENU_MAX_ITEMS);
 }
 
 void desktop_lock_menu_set_callback(
@@ -98,8 +120,68 @@ void desktop_lock_menu_set_states(
         true);
 }
 
+/* HD quick menu: 3 x 2 glass tiles with a vector glyph, the title and an
+ * ON/OFF chip for switches; everything fits without scrolling. */
+static bool lock_menu_draw_hd(const DesktopLockMenuViewModel* m) {
+    NuiTheme t;
+    NuiSurface* s = nui_screen_begin(&t);
+    if(!s) return false;
+    nui_draw_background(s, &t);
+    char pos[8];
+    snprintf(pos, sizeof(pos), "%u/%u", (unsigned)(m->idx + 1), (unsigned)s_item_count);
+    nui_draw_header(s, &t, "Quick Menu", pos);
+
+    const int cols = 3, gap = 8, mx = 10;
+    const int rows = (s_item_count + cols - 1) / cols;
+    const int top = NUI_LIST_HEADER_H + 2;
+    const int bottom = s->h - 6;
+    const int tw = (s->w - 2 * mx - (cols - 1) * gap) / cols;
+    const int th = rows ? (bottom - top - (rows - 1) * gap) / rows : 0;
+    const uint16_t on_c = nui_rgb(0x34, 0xD3, 0x99);
+    for(uint8_t i = 0; i < s_item_count; i++) {
+        const LockMenuItem* it = &s_items[i];
+        const int x = mx + (i % cols) * (tw + gap);
+        const int y = top + (i / cols) * (th + gap);
+        const bool sel = i == m->idx;
+        nui_glass(s, &t, x, y, tw, th, 12);
+        if(sel) {
+            nui_blend_round_rect(s, x, y, tw, th, 12, t.accent, t.light ? 60 : 70);
+            nui_round_rect_outline(s, x - 1, y - 1, tw + 2, th + 2, 13, t.accent, 255);
+        }
+        const uint16_t gc = sel ? t.accent2 : (it->state == 1 ? on_c : t.accent);
+        const int gs = th >= 56 ? 26 : 22;
+        nui_vglyph(s, it->glyph, x + 10, y + 8, gs, gc);
+        if(it->state >= 0) {
+            const char* st = it->state ? "ON" : "OFF";
+            const int cw = nui_text_width(&nui_font_small, st) + 14;
+            nui_chip(
+                s,
+                &nui_font_small,
+                x + tw - cw - 8,
+                y + 10,
+                st,
+                it->state ? nui_mix(t.bg, on_c, 200) : nui_mix(t.bg, t.text_dim, 70),
+                it->state ? nui_rgb(0x05, 0x12, 0x0C) : t.text);
+        }
+        nui_text(
+            s,
+            &nui_font_body,
+            x + 10,
+            y + th - nui_font_body.line_height - 6,
+            it->title,
+            sel ? t.text : t.text_dim,
+            tw - 16);
+    }
+    nui_screen_end();
+    return true;
+}
+
 void desktop_lock_menu_draw_callback(Canvas* canvas, void* model) {
     DesktopLockMenuViewModel* m = model;
+    if(lock_menu_draw_hd(m)) {
+        canvas_clear(canvas);
+        return;
+    }
 
     canvas_set_color(canvas, ColorBlack);
     canvas_draw_icon(canvas, -57, 0 + STATUS_BAR_Y_SHIFT, &I_DoorLeft_70x55);

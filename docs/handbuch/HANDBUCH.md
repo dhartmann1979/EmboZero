@@ -6,7 +6,7 @@
 
 ![Embo Zero im N8schicht-Design](../brand/n8/banner.png)
 
-> **Ausgabe 2.6 · Dezember 2026.** Embo Zero ist die Firmware für den LilyGo T-Embed CC1101: Sub-GHz, NFC, RFID,
+> **Ausgabe 2.7 · Dezember 2026.** Embo Zero ist die Firmware für den LilyGo T-Embed CC1101: Sub-GHz, NFC, RFID,
 > Infrarot, Bluetooth, WLAN und GPIO in einer HD-Oberfläche mit 320×170 Pixeln, mit Embo dem Waschbären und
 > seit 2.6 im Design der N8schicht-Familie. Dieses Handbuch zeigt jeden Bildschirm und erklärt, was du dort tust.
 > Für den schnellen Einstieg reicht die [Anleitung](ANLEITUNG.md). Die Begleit-App hat ein eigenes
@@ -15,7 +15,7 @@
 **Inhalt:** [Bedienung](#1-bedienung-drehrad-und-tasten) · [Startbildschirm](#2-der-startbildschirm-mit-embo) ·
 [Statusleiste](#3-die-statusleiste) · [Hauptmenü](#4-das-hauptmenü) · [Listen und Einstellungen](#5-listen-und-einstellungen) ·
 [Dialoge](#6-dialoge) · [Dateien](#7-dateien-auswählen) · [Eingaben](#8-eingaben-text-zahlen-datum) ·
-[Apps](#9-apps-am-beispiel-sub-ghz) · [Farbprofile](#10-farbprofile-und-darstellung) · [Symbole](#11-die-symbole) ·
+[Apps](#9-apps-am-beispiel-sub-ghz) · [Theme](#10-theme-farben-und-darstellung) · [Symbole](#11-die-symbole) ·
 [Fehlerhilfe](#12-fehlerhilfe) · [Herkunft](#herkunft-und-lizenz)
 
 ---
@@ -43,11 +43,37 @@ Nach dem Start begrüßt dich **Embo**, der Waschbär. Er hat Animationen für T
 und reagiert darauf, was du mit dem Gerät machst: Er liest NFC-Karten, lötet, hört Musik oder schläft nachts.
 
 - **Drehrad drücken** öffnet das Hauptmenü.
-- **▶** (Drehrad gedrückt halten und im Uhrzeigersinn drehen) öffnet Embos Pflege-Bildschirm (Futter, Laune, Energie). Embo stirbt nicht, er
+- **Drehrad nach links drehen (▲)** öffnet das **Schnellmenü**, **nach rechts drehen (▼)** das Archiv.
+- **◀** (Drehrad gedrückt halten und gegen den Uhrzeigersinn drehen) öffnet deine Apps.
+- **▶** (gedrückt halten und im Uhrzeigersinn drehen) öffnet **Embos Pflege-Bildschirm**. Embo stirbt nicht, er
   wird höchstens müde oder beleidigt.
 - Die Animationen liegen auf der SD-Karte unter `/ext/embo`. Ohne Karte zeigt Embo eine eingebaute Auswahl.
 
 <br clear="right">
+
+### Das Schnellmenü (seit 2.7 in HD)
+
+![Schnellmenü](bilder/15_schnellmenue.png)
+
+Sechs Glas-Kacheln für das, was du oft brauchst: **Bluetooth** und **WiFi** (mit grünem *ON* oder grauem *OFF*),
+**qFlipper** (Verbindung zum PC), **USB Storage** (SD-Karte als USB-Laufwerk am PC), **Web Files**
+(Dateien im Browser) und **Mesh**. Drehen wählt die Kachel, kurz drücken schaltet oder öffnet sie. Ein
+eingeschalteter Schalter zeigt sein Symbol in Grün. Oben rechts steht, welche Kachel gewählt ist (*1/6*).
+
+![USB-Speicher](bilder/17_usb_speicher.png)
+
+Bei **USB Storage** zeigt ein farbiger Ring den Zustand: grün = am PC eingebunden, gelb = der PC benutzt das
+Laufwerk noch, rot = Fehler. Erst am PC auswerfen, dann *Disconnect*.
+
+### Embos Pflege (seit 2.7 in HD)
+
+![Embo-Pflege](bilder/16_embo_pflege.png)
+
+Links Embo in Farbe, rechts seine drei Werte als Balken mit Prozent: **Futter**, **Laune**, **Energie**. Darunter
+vier Knöpfe: *Füttern*, *Streicheln*, *Spielen*, *Schlafen* (bzw. *Aufwecken*). Drehen wählt den Knopf, kurz
+drücken führt ihn aus. Embo antwortet für drei Sekunden in einer Sprechblase und mit passendem Bild:
+
+![Embo reagiert](bilder/16b_embo_reaktion.png)
 
 ## 3. Die Statusleiste
 
@@ -66,7 +92,7 @@ ins Violett aus.
 | SD-Karte | eingesteckt; rot durchgestrichen = Karte nicht lesbar |
 | Uhrzeit, Akku | Ladestand in Prozent, Blitz = lädt, rot unter 15 % |
 
-Abschalten: *Settings → Sound & Display → Status Bar*.
+Abschalten: *Settings → Theme → Status Bar*.
 
 ## 4. Das Hauptmenü
 
@@ -104,12 +130,12 @@ Listen mit Werten erkennst du an den Pfeilen **‹ Wert ›** in der gewählten 
 **gedrückt halten und drehen ändert den Wert**, kurz drücken öffnet den Eintrag, falls er ein Untermenü hat. Die Überschrift steht klein über der Liste, mit einem
 Verlaufsbalken in der Akzentfarbe.
 
-Wichtige Einstellungen für die Darstellung findest du unter *Settings → Sound & Display*:
+Alles zur Darstellung steht seit 2.7 in einem eigenen Menüpunkt: *Settings → **Theme***
+(siehe [Kapitel 10](#10-theme-farben-und-darstellung)). Unter *Sound & Display* bleiben Helligkeit, Leuchtdauer,
+LED-Ring, Night Shift und Lautstärke.
 
-- **Color Profile:** das Farbprofil (siehe [Kapitel 10](#10-farbprofile-und-darstellung)).
-- **Screen Scaling:** *HD* (Standard, alles nativ), *Smooth*, *Sharp 2x* oder *Classic* (Original-Look 128×64).
-- **Menu Look:** native HD-Menüs an oder aus.
-- **Status Bar:** die Statusleiste oben.
+Zeilen mit einem einzelnen Pfeil **Wert ›** (ohne ‹) öffnen beim Drücken einen eigenen Bildschirm, zum Beispiel
+die Profil-Galerie.
 
 ## 6. Dialoge
 
@@ -171,17 +197,53 @@ die Signalstärke als Balken. Halte die Fernbedienung nah an den T-Embed und dr�
 **SDR-App:** *Apps → Sub-GHz → SDR* zeigt Spektrum und Wasserfall aller Funkmodule und dekodiert POCSAG, DMR,
 dPMR und vieles mehr, siehe [SDR.md](../SDR.md).
 
-## 10. Farbprofile und Darstellung
+## 10. Theme: Farben und Darstellung
 
-![Farbprofile](bilder/farbprofile.png)
+![Theme-Menü](bilder/12_theme_liste.png)
 
-Seit 2.6 ist **N8 Night** das Standardprofil: Nachthimmel von Blau nach Violett, Akzent in Himmelblau, wie
-alle Systeme der N8schicht. Geräte, die noch das alte Standardprofil (*Classic* oder *T-Embed*) hatten, stellen
-beim ersten Start nach dem Update einmal auf N8 Night um. Ein Profil, das du selbst gewählt hast, bleibt.
+*Settings → Theme* (neu in 2.7) sammelt alles, was das Aussehen bestimmt:
 
-Weitere Profile: *T-Embed* (Bernstein), *Ocean*, *Aurora*, *Ember*, *Violet*, *Graphite*, *Daylight* (hell),
-*Terminal*, *Retro LCD* und *High contrast*. Unter *Classic* und *Custom* kannst du eigene Farben mischen.
-Dieselben Profile hat auch Embo Zero Studio.
+| Zeile | Was sie tut |
+|---|---|
+| **Color Profile ›** | öffnet die Profil-Galerie (unten) |
+| **Background** | eigene Feldfarbe aus der Palette (Black … Purple, *Spectrum* = Farbwechsel) |
+| **Foreground** | eigene Schrift-/Akzentfarbe aus der Palette |
+| **Custom Color ›** | öffnet den Farbwähler für eine beliebige Feldfarbe |
+| **Screen Scaling** | *HD* (Standard, alles nativ), *Smooth*, *Sharp 2x* oder *Classic* (Original 128×64) |
+| **Menu Look** | native HD-Menüs an oder aus |
+| **Status Bar** | HD-Statusleiste oben an oder aus |
+
+### Die Profil-Galerie
+
+![Profil-Galerie](bilder/13_theme_galerie.png)
+
+**Drehen blättert durch die zwölf Profile, und der ganze Bildschirm trägt sofort das Profil**, auf das du
+gerade zeigst. Links siehst du eine Musterzeile wie im Menü, rechts Name, kurze Beschreibung und Beispiel-Knopf,
+unten alle Profile als Farbpunkte (Feldfarbe mit Akzent-Punkt in der Mitte). **Drücken** übernimmt das Profil,
+die **Seitentaste** stellt das alte wieder her.
+
+![Alle zwölf Profile](bilder/theme-galerie.png)
+
+Die Profile: *Classic* (Flipper-Orange), *T-Embed* (Bernstein), **N8 Night** (Standard, Nachthimmel mit
+Eisblau), *Ocean*, *Aurora*, *Ember*, *Violet*, *Graphite*, *Daylight* (hell), *Terminal*, *Retro LCD* und
+*Contrast*. Dieselben Profile hat auch Embo Zero Studio.
+
+### Eigene Farbe
+
+![Farbwähler](bilder/14_farbwaehler.png)
+
+*Custom Color* öffnet den HD-Farbwähler: links die Farbe groß mit Hex-Wert, rechts je ein Regler für Rot, Grün und
+Blau. Jeder Regler zeigt als Verlauf, wie die Farbe aussieht, wenn du nur diesen Kanal änderst.
+
+- **Drehen** wählt den Regler, **Drücken** schaltet ihn in den Bearbeiten-Modus (größerer Knopf mit Ring).
+- Im Bearbeiten-Modus ändert **Drehen** in 5er-Schritten, **gedrückt halten und drehen** in 1er-Schritten.
+- Nochmal drücken beendet das Bearbeiten, **Save** übernimmt die Farbe, die Seitentaste verwirft sie.
+
+Der ganze Bildschirm zeigt die Farbe schon während du drehst. Bei hellen Farben macht die Firmware Schrift und
+Akzent automatisch dunkler, damit alles lesbar bleibt.
+
+**Gespeichert wird erst beim Übernehmen oder beim Verlassen des Menüs**, nicht bei jedem Dreh-Schritt.
+Das schont die SD-Karte und den Datenbus, den sich Display und Karte teilen.
 
 ## 11. Die Symbole
 
@@ -197,8 +259,8 @@ Mondsichel und einem Farbstreifen in der Akzentfarbe der App. Alle Größen lieg
 | Problem | Lösung |
 |---|---|
 | Bildschirm bleibt nach dem Flashen schwarz | Im Studio auf der Seite **Flasher** *Normal starten*; siehe [Anleitung](ANLEITUNG.md#wenn-etwas-hakt) |
-| Menüs sehen grob/pixelig aus | *Settings → Sound & Display → Screen Scaling* auf **HD** und *Menu Look* an |
-| Farben passen nicht | *Color Profile* auf **N8 Night** stellen |
+| Menüs sehen grob/pixelig aus | *Settings → Theme → Screen Scaling* auf **HD** und *Menu Look* an |
+| Farben passen nicht | *Settings → Theme → Color Profile* öffnen, **N8 Night** wählen, drücken |
 | Embo fehlt / „No SD“ | SD-Karte (FAT32) mit dem Inhalt aus `sdcard.zip` einsetzen oder in Studio *SD abgleichen* |
 | App startet nicht („API mismatch“) | SD-Apps passen nicht zur Firmware: in Studio die SD-Karte abgleichen |
 
@@ -207,7 +269,7 @@ Mondsichel und einem Farbstreifen in der Akzentfarbe der App. Alle Größen lieg
 Embo Zero basiert auf dem [Flipper-Zero-ESP32-Port von Sor3nt](https://github.com/Sor3nt/Flipper-Zero-ESP32-Port)
 und steht wie dieser unter der GPL-3.0. Embo, das Logo-Set und die HD-Oberfläche sind eigene Arbeiten
 („Embo Zero by Tafkardarso“). Die Screenshots in diesem Handbuch sind mit dem echten Firmware-Code am PC
-gerendert (`tools/native_ui/n8_host`), die Daten darin sind Beispiele.
+gerendert (`tools/native_ui/n8_host` und `tools/native_ui/theme_host`), die Daten darin sind Beispiele.
 
 <!-- n8family -->
 ---

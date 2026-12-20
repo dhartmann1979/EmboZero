@@ -42,3 +42,7 @@ releases/*.zip
 # Claude Code local state (settings, memory, locks) - not project source
 .claude/
 sdcard_apps_report.md
+tools/native_ui/theme_host/build_desk/
+tools/native_ui/theme_host/theme
+tools/native_ui/theme_host/desk_shots
+tools/native_ui/theme_host/stub/lib

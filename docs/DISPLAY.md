@@ -2,7 +2,7 @@
 
 Der Flipper-Port zeichnet die Oberfläche wie das Original als 128×64-Bild in zwei Farben. Auf dem
 320×170-Farbdisplay des T-Embed wird dieses Bild vergrößert und eingefärbt. Alle Einstellungen dazu findest du unter
-**Settings → Sound & Display**.
+**Settings → Theme** (seit 2.7; vorher Sound & Display).
 
 > Die Bilder auf dieser Seite sind Vorschauen. Sie werden aus den echten Firmware-Grafiken mit derselben
 > Skalierungs- und Farbberechnung wie auf dem Gerät erzeugt. Die Menüschrift ist darin eine Ersatzschrift.
@@ -19,7 +19,7 @@ Alle übrigen Screens behalten die Flipper-Grafik, stehen aber auf dem Farbverla
 ![Native Menüs](display/native-menues.png)
 ![Farb-Icons](display/farb-icons.png)
 
-Umschalten: **Settings → Sound & Display → Menu Look** (*Native* oder *Classic*). Der Farbverlauf unter den übrigen
+Umschalten: **Settings → Theme → Menu Look** (*Native* oder *Classic*). Der Farbverlauf unter den übrigen
 Screens erscheint nur bei *Screen Scaling: Smooth*.
 
 ## Color Profile
